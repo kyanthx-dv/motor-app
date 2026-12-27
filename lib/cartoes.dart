@@ -92,6 +92,9 @@ class CapaPost extends StatelessWidget {
   final Post p;
   final bool tituloNaCapa;
 
+  // Fundos dos posts so de texto; o tom depende do post, para nao mudar entre aberturas.
+  static const _tons = [Color(0xFF17453A), Color(0xFF24407A), Color(0xFF4A2F6E), Color(0xFF6B3A34), Color(0xFF5C4718), Color(0xFF1C4F63)];
+
   @override
   Widget build(BuildContext context) {
     if (p.midia != null && !p.video) {
@@ -115,7 +118,7 @@ class CapaPost extends StatelessWidget {
       );
     }
     return Container(
-      color: Cores.mentaFundo,
+      color: _tons[p.id.codeUnits.fold<int>(0, (a, b) => a + b) % _tons.length],
       padding: const EdgeInsets.all(16),
       alignment: Alignment.bottomLeft,
       child: tituloNaCapa ? Text(p.titulo, maxLines: 4, overflow: TextOverflow.ellipsis, style: titulo(18)) : null,

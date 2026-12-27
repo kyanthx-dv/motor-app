@@ -21,6 +21,7 @@ class Inicio extends StatelessWidget {
       builder: (context, _) {
         final p = Posts.i;
         final seguindo = p.lista.where((x) => p.sigo.contains(x.autorId)).take(largo ? 8 : 4).toList();
+        final resto = p.lista.where((x) => !seguindo.contains(x)).toList();
         return RefreshIndicator(
           onRefresh: p.carregar,
           child: ListView(padding: EdgeInsets.fromLTRB(largo ? 40 : 16, largo ? 24 : 12, largo ? 40 : 16, 40), children: [
@@ -36,11 +37,16 @@ class Inicio extends StatelessWidget {
                 GradePosts(seguindo),
                 const SizedBox(height: 32),
               ],
-              _Titulo('Novidades', ordem: 2, acao: p.lista.isEmpty ? null : 'Ver tudo', aoTocar: () => Casca.irPara(context, 1)),
+              if (seguindo.isEmpty || resto.isNotEmpty) _Titulo('Novidades', ordem: 2, acao: p.lista.isEmpty ? null : 'Ver tudo', aoTocar: () => Casca.irPara(context, 1)),
               if (p.lista.isEmpty)
-                Vazio(icone: Icons.forum_outlined, titulo_: 'Ainda não há nada por aqui', texto: 'Os posts da comunidade aparecem aqui. O primeiro pode ser o seu.', acao: 'Ir para a Comunidade', aoTocar: () => Casca.irPara(context, 1))
+                Vazio(
+                    icone: Icons.forum_outlined,
+                    titulo_: 'Ainda não há nada por aqui',
+                    texto: 'Os posts da comunidade aparecem aqui. O primeiro pode ser o seu.',
+                    acao: 'Ir para a Comunidade',
+                    aoTocar: () => Casca.irPara(context, 1))
               else
-                GradePosts(p.lista.take(largo ? 12 : 8).toList()),
+                GradePosts(resto.take(largo ? 12 : 8).toList()),
             ],
           ]),
         );
@@ -100,22 +106,25 @@ class _Topo extends StatelessWidget {
       ]);
     }
     return Row(children: [
-      Flexible(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: Toque(
-            aoTocar: buscar,
-            nome: 'Buscar pessoas e posts',
-            child: Container(
-              height: 46,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(12)),
-              child: const Row(children: [Icon(Icons.search_rounded, color: Cores.texto2), SizedBox(width: 12), Expanded(child: Text('Buscar pessoas e posts', style: apagado))]),
+      Expanded(
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Toque(
+              aoTocar: buscar,
+              nome: 'Buscar pessoas e posts',
+              child: Container(
+                height: 46,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(12)),
+                child: const Row(children: [Icon(Icons.search_rounded, color: Cores.texto2), SizedBox(width: 12), Expanded(child: Text('Buscar pessoas e posts', style: apagado))]),
+              ),
             ),
           ),
         ),
       ),
-      const Spacer(),
+      const SizedBox(width: 16),
       sino,
     ]);
   }
