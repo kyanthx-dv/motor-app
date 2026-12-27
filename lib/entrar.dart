@@ -154,14 +154,19 @@ class _EntrarState extends State<Entrar> {
       body: SingleChildScrollView(
         child: Stack(children: [
           SizedBox(height: topo, child: const Stack(fit: StackFit.expand, children: [Paisagem(), Align(alignment: Alignment(0, -0.25), child: Voo(largura: 132))])),
-          Container(
-            margin: EdgeInsets.only(top: topo - 26),
+          Padding(
+            padding: EdgeInsets.only(top: topo - 26),
+            child: Material(
+              color: Cores.fundo,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+              child: Container(
             constraints: BoxConstraints(minHeight: MediaQuery.sizeOf(context).height - topo + 26),
             width: double.infinity,
             padding: EdgeInsets.fromLTRB(24, 26, 24, 24 + MediaQuery.paddingOf(context).bottom),
             alignment: Alignment.topCenter,
-            decoration: const BoxDecoration(color: Cores.fundo, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
             child: centrado,
+          ),
+          ),
           ),
         ]),
       ),

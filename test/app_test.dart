@@ -178,6 +178,28 @@ void main() {
     await t.runAsync(Nuvem.i.sair); // para o relogio que conta os avisos
   });
 
+  testWidgets('criar conta pede a idade e manda o nome', (t) async {
+    await tela(t, const Entrar(criar: true), cel);
+    expect(t.takeException(), isNull);
+    for (final (i, x) in ['kyan', 'a@b.cv', 'segredo123'].indexed) {
+      await t.enterText(find.byType(TextField).at(i), x);
+    }
+    await t.ensureVisible(find.widgetWithText(Botao, 'Criar conta'));
+    await t.tap(find.widgetWithText(Botao, 'Criar conta'));
+    await passar(t);
+    expect(find.text('Confirme que você tem 13 anos ou mais.'), findsOneWidget);
+    expect(s.pedidos.where((x) => x.$1 == 'POST'), isEmpty);
+    await t.ensureVisible(find.byType(CheckboxListTile));
+    await t.tap(find.byType(CheckboxListTile));
+    await passar(t);
+    await t.ensureVisible(find.widgetWithText(Botao, 'Criar conta'));
+    await t.tap(find.widgetWithText(Botao, 'Criar conta'));
+    await passar(t);
+    // @kyan ja existe no servidor de mentira.
+    expect(find.text('Esse nome de usuário já existe.'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('a abertura termina sozinha no login', (t) async {
     await tela(t, Abertura(preparar: () async {}), cel);
     for (var i = 0; i < 60; i++) {
