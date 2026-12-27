@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'casca.dart';
-import 'ceu.dart';
 import 'nuvem.dart';
+import 'paisagem.dart';
 import 'pecas.dart';
 import 'posts.dart';
 import 'tema.dart';
@@ -102,8 +102,7 @@ class _EntrarState extends State<Entrar> {
     final largo = telaLarga(context);
     final form = AutofillGroup(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Align(alignment: Alignment.centerLeft, child: Entra(child: Image.asset('assets/logo.png', width: largo ? 180 : 130))),
-        const SizedBox(height: 18),
+        if (largo) ...[Align(alignment: Alignment.centerLeft, child: Entra(child: Image.asset('assets/logo.png', width: 180))), const SizedBox(height: 18)],
         Text(_criar ? 'Crie sua conta' : 'Bom te ver de novo', style: titulo(largo ? 34 : 28)),
         const SizedBox(height: 4),
         const Text('A mesma conta serve no PC e no celular.', style: apagado),
@@ -140,12 +139,32 @@ class _EntrarState extends State<Entrar> {
         TextButton(style: TextButton.styleFrom(foregroundColor: Cores.texto2), onPressed: _ocupado ? null : _seguir, child: const Text('Entrar sem conta')),
       ]),
     );
-    final lado = Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 400), child: form),
+    final centrado = ConstrainedBox(constraints: const BoxConstraints(maxWidth: 400), child: form);
+    if (largo) {
+      return Scaffold(
+        body: Row(children: [
+          const Expanded(child: Stack(fit: StackFit.expand, children: [Paisagem(), Align(alignment: Alignment(0, -0.32), child: Voo(largura: 260))])),
+          Expanded(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28), child: centrado))),
+        ]),
+      );
+    }
+    // No celular a paisagem fica no topo e a folha do formulario sobe por cima dela.
+    final topo = (MediaQuery.sizeOf(context).height * 0.36).clamp(220.0, 360.0);
+    return Scaffold(
+      body: SingleChildScrollView(
+        child: Stack(children: [
+          SizedBox(height: topo, child: const Stack(fit: StackFit.expand, children: [Paisagem(), Align(alignment: Alignment(0, -0.25), child: Voo(largura: 132))])),
+          Container(
+            margin: EdgeInsets.only(top: topo - 26),
+            constraints: BoxConstraints(minHeight: MediaQuery.sizeOf(context).height - topo + 26),
+            width: double.infinity,
+            padding: EdgeInsets.fromLTRB(24, 26, 24, 24 + MediaQuery.paddingOf(context).bottom),
+            alignment: Alignment.topCenter,
+            decoration: const BoxDecoration(color: Cores.fundo, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+            child: centrado,
+          ),
+        ]),
       ),
     );
-    return Scaffold(body: largo ? Row(children: [const Expanded(child: Ceu()), Expanded(child: lado)]) : SafeArea(child: lado));
   }
 }

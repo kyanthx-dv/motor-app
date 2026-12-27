@@ -8,6 +8,7 @@ import 'package:veyra/casca.dart';
 import 'package:veyra/entrar.dart';
 import 'package:veyra/main.dart';
 import 'package:veyra/nuvem.dart';
+import 'package:veyra/paisagem.dart';
 import 'package:veyra/pecas.dart';
 import 'package:veyra/posts.dart';
 
@@ -178,7 +179,7 @@ void main() {
 
   testWidgets('a abertura termina sozinha no login', (t) async {
     await tela(t, Abertura(preparar: () async {}), cel);
-    for (var i = 0; i < 40; i++) {
+    for (var i = 0; i < 60; i++) {
       await t.pump(const Duration(milliseconds: 100));
     }
     expect(find.byType(Entrar), findsOneWidget);
@@ -188,6 +189,11 @@ void main() {
   test('um endereco de fora nao vira imagem do post', () {
     final p = Post(Servidor.post('x', Servidor.zed, 'zed', 'T', m: 'https://outro.site/x.png'));
     expect(p.midia, isNull);
+  });
+
+  test('a hora escolhe a paisagem', () {
+    Hora h(int x) => Hora.agora(DateTime(2026, 1, 1, x));
+    expect([h(3), h(6), h(12), h(18), h(22)], [Hora.noite, Hora.amanhecer, Hora.dia, Hora.entardecer, Hora.noite]);
   });
 
   test('numeros curtos', () {

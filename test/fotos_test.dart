@@ -12,6 +12,7 @@ import 'package:veyra/entrar.dart';
 import 'package:veyra/main.dart';
 import 'package:veyra/novo_post.dart';
 import 'package:veyra/nuvem.dart';
+import 'package:veyra/paisagem.dart';
 import 'package:veyra/post.dart';
 import 'package:veyra/posts.dart';
 
@@ -52,13 +53,17 @@ void main() {
     Posts.i.limpar();
   });
 
-  Future<void> foto(WidgetTester t, String nome, Widget w, {int ms = 2400}) async {
+  Future<void> foto(WidgetTester t, String nome, Widget w, {int ms = 2400, Hora? hora}) async {
     for (final (sufixo, tam) in [('pc', const Size(1440, 900)), ('cel', const Size(390, 844))]) {
       t.view.physicalSize = tam;
       t.view.devicePixelRatio = 1;
       final chave = GlobalKey();
       await t.pumpWidget(RepaintBoundary(key: chave, child: VeyraApp(key: UniqueKey(), inicio: w)));
-      await t.runAsync(() => precacheImage(const AssetImage('assets/logo.png'), chave.currentContext!));
+      await t.runAsync(() async {
+        await precacheImage(const AssetImage('assets/logo.png'), chave.currentContext!);
+        await precacheImage(const AssetImage('assets/voo.png'), chave.currentContext!);
+        if (hora != null) await Paisagem.preparar(w is Entrar && sufixo == 'cel' ? 844 * 0.36 : tam.height, 1, hora);
+      });
       for (var i = 0; i < ms ~/ 100; i++) {
         await t.pump(const Duration(milliseconds: 100));
       }
@@ -73,10 +78,11 @@ void main() {
   }
 
   testWidgets('fotos', (t) async {
-    await foto(t, 'abertura1', Abertura(preparar: () async {}), ms: 600);
-    await foto(t, 'abertura2', Abertura(preparar: () async {}), ms: 2300);
-    await foto(t, 'entrar', const Entrar());
-    await foto(t, 'criar', const Entrar(criar: true));
+    for (final h in Hora.values) {
+      await foto(t, 'abertura_${h.name}', Abertura(preparar: () async {}, hora: h), ms: 2400, hora: h);
+    }
+    await foto(t, 'entrar', const Entrar(), hora: Hora.agora());
+    await foto(t, 'criar', const Entrar(criar: true), hora: Hora.agora());
     await foto(t, 'inicio', const Casca());
     await foto(t, 'comunidade', const Casca(aba: 1));
     await foto(t, 'perfil', const Casca(aba: 2));
