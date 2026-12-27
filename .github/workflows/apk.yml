@@ -1,43 +1,66 @@
-name: APK
+name: App
 on:
   push: { branches: [main] }
   pull_request:
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  apk:
+  testes:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test test/app_test.dart
+      - name: Fotos das telas
+        run: mkdir -p fotos && FOTOS="$PWD/fotos" flutter test test/fotos_test.dart
+      - uses: actions/upload-artifact@v4
+        with: { name: telas-da-app, path: fotos, retention-days: 14 }
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
       - uses: actions/checkout@v4
-        with: { repository: kyanthx-dv/motor, path: motor-src }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
       - uses: subosito/flutter-action@v2
         with: { channel: stable, cache: true }
-      - name: Motor para assets/web
-        run: tool/copiar_motor.sh motor-src && tool/gerar_assets.sh
-      - name: Gerar projeto Android (so a pasta android/)
+      - name: Gerar a pasta android/ (nome, icone e internet)
         run: |
-          flutter create --platforms=android --org com.kyanthx --project-name motor_app ../gerado
-          rm -rf android && cp -r ../gerado/android android
+          set -euo pipefail
+          flutter create --platforms=android --org com.kyanthx --project-name veyra "$RUNNER_TEMP/veyra"
+          cp -r "$RUNNER_TEMP/veyra/android" android
+          cp -r plataforma/android/res android/app/src/main/
           M=android/app/src/main/AndroidManifest.xml
-          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application android:usesCleartextTraffic="true"#' "$M"
-          sed -i 's#android:label="[^"]*"#android:label="Blocky"#' "$M"
-      - name: Desligar lint vital (o lint do Android quebra ao ler o plugin da WebView; nao afeta o APK)
-        run: |
-          mkdir -p ~/.gradle/init.d
-          printf "allprojects { tasks.configureEach { t -> if (t.name.startsWith('lintVital')) t.enabled = false } }\n" > ~/.gradle/init.d/sem-lint.gradle
+          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#; s#android:label="[^"]*"#android:label="Veyra"#' "$M"
+          grep -q 'android:label="Veyra"' "$M"
       - run: flutter pub get
-      - run: flutter analyze --no-fatal-infos
-      - run: flutter build apk --release
+      - run: flutter build apk --release --target-platform android-arm64,android-arm
       - uses: actions/upload-artifact@v4
-        with: { name: motor-app-apk, path: build/app/outputs/flutter-apk/app-release.apk }
-      - name: Publicar APK na Release "ultimo" (link fixo para baixar no celular)
-        if: github.event_name != 'pull_request'
-        env: { GH_TOKEN: "${{ github.token }}" }
+        with: { name: veyra-android, path: build/app/outputs/flutter-apk/app-release.apk }
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - name: Gerar a pasta windows/ (nome, icone e janela)
+        shell: bash
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk motor-app.apk
-          gh release delete ultimo --yes --cleanup-tag || true
-          gh release create ultimo motor-app.apk --prerelease --title "APK mais recente" --notes "Gerado automaticamente a cada push na main. Baixe motor-app.apk e instale (permita instalar de fonte desconhecida)."
+          set -euo pipefail
+          flutter create --platforms=windows --org com.kyanthx --project-name veyra "$RUNNER_TEMP/veyra"
+          cp -r "$RUNNER_TEMP/veyra/windows" windows
+          cp plataforma/windows/app_icon.ico windows/runner/resources/app_icon.ico
+          sed -i 's/window.Create(L"veyra"/window.Create(L"Veyra"/; s/Size size(1280, 720)/Size size(1280, 800)/' windows/runner/main.cpp
+          grep -q 'L"Veyra"' windows/runner/main.cpp
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - uses: actions/upload-artifact@v4
+        with: { name: veyra-windows, path: build/windows/x64/runner/Release }

@@ -1,17 +1,13 @@
-# motor-app (Blocky)
+# Veyra
 
-App Flutter do **Blocky**: rede social + editor de jogos 2D, em cima da engine [Motor](https://github.com/kyanthx-dv/motor).
+A plataforma da Veyra: uma só app Flutter para Android e Windows. Conta, comunidade e perfil; os jogos entram a seguir.
 
-## Estrutura
-- `lib/main.dart`: inicia o servidor local (serve o Motor em `assets/web`) e abre o app.
-- `lib/blocky/`: telas e widgets (dados de exemplo em `dados.dart`; sistemas reais entram depois, com segurança).
-  - `entrada.dart` login e boas-vindas · `casca.dart` abas · `abas.dart` Início/Loja/Comunidade/Perfil
-  - `busca.dart` · `jogo.dart` página e player · `detalhes.dart` post e asset · `extras.dart` carteira/notificações/chat · `criar.dart`
-  - `editor_web.dart`: editor do PC em WebView (**provisório**; o editor de celular será nativo em Flutter).
-- `tool/`: scripts para copiar o Motor e gerar assets.
+- `lib/nuvem.dart`: cliente do Supabase (contas, posts, curtidas, comentários, seguidores, avisos). A segurança está nas regras (RLS) do banco.
+- `lib/posts.dart`: os posts em memória. `lib/casca.dart`: moldura (barra lateral no PC, barra de baixo no celular).
+- `lib/tema.dart` e `lib/pecas.dart`: cores, letras, botões e animações. `lib/abertura.dart` e `lib/ceu.dart`: desenhos animados.
+- `plataforma/`: ícones. As pastas `android/` e `windows/` são geradas no CI.
+- `test/app_test.dart`: testes com um servidor de mentira. `test/fotos_test.dart`: fotos das telas.
 
-## Build
-GitHub Actions (`.github/workflows/apk.yml`): analisa e gera o APK, publicado na release **`ultimo`** (único APK, sempre o mais recente). Pode rodar manualmente em *Actions > APK > Run workflow*.
+Regra: a app não mostra dados inventados. Uma seção só aparece quando funciona.
 
-## Fluxo
-Uma branch por tarefa, PR para `main`, merge só com o CI verde (a branch é apagada depois).
+O CI (`.github/workflows/apk.yml`) entrega `veyra-android`, `veyra-windows` e `telas-da-app`.
