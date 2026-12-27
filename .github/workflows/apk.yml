@@ -11,6 +11,7 @@ concurrency:
 jobs:
   testes:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2

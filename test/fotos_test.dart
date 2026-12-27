@@ -58,11 +58,12 @@ void main() {
       t.view.physicalSize = tam;
       t.view.devicePixelRatio = 1;
       final chave = GlobalKey();
+      // Antes de montar: pedido por uma tela, o fundo so avanca com `pump` e esperar por ele aqui nunca acabava.
+      if (hora != null) await t.runAsync(() => Paisagem.preparar(w is Entrar && sufixo == 'cel' ? 844 * 0.36 : tam.height, 1, hora));
       await t.pumpWidget(RepaintBoundary(key: chave, child: VeyraApp(key: UniqueKey(), inicio: w)));
       await t.runAsync(() async {
         await precacheImage(const AssetImage('assets/logo.png'), chave.currentContext!);
         await precacheImage(const AssetImage('assets/voo.png'), chave.currentContext!);
-        if (hora != null) await Paisagem.preparar(w is Entrar && sufixo == 'cel' ? 844 * 0.36 : tam.height, 1, hora);
       });
       for (var i = 0; i < ms ~/ 100; i++) {
         await t.pump(const Duration(milliseconds: 100));
