@@ -104,7 +104,7 @@ class _Lateral extends StatelessWidget {
               const SizedBox(width: 8),
               Image.asset('assets/logo.png', width: 56),
               const SizedBox(width: 12),
-              Text.rich(TextSpan(text: 'vey', style: titulo(28), children: const [TextSpan(text: 'ra', style: TextStyle(color: Cores.menta))])),
+              Flexible(child: Text.rich(maxLines: 1, overflow: TextOverflow.clip, TextSpan(text: 'vey', style: titulo(28), children: const [TextSpan(text: 'ra', style: TextStyle(color: Cores.menta))]))),
             ]),
           ),
           const SizedBox(height: 26),
@@ -169,7 +169,7 @@ class _ItemState extends State<_Item> {
           child: Row(children: [
             AnimatedScale(scale: _sobre && !semMovimento(context) ? 1.16 : 1, duration: const Duration(milliseconds: 200), curve: Curves.easeOutBack, child: Icon(widget.icone, size: 23, color: cor)),
             const SizedBox(width: 14),
-            Text(widget.nome, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: cor)),
+            Expanded(child: Text(widget.nome, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: cor))),
           ]),
         ),
       ),

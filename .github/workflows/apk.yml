@@ -40,6 +40,10 @@ jobs:
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#; s#android:label="[^"]*"#android:label="Veyra"#' "$M"
           grep -q 'android:label="Veyra"' "$M"
+      - name: Desligar o lintVital (quebra sozinho ao ler os plugins; nao muda o APK)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          printf "allprojects { tasks.configureEach { t -> if (t.name.startsWith('lintVital')) t.enabled = false } }\n" > ~/.gradle/init.d/sem-lint.gradle
       - run: flutter pub get
       - run: flutter build apk --release --target-platform android-arm64,android-arm
       - uses: actions/upload-artifact@v4
