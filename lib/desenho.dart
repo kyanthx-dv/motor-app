@@ -882,8 +882,8 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
         );
     return switch (_f) {
       Ferramenta.pincel || Ferramenta.borracha => [largo ? tam() : Expanded(child: tam(d.suave ? '' : 'Tamanho')), if (d.suave) _Pilula('Macio', _macio, () => setState(() => _macio = !_macio))],
-      Ferramenta.balde => [Text('Toque na área para pintar', style: apagado)],
-      Ferramenta.gotas => [Text('Toque numa cor do desenho', style: apagado)],
+      Ferramenta.balde => [largo ? Text('Toque na área para pintar', style: apagado) : Flexible(child: Text('Toque na área para pintar', maxLines: 2, style: apagado))],
+      Ferramenta.gotas => [largo ? Text('Toque numa cor do desenho', style: apagado) : Flexible(child: Text('Toque numa cor do desenho', maxLines: 2, style: apagado))],
       Ferramenta.formas => [
           icone(Ic.linha, 'Linha', _forma == _Forma.linha, () => setState(() => _forma = _Forma.linha)),
           icone(Ic.retangulo, 'Retângulo', _forma == _Forma.retangulo, () => setState(() => _forma = _Forma.retangulo)),

@@ -238,11 +238,12 @@ void main() {
     await t.tap(find.text('Desenho'));
     await passar(t);
     await t.enterText(find.byType(TextField).first, 'Gato');
-    await t.ensureVisible(find.text('Outro'));
-    await passar(t, 1);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await passar(t, 2);
+    await t.drag(find.text('Tamanho'), const Offset(0, -300));
+    await passar(t, 2);
     await t.tap(find.text('Outro'));
     await passar(t, 2);
-    await t.ensureVisible(find.widgetWithText(TextField, 'Largura'));
     await t.enterText(find.widgetWithText(TextField, 'Largura'), '999');
     await t.tap(find.text('Começar a desenhar'));
     await passar(t, 2);
