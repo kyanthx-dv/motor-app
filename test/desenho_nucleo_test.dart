@@ -47,7 +47,7 @@ void main() {
       d.desfazer();
       n++;
     }
-    expect(n, Documento.maxPassos);
+    expect(n, d.maxPassos);
     expect(pintados(d), 20);
     while (d.podeRefazer) {
       d.refazer();
@@ -159,7 +159,7 @@ void main() {
     d.apagarCamada();
     expect(d.camadas, hasLength(1));
     while (d.novaCamada()) {}
-    expect(d.camadas, hasLength(Documento.maxCamadas));
+    expect(d.camadas, hasLength(d.maxCamadas));
   });
 
   test('guardar e abrir da o mesmo desenho', () {
@@ -179,6 +179,44 @@ void main() {
     traco(d, () => d.ponto(1, 0, v));
     expect(d.compor(vezes: 2), [0, 0, 0, 0, 0, 0, 0, 0, 255, 0, 0, 255, 255, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 255, 0, 0, 255, 255, 0, 0, 255]);
     expect([Documento('T', 24, 24).vezesPara(1024), Documento('T', 256, 9).vezesPara(1024), doc().vezesPara(4)], [42, 4, 1]);
+  });
+
+  test('normal: balde com bordas lisas nao deixa fio claro', () {
+    final d = Documento('T', 30, 30, suave: true);
+    traco(d, () {
+      for (var y = 0; y < 30; y++) {
+        d.ponto(14, y, v, forca: 0.4);
+        d.ponto(15, y, v);
+        d.ponto(16, y, v, forca: 0.4);
+      }
+    });
+    d.balde(0, 0, z);
+    expect(cor(d, 13, 5), z);
+    expect(cor(d, 14, 5) >>> 24, 255);
+    expect(cor(d, 15, 5), v);
+    expect(cor(d, 20, 5), 0);
+  });
+
+  test('normal: trocar so mexe na zona e na selecao; o historico nao enche a memoria', () {
+    final d = Documento('T', 1280, 1280, suave: true);
+    final novo = Uint32List(1280 * 1280)..fillRange(0, 1280 * 1280, v);
+    d.trocar(novo, -5, 2, 4, 9);
+    expect(pintados(d), 4 * 7);
+    d.desfazer();
+    d.selecionar(0, 0, 1, 1);
+    d.trocar(novo, 0, 0, 9, 9);
+    expect(pintados(d), 4);
+    expect(d.maxPassos, inInclusiveRange(10, 20));
+    expect(() => Documento.deJson({...d.leve().toJson(), 'suave': false}), throwsA(isA<FormatException>()));
+  });
+
+  test('paraRgba da o mesmo que compor uma camada so', () {
+    final d = doc();
+    traco(d, () {
+      d.linha(0, 0, 7, 7, 0xFF123456);
+      d.linha(0, 7, 7, 0, 0x80FF8040);
+    });
+    expect(Documento.paraRgba(d.cam.px), d.compor());
   });
 
   test('ponta do pincel', () {

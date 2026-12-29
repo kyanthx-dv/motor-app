@@ -41,3 +41,4 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - `desenho_nucleo.dart`: camadas, pincel, formas, selecao e historico, sem interface. Cada passo do historico so guarda a camada que mudou; toda edicao comeca por `marcar()` ou `comecar()`.
 - `desenhos.dart`: os desenhos no aparelho (`desenhos/ID.json` e `.png`). `desenho.dart`: a tela. `criar.dart`: seccao Criar, novo desenho e lista.
 - Guarda sozinho 3 s depois da ultima mudanca, ao sair e quando a app vai para tras. PNG: galeria no Android, janela de guardar no Windows.
+- Tipo de desenho: `suave` falso = Pixel (até 256, pincel de quadradinhos); verdadeiro = Normal (até 1280, `_Traco` desenhado com caminhos e passado a pixels ao largar).

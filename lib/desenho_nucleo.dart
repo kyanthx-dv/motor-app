@@ -58,13 +58,20 @@ class Pedaco {
 }
 
 class Documento {
-  Documento(this.nome, this.l, this.a, {Uint32List? imagem, this.tipo = 'Objetos'})
-      : assert(l > 0 && a > 0 && l <= maximo && a <= maximo),
+  Documento(this.nome, this.l, this.a, {Uint32List? imagem, this.tipo = 'Objetos', this.suave = false})
+      : assert(l > 0 && a > 0 && l <= maximoDe(suave) && a <= maximoDe(suave)),
         camadas = [Camada('Camada 1', imagem ?? Uint32List(l * a))];
 
-  Documento._(this.nome, this.l, this.a, this.camadas, this.atual, this.tipo);
+  Documento._(this.nome, this.l, this.a, this.camadas, this.atual, this.tipo, this.suave);
 
-  static const maximo = 256, maxCamadas = 12, maxPassos = 60;
+  /// Pixel: quadradinhos nitidos, desenho pequeno. Normal ([suave]): traco liso, desenho grande.
+  final bool suave;
+  static int maximoDe(bool suave) => suave ? 1280 : 256;
+
+  int get maxCamadas => suave ? 8 : 12;
+
+  /// Num desenho grande cada passo pesa megabytes: o historico para nos 100 MB.
+  int get maxPassos => (100000000 ~/ (l * a * 4)).clamp(10, 60);
 
   String nome, tipo;
   final int l, a;
@@ -79,14 +86,30 @@ class Documento {
   bool get podeDesfazer => _antes.isNotEmpty;
   bool get podeRefazer => _depois.isNotEmpty;
 
-  Map<String, dynamic> toJson() => {'v': 1, 'nome': nome, 'tipo': tipo, 'l': l, 'a': a, 'atual': atual, 'camadas': [for (final c in camadas) c.toJson()]};
+  Map<String, dynamic> toJson() => {'v': 1, 'nome': nome, 'tipo': tipo, 'suave': suave, 'l': l, 'a': a, 'atual': atual, 'camadas': [for (final c in camadas) c.toJson()]};
 
   static Documento deJson(Map<String, dynamic> j) {
-    final l = j['l'] as int, a = j['a'] as int;
+    final l = j['l'] as int, a = j['a'] as int, suave = j['suave'] == true;
+    final maximo = maximoDe(suave);
     if (l < 1 || a < 1 || l > maximo || a > maximo) throw const FormatException('tamanho invalido');
     final cs = [for (final c in j['camadas'] as List) Camada.deJson((c as Map).cast<String, dynamic>(), l * a)];
     if (cs.isEmpty) throw const FormatException('sem camadas');
-    return Documento._(j['nome'] as String, l, a, cs, ((j['atual'] as num?)?.toInt() ?? 0).clamp(0, cs.length - 1), (j['tipo'] as String?) ?? 'Objetos');
+    return Documento._(j['nome'] as String, l, a, cs, ((j['atual'] as num?)?.toInt() ?? 0).clamp(0, cs.length - 1), (j['tipo'] as String?) ?? 'Objetos', suave);
+  }
+
+  /// O mesmo desenho sem o historico, para mandar guardar noutro nucleo do processador.
+  Documento leve() => Documento._(nome, l, a, [...camadas], atual, tipo, suave);
+
+  /// Troca a camada atual pelo resultado de um traco liso. So muda a zona [x0]..[x1], [y0]..[y1] e o que estiver selecionado.
+  void trocar(Uint32List novo, int x0, int y0, int x1, int y1) {
+    marcar();
+    final p = Uint32List.fromList(cam.px), m = sel;
+    for (var y = max(0, y0); y < min(a, y1); y++) {
+      for (int i = y * l + max(0, x0); i < y * l + min(l, x1); i++) {
+        if (m == null || m[i] == 1) p[i] = novo[i];
+      }
+    }
+    _px(p);
   }
 
   // ------------------------------------------------------------ historico
@@ -289,14 +312,24 @@ class Documento {
     }
   }
 
-  /// A area da mesma cor ligada a este ponto, na camada atual.
+  static bool _perto(int p, int q, int t) {
+    if (p == q) return true;
+    if (t == 0) return false;
+    final ap = p >>> 24, aq = q >>> 24;
+    if ((ap - aq).abs() > t) return false;
+    if (ap < 8 && aq < 8) return true; // quase transparentes: a cor nao se ve
+    return (((p >>> 16) & 255) - ((q >>> 16) & 255)).abs() <= t && (((p >>> 8) & 255) - ((q >>> 8) & 255)).abs() <= t && ((p & 255) - (q & 255)).abs() <= t;
+  }
+
+  /// A area da mesma cor ligada a este ponto, na camada atual. Nos desenhos lisos, cores parecidas contam.
   Uint8List _regiao(int x, int y) {
+    final t = suave ? 40 : 0;
     final px = cam.px, alvo = px[y * l + x], m = Uint8List(l * a), pilha = [y * l + x];
     m[pilha.first] = 1;
     while (pilha.isNotEmpty) {
       final i = pilha.removeLast(), cx = i % l;
       void ver(int n) {
-        if (m[n] == 0 && px[n] == alvo) {
+        if (m[n] == 0 && _perto(px[n], alvo, t)) {
           m[n] = 1;
           pilha.add(n);
         }
@@ -315,7 +348,13 @@ class Documento {
     final m = _regiao(x, y);
     comecar();
     for (var i = 0; i < m.length; i++) {
-      if (m[i] == 1) _ponto(i % l, i ~/ l, cor, forca);
+      if (m[i] == 1) {
+        _ponto(i % l, i ~/ l, cor, forca);
+      } else if (suave && forca >= 1 && (sel == null || sel![i] == 1)) {
+        // A borda lisa dos tracos fica meio transparente: a tinta entra por baixo, sem deixar um fio claro.
+        final x = i % l;
+        if ((x > 0 && m[i - 1] == 1) || (x < l - 1 && m[i + 1] == 1) || (i >= l && m[i - l] == 1) || (i < m.length - l && m[i + l] == 1)) cam.px[i] = sobre(cor, _base![i]);
+      }
     }
     acabar();
     return true;
@@ -341,7 +380,7 @@ class Documento {
   bool selecionado(int x, int y) => sel != null && dentro(x, y) && sel![y * l + x] == 1;
 
   /// (x, y, largura, altura) da selecao, ou da camada toda.
-  (int, int, int, int) get _caixa {
+  (int, int, int, int) get caixa {
     final m = sel;
     if (m == null) return (0, 0, l, a);
     var x0 = l, y0 = a, x1 = -1, y1 = -1;
@@ -357,7 +396,7 @@ class Documento {
 
   /// Os pixels selecionados (ou a camada toda) e onde estavam.
   (Pedaco, int, int) copiar() {
-    final (x0, y0, w, h) = _caixa;
+    final (x0, y0, w, h) = caixa;
     final p = Uint32List(w * h), m = Uint8List(w * h);
     for (var y = 0; y < h; y++) {
       for (var x = 0; x < w; x++) {
@@ -417,11 +456,21 @@ class Documento {
   }
 
   // ------------------------------------------------------------ resultado
+  /// Uma camada em RGBA premultiplicado, como a tela pede.
+  static Uint8List paraRgba(Uint32List px) {
+    final r = Uint32List(px.length);
+    for (var i = 0; i < px.length; i++) {
+      final v = px[i], al = v >>> 24;
+      if (al == 0) continue;
+      r[i] = al == 255 ? 0xFF000000 | ((v & 255) << 16) | (v & 0xFF00) | ((v >>> 16) & 255) : (al << 24) | (((v & 255) * al ~/ 255) << 16) | ((((v >>> 8) & 255) * al ~/ 255) << 8) | (((v >>> 16) & 255) * al ~/ 255);
+    }
+    return r.buffer.asUint8List();
+  }
+
   /// Todas as camadas visiveis juntas, em RGBA premultiplicado, cada pixel repetido [vezes].
-  /// [de] e [ate] escolhem so parte das camadas (o fim nao conta).
-  Uint8List compor({int vezes = 1, int de = 0, int? ate}) {
+  Uint8List compor({int vezes = 1}) {
     final n = l * a, junto = Uint32List(n);
-    for (final c in camadas.sublist(de, ate)) {
+    for (final c in camadas) {
       if (!c.visivel || c.opacidade <= 0) continue;
       final p = c.px, o = c.opacidade;
       for (var i = 0; i < n; i++) {

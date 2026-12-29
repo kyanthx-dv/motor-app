@@ -43,7 +43,7 @@ void main() {
     await passar(t);
   }
 
-  Finder quadro() => find.bySemanticsLabel(RegExp(r'^Desenho .*, \d+ por'));
+  Finder quadro() => find.byKey(const ValueKey('quadro'));
   int pintados(Documento d) => d.cam.px.where((p) => p != 0).length;
 
   /// O centro de um pixel, na tela.
@@ -129,6 +129,56 @@ void main() {
     });
   }
 
+  for (final (nome, tam) in [('pc', pc), ('celular', cel)]) {
+    testWidgets('normal: traco liso, borracha e desfazer ($nome)', (t) async {
+      final d = Documento('Liso', 512, 512, suave: true);
+      await tela(t, EditorDesenho(d, 'n1'), tam);
+      final g = await t.startGesture(em(t, d, 100, 100));
+      await g.moveTo(em(t, d, 200, 100));
+      await g.moveTo(em(t, d, 400, 100));
+      await g.up();
+      await passar(t, 12);
+      expect(d.cam.px[100 * 512 + 250], 0xFF8E4EC6);
+      expect(d.cam.px.any((p) => p >>> 24 > 0 && p >>> 24 < 255), isTrue, reason: 'as bordas sao lisas');
+      expect(d.cam.px[300 * 512 + 250], 0);
+      await t.tap(find.bySemanticsLabel('Borracha').first);
+      await passar(t, 2);
+      await t.tapAt(em(t, d, 250, 100));
+      await passar(t, 12);
+      expect(d.cam.px[100 * 512 + 250], 0);
+      expect(d.cam.px[100 * 512 + 150], 0xFF8E4EC6);
+      await t.tap(find.byTooltip('Desfazer'));
+      await passar(t, 12);
+      expect(d.cam.px[100 * 512 + 250], 0xFF8E4EC6);
+      await t.runAsync(() async {
+        await t.tap(find.text('Guardar'));
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+      });
+      await passar(t);
+      expect(Desenhos.i.lista.single.suave, isTrue);
+      final o = (await t.runAsync(() => Desenhos.i.abrir('n1')))!;
+      expect(o.suave, isTrue);
+      expect(o.cam.px, d.cam.px);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('novo desenho normal: outros tamanhos', (t) async {
+    await tela(t, const NovoDesenho(), cel);
+    await t.tap(find.text('Normal'));
+    await passar(t, 2);
+    await t.ensureVisible(find.text('1024 × 1024'));
+    await passar(t, 1);
+    await t.tap(find.text('1024 × 1024'));
+    await passar(t, 2);
+    expect(t.takeException(), isNull);
+    await t.tap(find.text('Começar a desenhar'));
+    await passar(t);
+    final e = t.widget<EditorDesenho>(find.byType(EditorDesenho));
+    expect([e.doc.l, e.doc.a, e.doc.suave], [1024, 1024, true]);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('dois dedos aproximam e nao pintam', (t) async {
     final d = Documento('T', 16, 16);
     await tela(t, EditorDesenho(d, 'x3'), cel);
@@ -188,6 +238,8 @@ void main() {
     await t.tap(find.text('Desenho'));
     await passar(t);
     await t.enterText(find.byType(TextField).first, 'Gato');
+    await t.ensureVisible(find.text('Outro'));
+    await passar(t, 1);
     await t.tap(find.text('Outro'));
     await passar(t, 2);
     await t.ensureVisible(find.widgetWithText(TextField, 'Largura'));

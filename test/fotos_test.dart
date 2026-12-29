@@ -159,6 +159,8 @@ void main() {
     await foto(t, 'criar_casa', const Casca(aba: Casca.criar));
     await foto(t, 'novo_desenho', const NovoDesenho());
     await foto(t, 'desenho', EditorDesenho(monstro(), 'm0'));
+    final liso = Documento('Paisagem', 1280, 720, tipo: 'Fundos', suave: true, imagem: await t.runAsync(() async => pixelsDe(await File('assets/banners/entardecer.jpg').readAsBytes(), 1280, 720)));
+    await foto(t, 'desenho_normal', EditorDesenho(liso, 'n0'));
     Cores.tema = Prefs.i.tema = Tema.claro;
     await foto(t, 'desenho_claro', EditorDesenho(monstro(), 'm0'));
     Cores.tema = Prefs.i.tema = Tema.noite;

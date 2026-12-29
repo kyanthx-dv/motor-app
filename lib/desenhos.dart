@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -12,14 +13,15 @@ import 'registro.dart';
 
 /// Um desenho guardado, como aparece nas listas.
 class Desenho {
-  Desenho(this.id, this.nome, this.tipo, this.l, this.a, this.quando);
+  Desenho(this.id, this.nome, this.tipo, this.l, this.a, this.quando, this.suave);
   final String id;
   String nome, tipo;
   final int l, a;
   DateTime quando;
+  final bool suave;
 
-  Map<String, dynamic> toJson() => {'id': id, 'nome': nome, 'tipo': tipo, 'l': l, 'a': a, 'quando': quando.toIso8601String()};
-  static Desenho deJson(Map<String, dynamic> j) => Desenho(j['id'] as String, j['nome'] as String, j['tipo'] as String, j['l'] as int, j['a'] as int, DateTime.parse(j['quando'] as String));
+  Map<String, dynamic> toJson() => {'id': id, 'nome': nome, 'tipo': tipo, 'l': l, 'a': a, 'quando': quando.toIso8601String(), 'suave': suave};
+  static Desenho deJson(Map<String, dynamic> j) => Desenho(j['id'] as String, j['nome'] as String, j['tipo'] as String, j['l'] as int, j['a'] as int, DateTime.parse(j['quando'] as String), j['suave'] == true);
 }
 
 Future<ui.Image> _imagem(Uint8List rgba, int l, int a) {
@@ -28,11 +30,27 @@ Future<ui.Image> _imagem(Uint8List rgba, int l, int a) {
   return c.future;
 }
 
-/// Parte das camadas de um desenho, numa imagem.
-Future<ui.Image> imagemDe(Documento d, {int de = 0, int? ate}) => _imagem(d.compor(de: de, ate: ate), d.l, d.a);
+/// Os pixels de uma camada, numa imagem que se pode desenhar.
+Future<ui.Image> imagemDosPixels(Uint32List px, int l, int a) => _imagem(Documento.paraRgba(px), l, a);
+
+/// O contrario: os pixels de uma imagem.
+Future<Uint32List> pixelsDaImagem(ui.Image i) async {
+  final b = (await i.toByteData(format: ui.ImageByteFormat.rawStraightRgba))!.buffer.asUint32List();
+  final r = Uint32List(b.length);
+  for (var k = 0; k < b.length; k++) {
+    final v = b[k]; // na memoria R, G, B, A: lido como ABGR
+    if (v != 0) r[k] = (v & 0xFF00FF00) | ((v & 255) << 16) | ((v >>> 16) & 255);
+  }
+  return r;
+}
 
 Future<Uint8List> pngDe(Documento d, {int vezes = 1}) async {
-  final img = await _imagem(d.compor(vezes: vezes), d.l * vezes, d.a * vezes);
+  final leve = d.leve();
+  return _png(d.suave ? await Isolate.run(() => leve.compor(vezes: vezes)) : d.compor(vezes: vezes), d.l * vezes, d.a * vezes);
+}
+
+Future<Uint8List> _png(Uint8List rgba, int l, int a) async {
+  final img = await _imagem(rgba, l, a);
   final b = await img.toByteData(format: ui.ImageByteFormat.png);
   img.dispose();
   return b!.buffer.asUint8List();
@@ -93,7 +111,7 @@ class Desenhos extends ChangeNotifier {
       if (f is! File || !f.path.endsWith('.json') || f.path.endsWith('lista.json')) continue;
       try {
         final d = Documento.deJson(jsonDecode(await f.readAsString()) as Map<String, dynamic>);
-        r.add(Desenho(f.uri.pathSegments.last.replaceAll('.json', ''), d.nome, d.tipo, d.l, d.a, (await f.stat()).modified));
+        r.add(Desenho(f.uri.pathSegments.last.replaceAll('.json', ''), d.nome, d.tipo, d.l, d.a, (await f.stat()).modified, d.suave));
       } catch (e) {
         Registro.erro('Desenho ilegível: $e');
       }
@@ -104,6 +122,8 @@ class Desenhos extends ChangeNotifier {
   void _ordenar() => lista.sort((a, b) => b.quando.compareTo(a.quando));
 
   // Escreve ao lado e troca no fim: se a app fechar a meio, fica o desenho anterior.
+  static (Uint8List, Uint8List) _preparar(Documento d) => (utf8.encode(jsonEncode(d.toJson())), d.compor());
+
   static Future<void> _escrever(String caminho, List<int> b) async {
     final t = File('$caminho.tmp');
     await t.writeAsBytes(b, flush: true);
@@ -116,11 +136,14 @@ class Desenhos extends ChangeNotifier {
 
   Future<void> guardar(String id, Documento d) async {
     final p = (await _pasta()).path;
-    await _escrever('$p/$id.json', utf8.encode(jsonEncode(d.toJson())));
-    await _escrever('$p/$id.png', await pngDe(d));
+    // Um desenho grande leva tempo a comprimir: faz-se fora do nucleo que desenha a tela.
+    final leve = d.leve();
+    final (json, rgba) = d.suave ? await Isolate.run(() => _preparar(leve)) : _preparar(leve);
+    await _escrever('$p/$id.json', json);
+    await _escrever('$p/$id.png', await _png(rgba, d.l, d.a));
     lista
       ..removeWhere((x) => x.id == id)
-      ..add(Desenho(id, d.nome, d.tipo, d.l, d.a, DateTime.now()));
+      ..add(Desenho(id, leve.nome, leve.tipo, d.l, d.a, DateTime.now(), d.suave));
     _ordenar();
     await _gravarLista();
     // O nome do arquivo e o mesmo: sem isto aparecia a miniatura antiga.
@@ -128,7 +151,11 @@ class Desenhos extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<Documento> abrir(String id) async => Documento.deJson(jsonDecode(await File('${(await _pasta()).path}/$id.json').readAsString()) as Map<String, dynamic>);
+  Future<Documento> abrir(String id) async {
+    final b = await File('${(await _pasta()).path}/$id.json').readAsBytes();
+    Documento ler() => Documento.deJson(jsonDecode(utf8.decode(b)) as Map<String, dynamic>);
+    return b.length > 200000 ? Isolate.run(ler) : ler();
+  }
 
   Future<void> apagar(String id) async {
     lista.removeWhere((x) => x.id == id);
@@ -152,7 +179,8 @@ class Desenhos extends ChangeNotifier {
 
   Future<void> _ler(String id) async {
     try {
-      final codec = await ui.instantiateImageCodec(await File('${(await _pasta()).path}/$id.png').readAsBytes());
+      final grande = lista.any((d) => d.id == id && d.l > 400);
+      final codec = await ui.instantiateImageCodec(await File('${(await _pasta()).path}/$id.png').readAsBytes(), targetWidth: grande ? 400 : null);
       miniaturas[id] = (await codec.getNextFrame()).image;
       codec.dispose();
       notifyListeners();

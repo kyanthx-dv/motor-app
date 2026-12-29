@@ -60,7 +60,9 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
   var _f = Ferramenta.pincel;
   var _forma = _Forma.retangulo;
   bool _cheia = true, _varinha = false, _espelhoX = false, _espelhoY = false, _grade = true;
-  final _tamanhos = {Ferramenta.pincel: 1, Ferramenta.borracha: 2, Ferramenta.formas: 1};
+  late final _tamanhos = d.suave ? {Ferramenta.pincel: 14, Ferramenta.borracha: 40, Ferramenta.formas: 8} : {Ferramenta.pincel: 1, Ferramenta.borracha: 2, Ferramenta.formas: 1};
+  int get _maxTamanho => d.suave ? 150 : 32;
+  bool _macio = false;
   double _forca = 1;
   int _cor = 0xFF8E4EC6;
   final _recentes = <int>[];
@@ -73,7 +75,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _sujo = widget.mudou;
-    _compor(tudo: true);
+    _compor();
   }
 
   @override
@@ -81,9 +83,10 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
     WidgetsBinding.instance.removeObserver(this);
     _espera?.cancel();
     if (_sujo) unawaited(_guardar());
-    _baixo?.dispose();
-    _meio?.dispose();
-    _cima?.dispose();
+    for (final i in _imagens.values) {
+      i.dispose();
+    }
+    _peca?.dispose();
     _tela.dispose();
     _feito.dispose();
     _foco.dispose();
@@ -103,8 +106,8 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
   /// Um de cada vez, para dois guardados nao escreverem no mesmo arquivo.
   Future<bool> _guardar() async {
     _espera?.cancel();
-    while (_aGuardar != null) {
-      await _aGuardar;
+    while (_aGuardar != null || _porFixar.isNotEmpty) {
+      await (_aGuardar ?? _fila);
     }
     if (!_sujo) return true;
     _sujo = false;
@@ -145,52 +148,57 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
   }
 
   // ------------------------------------------------------------ imagem na tela
-  // Durante um traco so muda a camada atual: as de baixo e as de cima ficam prontas.
-  ui.Image? _baixo, _meio, _cima;
-  bool _aCompor = false, _outra = false, _outraTudo = false;
+  // Uma imagem por camada, pela lista de pixels: so se refaz a que mudou.
+  final _imagens = Map<Uint32List, ui.Image>.identity();
+  bool _aCompor = false, _outra = false, _outraAtual = false;
 
-  Future<void> _compor({bool tudo = false}) async {
+  /// [atual]: a camada atual foi pintada por cima, sem trocar de lista.
+  Future<void> _compor({bool atual = false}) async {
     if (_aCompor) {
       _outra = true;
-      _outraTudo |= tudo;
+      _outraAtual |= atual;
       return;
     }
     _aCompor = true;
-    final at = d.atual, n = d.camadas.length;
+    final novas = [for (final c in d.camadas) if (!_imagens.containsKey(c.px) || (atual && identical(c.px, d.cam.px))) c.px];
     // Os pixels sao lidos ja aqui, antes de esperar: o desenho pode mudar entretanto.
-    final [meio, baixo, cima] = await Future.wait<ui.Image?>([
-      imagemDe(d, de: at, ate: at + 1),
-      if (tudo && at > 0) imagemDe(d, ate: at) else Future.value(),
-      if (tudo && at < n - 1) imagemDe(d, de: at + 1) else Future.value(),
-    ]);
+    final l = await Future.wait([for (final p in novas) imagemDosPixels(p, d.l, d.a)]);
     _aCompor = false;
     if (!mounted) {
-      for (final i in [meio, baixo, cima]) {
-        i?.dispose();
+      for (final i in l) {
+        i.dispose();
       }
       return;
     }
-    // Se mudou a meio, as imagens de agora ja estao velhas, mas servem ate chegar a proxima.
-    _meio?.dispose();
-    _meio = meio;
-    if (tudo) {
-      _baixo?.dispose();
-      _cima?.dispose();
-      _baixo = baixo;
-      _cima = cima;
+    for (final (i, p) in novas.indexed) {
+      _imagens.remove(p)?.dispose();
+      _imagens[p] = l[i];
+    }
+    if (!_outra) {
+      final vivas = Set<Uint32List>.identity()..addAll([for (final c in d.camadas) c.px]);
+      _imagens.removeWhere((p, i) {
+        if (vivas.contains(p)) return false;
+        i.dispose();
+        return true;
+      });
+      _antigas = [for (final c in d.camadas) c.px];
     }
     _tela.value++;
     if (_outra) {
-      final t = _outraTudo;
-      _outra = _outraTudo = false;
-      unawaited(_compor(tudo: t));
+      final a = _outraAtual;
+      _outra = _outraAtual = false;
+      unawaited(_compor(atual: a));
     }
   }
+
+  // Enquanto a imagem nova de uma camada nao chega, mostra-se a que estava no lugar dela.
+  List<Uint32List> _antigas = const [];
+  ui.Image? _imagemDa(int i) => _imagens[d.camadas[i].px] ?? (_antigas.length == d.camadas.length ? _imagens[_antigas[i]] : null);
 
   void _acabou() {
     _sujo = true;
     _contornar();
-    _compor(tudo: true);
+    _compor();
     _feito.value++;
     _espera?.cancel();
     _espera = Timer(const Duration(seconds: 3), _guardar);
@@ -198,8 +206,45 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
 
   void _fazer(void Function() f) {
     if (_tracando) return;
+    if (_porFixar.isNotEmpty) {
+      // Um traco liso ainda esta a entrar na camada: a acao vem depois dele.
+      _fila.then((_) {
+        if (mounted) _fazer(f);
+      });
+      return;
+    }
     f();
     _acabou();
+  }
+
+  // ------------------------------------------------------------ tracos lisos
+  /// No modo normal o traco e um caminho desenhado por cima; ao largar entra nos pixels da camada.
+  _Traco? _vivo;
+  final _porFixar = <_Traco>[];
+  Future<void> _fila = Future.value();
+
+  void _fixar(_Traco t) {
+    _porFixar.add(t);
+    _fila = _fila.then((_) async {
+      try {
+        final limites = t.limites(d);
+        final g = ui.PictureRecorder(), c = Canvas(g);
+        final antes = _imagens[d.cam.px] ?? await imagemDosPixels(d.cam.px, d.l, d.a);
+        c.drawImage(antes, Offset.zero, Paint());
+        t.pintar(c, d);
+        final f = g.endRecording(), img = await f.toImage(d.l, d.a);
+        final px = await pixelsDaImagem(img);
+        f.dispose();
+        img.dispose();
+        if (!mounted) return;
+        d.trocar(px, limites.left.floor(), limites.top.floor(), limites.right.ceil(), limites.bottom.ceil());
+        _imagens[d.cam.px] = await imagemDosPixels(d.cam.px, d.l, d.a);
+      } catch (e) {
+        Registro.erro('Traço: $e');
+      }
+      _porFixar.remove(t);
+      if (mounted) _acabou();
+    });
   }
 
   /// O contorno da selecao, em pixels do desenho.
@@ -210,18 +255,27 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
       _linhaSel = null;
       return;
     }
-    final p = Path();
-    bool em(int x, int y) => d.dentro(x, y) && m[y * d.l + x] == 1;
-    void traco(int a, int b, int c, int e) => p
-      ..moveTo(a.toDouble(), b.toDouble())
-      ..lineTo(c.toDouble(), e.toDouble());
-    for (var y = 0; y < d.a; y++) {
-      for (var x = 0; x < d.l; x++) {
-        if (!em(x, y)) continue;
-        if (!em(x, y - 1)) traco(x, y, x + 1, y);
-        if (!em(x, y + 1)) traco(x, y + 1, x + 1, y + 1);
-        if (!em(x - 1, y)) traco(x, y, x, y + 1);
-        if (!em(x + 1, y)) traco(x + 1, y, x + 1, y + 1);
+    final p = Path(), l = d.l, a = d.a;
+    int em(int x, int y) => x >= 0 && y >= 0 && x < l && y < a ? m[y * l + x] : 0;
+    // As bordas seguidas viram um risco so: num desenho grande seriam milhares.
+    for (var y = 0; y <= a; y++) {
+      for (var x = 0; x < l; x++) {
+        if (em(x, y) == em(x, y - 1)) continue;
+        p.moveTo(x.toDouble(), y.toDouble());
+        while (x < l && em(x, y) != em(x, y - 1)) {
+          x++;
+        }
+        p.lineTo(x.toDouble(), y.toDouble());
+      }
+    }
+    for (var x = 0; x <= l; x++) {
+      for (var y = 0; y < a; y++) {
+        if (em(x, y) == em(x - 1, y)) continue;
+        p.moveTo(x.toDouble(), y.toDouble());
+        while (y < a && em(x, y) != em(x - 1, y)) {
+          y++;
+        }
+        p.lineTo(x.toDouble(), y.toDouble());
       }
     }
     _linhaSel = p;
@@ -241,12 +295,12 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
       _desloc = s.center(Offset.zero) - centro * _zoom;
       return;
     }
-    _zoom = max(0.5, min((s.width - 32) / d.l, (s.height - 88) / d.a));
+    _zoom = max(0.05, min((s.width - 32) / d.l, (s.height - 88) / d.a));
     _desloc = Offset((s.width - d.l * _zoom) / 2, (s.height - d.a * _zoom) / 2);
   }
 
   void _aproximar(double k, Offset em) {
-    final z = (_zoom * k).clamp(0.5, 80.0);
+    final z = (_zoom * k).clamp(0.05, 80.0);
     _desloc = em - (em - _desloc) * (z / _zoom);
     _zoom = z;
     _prender();
@@ -268,6 +322,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
     setState(() {});
   }
 
+  Offset _ponto(Offset p) => (p - _desloc) / _zoom;
   (int, int) _pixel(Offset p) => (((p.dx - _desloc.dx) / _zoom).floor(), ((p.dy - _desloc.dy) / _zoom).floor());
 
   // ------------------------------------------------------------ dedos e mouse
@@ -289,7 +344,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
         _arrasta = true;
       } else {
         _arrasta = false;
-        _comecar(_pixel(e.localPosition));
+        _comecar(_pixel(e.localPosition), _ponto(e.localPosition));
       }
     }
   }
@@ -316,7 +371,13 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
     }
     _dedos[e.pointer] = e.localPosition;
     _rato.value = e.kind == PointerDeviceKind.mouse ? e.localPosition : null;
-    if (_tracando) _continuar(_pixel(e.localPosition));
+    if (!_tracando) return;
+    if (_vivo != null) {
+      _vivo!.ate(_ponto(e.localPosition));
+      _tela.value++;
+      return;
+    }
+    _continuar(_pixel(e.localPosition));
   }
 
   void _subiu(PointerEvent e) {
@@ -351,7 +412,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
     if (_recentes.length > 8) _recentes.removeLast();
   }
 
-  void _comecar((int, int) p) {
+  void _comecar((int, int) p, Offset o) {
     final (x, y) = p;
     _inicio = _ultimo = p;
     switch (_f) {
@@ -362,15 +423,29 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
         _tracando = _podePintar(); // pinta ao largar: ate la pode ser o primeiro dedo de um zoom
       case Ferramenta.pincel || Ferramenta.borracha || Ferramenta.formas:
         if (!_podePintar()) return;
-        d.comecar();
         _tracando = true;
+        if (d.suave) {
+          _vivo = _Traco(o,
+              cor: _f == Ferramenta.borracha ? null : Color(_cor).withValues(alpha: _forca),
+              tamanho: _tamanho.toDouble(),
+              forma: _f == Ferramenta.formas ? _forma : null,
+              cheia: _cheia,
+              macio: _macio,
+              espelhoX: _espelhoX,
+              espelhoY: _espelhoY);
+          _tela.value++;
+          return;
+        }
+        d.comecar();
         _pintar(p);
       case Ferramenta.selecionar:
+        if (_porFixar.isNotEmpty) return;
         if (d.selecionado(x, y)) {
           if (!_podePintar()) return;
           _tracando = _movendo = true;
           _solto = d.levantar();
-          d.pousar(_solto!.$1, _solto!.$2, _solto!.$3);
+          _andou = Offset.zero;
+          _mostrarPeca(_solto!.$1, Offset(_solto!.$2.toDouble(), _solto!.$3.toDouble()));
         } else {
           d.marcar();
           _tracando = true;
@@ -379,6 +454,19 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
           _tela.value++;
         }
     }
+  }
+
+  // O pedaco que se move e uma imagem a parte: so entra na camada ao largar.
+  ui.Image? _peca;
+  Offset _andou = Offset.zero, _pecaEm = Offset.zero;
+
+  Future<void> _mostrarPeca(Pedaco p, Offset em) async {
+    final i = await imagemDosPixels(p.px, p.l, p.a);
+    if (!mounted || !_movendo || !identical(_solto?.$1, p)) return i.dispose();
+    _peca?.dispose();
+    _peca = i;
+    _pecaEm = em;
+    await _compor();
   }
 
   void _pegar((int, int) p) {
@@ -399,7 +487,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
       d.linha(_ultimo.$1, _ultimo.$2, x, y, cor, tamanho: _tamanho, forca: _f == Ferramenta.borracha ? 1 : _forca, espelhoX: _espelhoX, espelhoY: _espelhoY);
     }
     _ultimo = p;
-    _compor();
+    _compor(atual: true);
   }
 
   void _continuar((int, int) p) {
@@ -412,20 +500,32 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
     if (_f != Ferramenta.selecionar) return _pintar(p);
     _ultimo = p;
     if (_movendo) {
-      final (q, x, y) = _solto!;
-      d.pousar(q, x + p.$1 - _inicio.$1, y + p.$2 - _inicio.$2);
-      _compor();
+      _andou = Offset((p.$1 - _inicio.$1).toDouble(), (p.$2 - _inicio.$2).toDouble());
     } else if (!_varinha) {
-      d.selecionar(_inicio.$1, _inicio.$2, p.$1, p.$2);
+      // So a moldura; a selecao faz-se ao largar.
+      final tudo = Rect.fromLTWH(0, 0, d.l.toDouble(), d.a.toDouble());
+      final r = Rect.fromLTRB(min(_inicio.$1, p.$1).toDouble(), min(_inicio.$2, p.$2).toDouble(), max(_inicio.$1, p.$1) + 1, max(_inicio.$2, p.$2) + 1).intersect(tudo);
+      _linhaSel = r.width > 0 && r.height > 0 ? (Path()..addRect(r)) : null;
     }
-    _contornar();
     _tela.value++;
   }
 
   void _largar({bool desistir = false}) {
     if (!_tracando) return;
     _tracando = false;
-    final mover = _movendo;
+    final vivo = _vivo;
+    if (vivo != null) {
+      _vivo = null;
+      if (desistir) {
+        _tela.value++;
+        return;
+      }
+      _lembrarCor();
+      _fixar(vivo);
+      setState(() {});
+      return;
+    }
+    final mover = _movendo, solto = _solto;
     _movendo = false;
     _solto = null;
     if (_f == Ferramenta.gotas) {
@@ -440,11 +540,24 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
       }
       return;
     }
+    if (solto != null) {
+      d.pousar(solto.$1, solto.$2 + _andou.dx.round(), solto.$3 + _andou.dy.round());
+      // A peca fica a vista ate a camada nova estar pronta, para nao piscar.
+      final peca = _peca;
+      _compor().then((_) {
+        if (!identical(peca, _peca)) return;
+        _peca?.dispose();
+        _peca = null;
+        if (mounted) _tela.value++;
+      });
+    } else if (_f == Ferramenta.selecionar && !_varinha && _ultimo != _inicio) {
+      d.selecionar(_inicio.$1, _inicio.$2, _ultimo.$1, _ultimo.$2);
+    }
     d.acabar();
     if (desistir || (mover && _ultimo == _inicio)) {
       d.desistir();
       _contornar();
-      _compor(tudo: true);
+      _compor();
       return;
     }
     if (_f == Ferramenta.pincel || _f == Ferramenta.formas) _lembrarCor();
@@ -484,7 +597,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
   }
 
   Future<void> _exportar() async {
-    final vezes = await showDialog<int>(
+    final vezes = d.suave ? 1 : await showDialog<int>(
       context: context,
       builder: (c) => SimpleDialog(title: Text('Guardar como PNG', style: titulo(20)), children: [
         for (final v in {1, 4, 8, 16, d.vezesPara(2048)}.where((v) => v * max(d.l, d.a) <= 4096))
@@ -602,7 +715,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
         const PopupMenuDivider(),
         item(Ic.virarH, 'Espelhar os lados ao pintar', () => setState(() => _espelhoX = !_espelhoX), ligado: _espelhoX),
         item(Ic.virarV, 'Espelhar em cima e em baixo', () => setState(() => _espelhoY = !_espelhoY), ligado: _espelhoY),
-        item(Ic.grade, 'Grade', () => setState(() => _grade = !_grade), ligado: _grade),
+        if (!d.suave) item(Ic.grade, 'Grade', () => setState(() => _grade = !_grade), ligado: _grade),
         const PopupMenuDivider(),
         item(Ic.lixo, 'Apagar desenho', _apagarDesenho, cor: Cores.erro),
       ],
@@ -649,8 +762,8 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
         LogicalKeyboardKey.escape: () {
           if (d.sel != null) _desmarcar();
         },
-        LogicalKeyboardKey.bracketLeft: () => _mudarTamanho(_tamanho - 1),
-        LogicalKeyboardKey.bracketRight: () => _mudarTamanho(_tamanho + 1),
+        LogicalKeyboardKey.bracketLeft: () => _mudarTamanho(_tamanho - (d.suave ? 5 : 1)),
+        LogicalKeyboardKey.bracketRight: () => _mudarTamanho(_tamanho + (d.suave ? 5 : 1)),
         for (final x in Ferramenta.values) LogicalKeyboardKey(x.tecla.toLowerCase().codeUnitAt(0)): () => _escolher(x),
       },
     }[k];
@@ -664,7 +777,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
   }
 
   void _mudarTamanho(int t) {
-    if (_tamanhos.containsKey(_f)) setState(() => _tamanhos[_f] = t.clamp(1, 32));
+    if (_tamanhos.containsKey(_f)) setState(() => _tamanhos[_f] = t.clamp(1, _maxTamanho));
   }
 
   // ------------------------------------------------------------ pecas da tela
@@ -675,6 +788,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
           onHover: (e) => _rato.value = e.localPosition,
           onExit: (_) => _rato.value = null,
           child: Listener(
+            key: const ValueKey('quadro'),
             behavior: HitTestBehavior.opaque,
             onPointerDown: _desceu,
             onPointerMove: _moveu,
@@ -754,7 +868,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
 
   /// O que se pode mudar na ferramenta escolhida.
   List<Widget> _opcoes(bool largo) {
-    Widget tam([String nome = 'Tamanho']) => _desliza(nome, _tamanho.toDouble(), 1, 32, '$_tamanho', (v) => _mudarTamanho(v.round()), largura: largo ? 240 : null);
+    Widget tam([String nome = 'Tamanho']) => _desliza(nome, _tamanho.toDouble(), 1, _maxTamanho.toDouble(), '$_tamanho', (v) => _mudarTamanho(v.round()), largura: largo ? 240 : null);
     Widget icone(String ic, String nome, bool sim, VoidCallback f) => Tooltip(
           message: nome,
           child: Semantics(
@@ -767,7 +881,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
           ),
         );
     return switch (_f) {
-      Ferramenta.pincel || Ferramenta.borracha => [largo ? tam() : Expanded(child: tam())],
+      Ferramenta.pincel || Ferramenta.borracha => [largo ? tam() : Expanded(child: tam(d.suave ? '' : 'Tamanho')), if (d.suave) _Pilula('Macio', _macio, () => setState(() => _macio = !_macio))],
       Ferramenta.balde => [Text('Toque na área para pintar', style: apagado)],
       Ferramenta.gotas => [Text('Toque numa cor do desenho', style: apagado)],
       Ferramenta.formas => [
@@ -844,7 +958,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
         builder: (context, versao, _) {
           void acao(void Function() f) => _fazer(f);
           void nova() {
-            if (d.camadas.length >= Documento.maxCamadas) return aviso(context, 'O máximo são ${Documento.maxCamadas} camadas.');
+            if (d.camadas.length >= d.maxCamadas) return aviso(context, 'O máximo são ${d.maxCamadas} camadas.');
             acao(d.novaCamada);
           }
 
@@ -880,7 +994,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               BotaoIcone(Ic.cima, 'Subir a camada', aoTocar: d.atual == d.camadas.length - 1 ? null : () => acao(() => d.moverCamada(1)), cor: d.atual == d.camadas.length - 1 ? Cores.linha : null),
               BotaoIcone(Ic.baixo, 'Descer a camada', aoTocar: d.atual == 0 ? null : () => acao(() => d.moverCamada(-1)), cor: d.atual == 0 ? Cores.linha : null),
-              BotaoIcone(Ic.copiar, 'Duplicar a camada', aoTocar: d.camadas.length >= Documento.maxCamadas ? null : () => acao(d.duplicarCamada), cor: d.camadas.length >= Documento.maxCamadas ? Cores.linha : null),
+              BotaoIcone(Ic.copiar, 'Duplicar a camada', aoTocar: d.camadas.length >= d.maxCamadas ? null : () => acao(d.duplicarCamada), cor: d.camadas.length >= d.maxCamadas ? Cores.linha : null),
               BotaoIcone(Ic.juntar, 'Juntar com a de baixo', aoTocar: d.atual == 0 ? null : () => acao(d.juntarComABaixo), cor: d.atual == 0 ? Cores.linha : null),
               BotaoIcone(Ic.lixo, 'Apagar a camada', aoTocar: d.camadas.length < 2 ? null : () => acao(d.apagarCamada), cor: d.camadas.length < 2 ? Cores.linha : null),
             ]),
@@ -925,11 +1039,9 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
           child: Row(children: [
             BotaoIcone(Ic.voltar, 'Voltar', aoTocar: _sair),
             _voltas(),
-            const Spacer(),
-            _menu(),
             BotaoIcone(Ic.camadas, 'Camadas', aoTocar: () => _folha('Camadas', (_) => _camadas(titulado: false))),
-            const SizedBox(width: 6),
-            Botao('Guardar', altura: 42, compacto: false, aoTocar: _sair),
+            _menu(),
+            Expanded(child: Align(alignment: Alignment.centerRight, child: Botao('Guardar', altura: 42, compacto: true, aoTocar: _sair))),
           ]),
         ),
         Expanded(
@@ -1038,6 +1150,80 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
           ]),
         ),
       ]);
+}
+
+/// Um traco liso, em pixels do desenho. O mesmo codigo mostra-o enquanto se faz e pinta-o na camada.
+class _Traco {
+  _Traco(this.de, {required this.cor, required this.tamanho, required this.forma, required this.cheia, required this.macio, required this.espelhoX, required this.espelhoY}) : _fim = de {
+    _caminho.moveTo(de.dx, de.dy);
+  }
+  final Offset de;
+  final Color? cor; // null = borracha
+  final double tamanho;
+  final _Forma? forma; // null = mao livre
+  final bool cheia, macio, espelhoX, espelhoY;
+  final _caminho = Path();
+  Offset _fim;
+  bool _mexeu = false;
+
+  void ate(Offset p) {
+    if ((p - _fim).distance < 0.5) return;
+    // Passa pelo meio dos pontos em curva: a mao treme e o traco fica liso.
+    if (forma == null) _caminho.quadraticBezierTo(_fim.dx, _fim.dy, (_fim.dx + p.dx) / 2, (_fim.dy + p.dy) / 2);
+    _fim = p;
+    _mexeu = true;
+  }
+
+  double get _desfoque => macio ? tamanho * 0.28 : 0;
+
+  Rect limites(Documento d) {
+    if (espelhoX || espelhoY) return Rect.fromLTWH(0, 0, d.l.toDouble(), d.a.toDouble());
+    return (forma == null ? _caminho.getBounds().expandToInclude(Rect.fromPoints(de, _fim)) : Rect.fromPoints(de, _fim)).inflate(tamanho / 2 + _desfoque * 3 + 2);
+  }
+
+  void pintar(Canvas c, Documento d) {
+    c.save();
+    c.clipRect(Rect.fromLTWH(0, 0, d.l.toDouble(), d.a.toDouble()));
+    if (d.sel != null) {
+      final (x, y, w, h) = d.caixa;
+      c.clipRect(Rect.fromLTWH(x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble()));
+    }
+    _um(c);
+    if (espelhoX) _virado(c, d, true, false);
+    if (espelhoY) _virado(c, d, false, true);
+    if (espelhoX && espelhoY) _virado(c, d, true, true);
+    c.restore();
+  }
+
+  void _virado(Canvas c, Documento d, bool x, bool y) {
+    c.save();
+    c.translate(x ? d.l.toDouble() : 0, y ? d.a.toDouble() : 0);
+    c.scale(x ? -1 : 1, y ? -1 : 1);
+    _um(c);
+    c.restore();
+  }
+
+  void _um(Canvas c) {
+    final cheio = forma != null && forma != _Forma.linha && cheia;
+    final t = Paint()
+      ..color = cor ?? const Color(0xFF000000)
+      ..blendMode = cor == null ? BlendMode.dstOut : BlendMode.srcOver
+      ..style = cheio ? PaintingStyle.fill : PaintingStyle.stroke
+      ..strokeWidth = tamanho
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..maskFilter = macio && forma == null ? MaskFilter.blur(BlurStyle.normal, _desfoque) : null;
+    switch (forma) {
+      case null:
+        _mexeu ? c.drawPath(Path.from(_caminho)..lineTo(_fim.dx, _fim.dy), t) : c.drawCircle(de, tamanho / 2, t..style = PaintingStyle.fill);
+      case _Forma.linha:
+        c.drawLine(de, _fim, t);
+      case _Forma.retangulo:
+        c.drawRect(Rect.fromPoints(de, _fim), t..strokeJoin = StrokeJoin.miter);
+      case _Forma.elipse:
+        c.drawOval(Rect.fromPoints(de, _fim), t);
+    }
+  }
 }
 
 class _Pilula extends StatelessWidget {
@@ -1209,7 +1395,7 @@ class _Pintor extends CustomPainter {
     c.clipRect(Offset.zero & s);
     // Quadriculado que mostra o transparente: anda com o desenho.
     c.drawRect(r, Paint()..color = const Color(0xFFE3E8EF));
-    final q = max(1, (max(d.l, d.a) / 32).ceil()), escuro = Paint()
+    final q = max(1, (max(d.l, d.a) / (d.suave ? 48 : 32)).ceil()), escuro = Paint()
       ..color = const Color(0xFFCBD3DF)
       ..isAntiAlias = false;
     c.save();
@@ -1219,11 +1405,28 @@ class _Pintor extends CustomPainter {
         c.drawRect(Rect.fromLTWH(r.left + x * q * z, r.top + y * q * z, q * z, q * z), escuro);
       }
     }
-    final tinta = Paint()..filterQuality = z < 1 ? FilterQuality.medium : FilterQuality.none;
-    for (final i in [e._baixo, e._meio, e._cima]) {
-      if (i != null) c.drawImageRect(i, Rect.fromLTWH(0, 0, i.width.toDouble(), i.height.toDouble()), r, tinta);
+    c.translate(r.left, r.top);
+    c.scale(z);
+    for (var i = 0; i < d.camadas.length; i++) {
+      final cam = d.camadas[i], img = e._imagemDa(i), aqui = i == d.atual;
+      if (!cam.visivel) continue;
+      final tracos = aqui ? [...e._porFixar, if (e._vivo != null) e._vivo!] : const <_Traco>[];
+      final alfa = Paint()..color = Color.fromRGBO(0, 0, 0, cam.opacidade);
+      final junto = tracos.isNotEmpty || (aqui && e._peca != null);
+      if (junto) c.saveLayer(Rect.fromLTWH(0, 0, d.l.toDouble(), d.a.toDouble()), alfa);
+      final tinta = junto ? Paint() : alfa;
+      tinta.filterQuality = d.suave && z < 4 || z < 1 ? FilterQuality.medium : FilterQuality.none;
+      if (img != null) c.drawImage(img, Offset.zero, tinta);
+      if (aqui && e._peca != null) c.drawImage(e._peca!, e._pecaEm + e._andou, Paint()..filterQuality = tinta.filterQuality);
+      for (final t in tracos) {
+        t.pintar(c, d);
+      }
+      if (junto) c.restore();
     }
-    if (e._grade && z >= 7) {
+    c.restore();
+    c.save();
+    c.clipRect(r);
+    if (e._grade && !d.suave && z >= 7) {
       final g = Paint()
         ..color = const Color(0x2414203A)
         ..strokeWidth = 1;
@@ -1242,13 +1445,20 @@ class _Pintor extends CustomPainter {
     c.restore();
     final sel = e._linhaSel;
     if (sel != null) {
-      final p = sel.transform((Matrix4.translationValues(r.left, r.top, 0)..scaleByDouble(z, z, 1, 1)).storage);
+      final o = e._movendo ? e._andou * z : Offset.zero;
+      final p = sel.transform((Matrix4.translationValues(r.left + o.dx, r.top + o.dy, 0)..scaleByDouble(z, z, 1, 1)).storage);
       c.drawPath(p, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFF14203A));
       c.drawPath(p, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.4..color = Colors.white);
     }
     // Onde o pincel vai pintar, no PC.
     final m = e._rato.value;
-    if (m != null && !e._arrasta && z >= 2) {
+    if (m != null && !e._arrasta && d.suave) {
+      if (e._tamanhos.containsKey(e._f)) {
+        final raio = max(2.0, e._tamanho * z / 2);
+        c.drawCircle(m, raio, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..color = const Color(0x8014203A));
+        c.drawCircle(m, raio, Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = Colors.white);
+      }
+    } else if (m != null && !e._arrasta && z >= 2) {
       final t = e._tamanho, k = (t - 1) ~/ 2;
       final (x, y) = e._pixel(m);
       final o = Rect.fromLTWH(r.left + (x - k) * z, r.top + (y - k) * z, t * z, t * z);

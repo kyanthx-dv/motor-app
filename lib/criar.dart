@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -114,7 +115,7 @@ class QuadroDesenho extends StatelessWidget {
     return Container(
       color: const Color(0xFFE3E8EF),
       padding: cheio ? EdgeInsets.zero : const EdgeInsets.all(12),
-      child: img == null ? null : RawImage(image: img, fit: cheio ? BoxFit.cover : BoxFit.contain, filterQuality: cheio ? FilterQuality.low : FilterQuality.none, width: double.infinity, height: double.infinity),
+      child: img == null ? null : RawImage(image: img, fit: cheio ? BoxFit.cover : BoxFit.contain, filterQuality: d.suave ? FilterQuality.medium : FilterQuality.none, width: double.infinity, height: double.infinity),
     );
   }
 }
@@ -200,7 +201,11 @@ class NovoDesenho extends StatefulWidget {
 }
 
 class _NovoDesenhoState extends State<NovoDesenho> {
-  static const _tamanhos = [(16, 16, 'Item', 'Objetos'), (24, 24, 'Personagem', 'Personagens'), (32, 32, 'Personagem', 'Personagens'), (64, 64, 'Chefe', 'Personagens'), (128, 72, 'Fundo', 'Fundos')];
+  static const _dePixel = [(16, 16, 'Item', 'Objetos'), (24, 24, 'Personagem', 'Personagens'), (32, 32, 'Personagem', 'Personagens'), (64, 64, 'Chefe', 'Personagens'), (128, 72, 'Fundo', 'Fundos')];
+  static const _normais = [(256, 256, 'Item', 'Objetos'), (512, 512, 'Personagem', 'Personagens'), (1024, 1024, 'Quadrado', 'Objetos'), (1280, 720, 'Fundo', 'Fundos'), (720, 1280, 'Em pé', 'Fundos')];
+  bool _suave = false;
+  List<(int, int, String, String)> get _tamanhos => _suave ? _normais : _dePixel;
+  int get _maximo => Documento.maximoDe(_suave);
   final _nome = TextEditingController(), _l = TextEditingController(text: '48'), _a = TextEditingController(text: '48');
   int _t = 1;
   bool _ocupado = false;
@@ -219,13 +224,13 @@ class _NovoDesenhoState extends State<NovoDesenho> {
       return (l, a, tipo);
     }
     final l = int.tryParse(_l.text) ?? 0, a = int.tryParse(_a.text) ?? 0;
-    if (l < 1 || a < 1 || l > Documento.maximo || a > Documento.maximo) return null;
+    if (l < 1 || a < 1 || l > _maximo || a > _maximo) return null;
     return (l, a, 'Objetos');
   }
 
   Future<void> _comecar(Future<Uint8List?> Function()? imagem) async {
     final m = _medida;
-    if (m == null) return aviso(context, 'O tamanho vai de 1 a ${Documento.maximo}.');
+    if (m == null) return aviso(context, 'O tamanho vai de 1 a $_maximo.');
     setState(() => _ocupado = true);
     try {
       final (l, a, tipo) = m;
@@ -234,7 +239,7 @@ class _NovoDesenhoState extends State<NovoDesenho> {
       final px = b == null ? null : await pixelsDe(b, l, a);
       final n = _nome.text.trim();
       if (!mounted) return;
-      await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => EditorDesenho(Documento(n.isEmpty ? 'Sem nome' : n, l, a, imagem: px, tipo: tipo), Desenhos.novoId(), mudou: px != null)));
+      await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => EditorDesenho(Documento(n.isEmpty ? 'Sem nome' : n, l, a, imagem: px, tipo: tipo, suave: _suave), Desenhos.novoId(), mudou: px != null)));
     } catch (e) {
       Registro.erro('Imagem para desenho: $e');
       if (mounted) aviso(context, 'Não deu para abrir essa imagem.');
@@ -270,6 +275,27 @@ class _NovoDesenhoState extends State<NovoDesenho> {
         ),
       );
 
+  Widget _tipo(bool suave, String nome, String texto) => Semantics(
+        selected: _suave == suave,
+        child: Toque(
+          aoTocar: () => setState(() {
+            if (_suave != suave) _l.text = _a.text = suave ? '800' : '48';
+            _suave = suave;
+          }),
+          raio: 14,
+          child: Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(14), border: Border.all(width: 3, color: _suave == suave ? Cores.menta : Colors.transparent)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(height: 40, width: double.infinity, child: CustomPaint(painter: _Amostra(suave, Cores.menta))),
+              const SizedBox(height: 10),
+              Text(nome, style: titulo(17)),
+              Text(texto, style: TextStyle(fontSize: 14, color: Cores.texto2)),
+            ]),
+          ),
+        ),
+      );
+
   Widget _inicio(String icone, String nome, VoidCallback f) => Toque(
         aoTocar: _ocupado ? null : f,
         child: SizedBox(
@@ -288,6 +314,16 @@ class _NovoDesenhoState extends State<NovoDesenho> {
           const SizedBox(height: 7),
           TextField(controller: _nome, maxLength: 40, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(hintText: 'Pode mudar depois', counterText: '')),
           const SizedBox(height: 22),
+          Text('Tipo de desenho', style: titulo(18)),
+          const SizedBox(height: 10),
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: _tipo(false, 'Pixel', 'Quadradinhos nítidos, para jogos em pixel art')),
+              const SizedBox(width: 10),
+              Expanded(child: _tipo(true, 'Normal', 'Traço liso, com pincel macio e imagem grande')),
+            ]),
+          ),
+          const SizedBox(height: 22),
           Text('Tamanho', style: titulo(18)),
           const SizedBox(height: 10),
           for (final linha in const [[0, 1, 2], [3, 4, 5]])
@@ -296,7 +332,7 @@ class _NovoDesenhoState extends State<NovoDesenho> {
               child: Row(children: [
                 for (final i in linha) ...[
                   if (i % 3 > 0) const SizedBox(width: 10),
-                  Expanded(child: i < 5 ? _tamanho(i, '${_tamanhos[i].$1} × ${_tamanhos[i].$2}', _tamanhos[i].$3) : _tamanho(5, 'Outro', 'Até ${Documento.maximo}')),
+                  Expanded(child: i < 5 ? _tamanho(i, '${_tamanhos[i].$1} × ${_tamanhos[i].$2}', _tamanhos[i].$3) : _tamanho(5, 'Outro', 'Até $_maximo')),
                 ],
               ]),
             ),
@@ -323,8 +359,36 @@ class _NovoDesenhoState extends State<NovoDesenho> {
       );
 }
 
+/// O mesmo risco nos dois tipos: aos quadradinhos e liso.
+class _Amostra extends CustomPainter {
+  _Amostra(this.suave, this.cor);
+  final bool suave;
+  final Color cor;
+
+  @override
+  void paint(Canvas c, Size s) {
+    double y(double x) => s.height / 2 - 12 * sin(x / s.width * 2 * pi);
+    if (suave) {
+      final p = Path()..moveTo(5, y(5));
+      for (var x = 6.0; x < s.width - 5; x++) {
+        p.lineTo(x, y(x));
+      }
+      c.drawPath(p, Paint()..color = cor..style = PaintingStyle.stroke..strokeWidth = 8..strokeCap = StrokeCap.round);
+      return;
+    }
+    const q = 7.0;
+    for (var x = 0; (x + 1) * q <= s.width; x++) {
+      final l = (y((x + 0.5) * q) / q).floor();
+      c.drawRect(Rect.fromLTWH(x * q, l * q, q, q), Paint()..color = cor..isAntiAlias = false);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Amostra o) => o.cor != cor;
+}
+
 /// O PNG para um post, aumentado sem borrar.
-Future<File> arquivoParaPost(Documento d) async => File('${(await getTemporaryDirectory()).path}/desenho_${DateTime.now().millisecondsSinceEpoch}.png').writeAsBytes(await pngDe(d, vezes: d.vezesPara(1024)));
+Future<File> arquivoParaPost(Documento d) async => File('${(await getTemporaryDirectory()).path}/desenho_${DateTime.now().millisecondsSinceEpoch}.png').writeAsBytes(await pngDe(d, vezes: d.suave ? 1 : d.vezesPara(1024)));
 
 Future<void> publicarDesenho(BuildContext c, Documento d) async {
   final f = await arquivoParaPost(d);
@@ -333,7 +397,7 @@ Future<void> publicarDesenho(BuildContext c, Documento d) async {
 
 Future<void> usarComoFoto(BuildContext c, Documento d) async {
   final f = File('${(await getTemporaryDirectory()).path}/foto.png');
-  await f.writeAsBytes(await pngDe(d, vezes: d.vezesPara(512)));
+  await f.writeAsBytes(await pngDe(d, vezes: d.suave ? 1 : d.vezesPara(512)));
   if (!c.mounted) return;
   final deu = await tentar(c, () async {
     final url = await Nuvem.i.definirAvatar(f);
