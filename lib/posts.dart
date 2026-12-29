@@ -122,7 +122,7 @@ class Posts extends ChangeNotifier {
 
   Future<List<Post>> _completar(List<Map<String, dynamic>> linhas) async {
     final l = [for (final r in linhas) Post(r)];
-    final fotos = buscarFotos({for (final p in l) p.autor}).then((_) => null, onError: (Object e) => e);
+    final fotos = buscarFotos({for (final p in l) p.autor}).then<Object?>((_) => null, onError: (Object e) => e);
     final minhas = (await Nuvem.i.minhasMarcas('post', [for (final p in l) p.id]))['curtida'] ?? {};
     for (final p in l) {
       p.curti = minhas.contains(p.id);
