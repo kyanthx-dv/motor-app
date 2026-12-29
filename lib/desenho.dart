@@ -927,7 +927,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
         EscolheCor(_cor, (c) => mudar(() => _cor = c)),
         const SizedBox(height: 14),
         if (forca) ...[_desliza('Força', _forca, 0.05, 1, '${(_forca * 100).round()}', (v) => mudar(() => _forca = v)), const SizedBox(height: 14)],
-        Wrap(spacing: 9, runSpacing: 9, children: [for (final c in _cores.take(24)) _quadrado(c, 36)]),
+        Wrap(spacing: 9, runSpacing: 9, children: [for (final c in _cores.take(24)) _quadrado(c, 35)]),
       ]);
 
   Future<void> _folha(String nome, Widget Function(void Function(void Function())) corpo) => showModalBottomSheet<void>(
@@ -1095,13 +1095,12 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
           child: Row(children: [
             BotaoIcone(Ic.voltar, 'Voltar', aoTocar: _sair),
             const SizedBox(width: 6),
-            Flexible(child: _nome()),
+            ConstrainedBox(constraints: const BoxConstraints(maxWidth: 250), child: _nome()),
             const SizedBox(width: 10),
             _voltas(),
             SizedBox(height: 30, child: VerticalDivider(width: 24, color: Cores.linha)),
             // Em janelas estreitas as opcoes rolam em vez de saltar da barra.
             Expanded(
-              flex: 4,
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(children: [

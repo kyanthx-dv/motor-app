@@ -154,7 +154,7 @@ class _BotaoState extends State<Botao> {
               duration: const Duration(milliseconds: 90),
               height: widget.altura,
               transform: Matrix4.translationValues(0, _baixo ? 3 : 0, 0),
-              padding: EdgeInsets.symmetric(horizontal: widget.compacto ? 8 : 20),
+              padding: EdgeInsets.symmetric(horizontal: widget.compacto ? 6 : 20),
               decoration: BoxDecoration(
                 color: cor,
                 borderRadius: BorderRadius.circular(12),
@@ -165,8 +165,8 @@ class _BotaoState extends State<Botao> {
                 if (widget.ocupado)
                   SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: letra))
                 else ...[
-                  if (widget.icone != null) ...[Icone(widget.icone!, tamanho: 21, cor: letra), const SizedBox(width: 9)],
-                  Flexible(child: Text(widget.texto, overflow: TextOverflow.ellipsis, style: TextStyle(color: letra, fontWeight: FontWeight.w800, fontSize: 16))),
+                  if (widget.icone != null) ...[Icone(widget.icone!, tamanho: widget.compacto ? 19 : 21, cor: letra), SizedBox(width: widget.compacto ? 6 : 9)],
+                  Flexible(child: Text(widget.texto, overflow: TextOverflow.ellipsis, style: TextStyle(color: letra, fontWeight: FontWeight.w800, fontSize: widget.compacto ? 15 : 16))),
                 ],
               ]),
             ),
