@@ -51,7 +51,10 @@ bool telaLarga(BuildContext c) => MediaQuery.sizeOf(c).width >= larguraPc;
 ThemeData temaVeyra() {
   final canto = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
   OutlineInputBorder borda(Color c, [double w = 1]) => OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c, width: w));
-  final t = ThemeData(
+  // O Material afasta as letras; a Nunito fica melhor sem isso.
+  const z = TextStyle(letterSpacing: 0);
+  return ThemeData(
+    textTheme: const TextTheme(bodyLarge: z, bodyMedium: z, bodySmall: z, labelLarge: z, labelMedium: z, labelSmall: z, titleLarge: z, titleMedium: z, titleSmall: z),
     useMaterial3: true,
     brightness: Cores.claro ? Brightness.light : Brightness.dark,
     fontFamily: 'Nunito',
@@ -85,6 +88,4 @@ ThemeData temaVeyra() {
     ),
     scrollbarTheme: ScrollbarThemeData(thumbColor: WidgetStatePropertyAll(Cores.texto2.withValues(alpha: 0.5))),
   );
-  // O Material afasta as letras; a Nunito fica melhor sem isso.
-  return t.copyWith(textTheme: t.textTheme.apply(letterSpacingFactor: 0));
 }
