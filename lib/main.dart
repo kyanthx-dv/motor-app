@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
 
 import 'abertura.dart';
 import 'nuvem.dart';
+import 'posts.dart';
 import 'registro.dart';
 import 'tema.dart';
 
@@ -16,6 +18,12 @@ Future<void> main() async {
   runApp(const VeyraApp());
 }
 
+/// Le a sessao guardada e adianta os posts, sem fazer a abertura esperar pela rede.
+Future<void> _preparar() async {
+  await Nuvem.i.carregar();
+  unawaited(Posts.i.abrir());
+}
+
 class VeyraApp extends StatelessWidget {
   const VeyraApp({super.key, this.inicio});
   final Widget? inicio;
@@ -25,6 +33,6 @@ class VeyraApp extends StatelessWidget {
         title: 'Veyra',
         debugShowCheckedModeBanner: false,
         theme: temaVeyra(),
-        home: inicio ?? Abertura(preparar: Nuvem.i.carregar),
+        home: inicio ?? const Abertura(preparar: _preparar),
       );
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'imagem.dart';
 import 'nuvem.dart';
 import 'registro.dart';
 import 'tema.dart';
@@ -189,7 +190,7 @@ class Foto extends StatelessWidget {
       borderRadius: BorderRadius.circular(tamanho * 0.28),
       child: SizedBox.square(
         dimension: tamanho,
-        child: url == null ? letra : Image.network(url!, fit: BoxFit.cover, cacheWidth: (tamanho * 3).round(), errorBuilder: (_, __, ___) => letra),
+        child: url == null ? letra : Image(image: ResizeImage(ImagemNuvem(url!), width: (tamanho * 3).round()), fit: BoxFit.cover, errorBuilder: (_, __, ___) => letra),
       ),
     );
   }

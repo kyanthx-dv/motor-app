@@ -81,7 +81,7 @@ class _AvisosState extends State<Avisos> {
                                   padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(color: n['lida'] == true ? null : Cores.cartao, borderRadius: BorderRadius.circular(12)),
                                   child: Row(children: [
-                                    Foto(q, Posts.i.fotos[q], tamanho: 42),
+                                    Foto(q, Posts.i.fotoDe(q), tamanho: 42),
                                     const SizedBox(width: 12),
                                     Expanded(child: Text.rich(TextSpan(text: '@$q ', style: forte, children: [TextSpan(text: _oque(n), style: const TextStyle(fontWeight: FontWeight.w400))]))),
                                     const SizedBox(width: 10),

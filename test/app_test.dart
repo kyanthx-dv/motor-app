@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -152,6 +154,33 @@ void main() {
     await passar(t);
     expect(p.curti, isFalse);
     expect(p.curtidas, 204);
+  });
+
+  testWidgets('abre com os posts guardados, mesmo sem internet', (t) async {
+    s.semInternet = true;
+    File('${pasta.path}/posts.json').writeAsStringSync(jsonEncode({'de': null, 'posts': exemplos(), 'curti': ['p1'], 'sigo': <String>[], 'fotos': <String, String?>{}}));
+    await tela(t, const Casca(), pc);
+    expect(find.text('Os gatos agora miam'), findsOneWidget);
+    expect(Posts.i.lista.first.curti, isTrue);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('os posts guardados de outra conta nao aparecem', (t) async {
+    s.semInternet = true;
+    File('${pasta.path}/posts.json').writeAsStringSync(jsonEncode({'de': Servidor.zed, 'posts': exemplos(), 'curti': <String>[], 'sigo': <String>[], 'fotos': <String, String?>{}}));
+    await tela(t, const Casca(), pc);
+    expect(find.text('Os gatos agora miam'), findsNothing);
+    expect(find.text('Sem internet.'), findsOneWidget);
+  });
+
+  test('sessao vencida nao faz a abertura esperar pela rede', () async {
+    File('${pasta.path}/sessao.json').writeAsStringSync(jsonEncode({'t': 'a', 'r': 'b', 'e': DateTime(2020).toIso8601String(), 'id': Servidor.eu, 'u': 'kyan'}));
+    final lento = Completer<(int, String)>();
+    Nuvem.i.pedir = (_, __, ___, ____) => lento.future;
+    await Nuvem.i.carregar().timeout(const Duration(seconds: 2));
+    expect(Nuvem.i.logado, isTrue);
+    lento.complete((200, jsonEncode({'access_token': 'a', 'refresh_token': 'b', 'expires_in': 3600, 'user': {'id': Servidor.eu}})));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
   });
 
   testWidgets('senha errada fica na tela; certa entra', (t) async {

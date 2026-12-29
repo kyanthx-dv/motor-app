@@ -20,7 +20,7 @@ class Abertura extends StatefulWidget {
 }
 
 class _AberturaState extends State<Abertura> with SingleTickerProviderStateMixin {
-  static const _dura = 3200;
+  static const _dura = 2000;
   late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: _dura));
   late final Future<void> _pronto = widget.preparar();
   bool _comecou = false, _mostra = false, _saiu = false;
@@ -34,10 +34,10 @@ class _AberturaState extends State<Abertura> with SingleTickerProviderStateMixin
   }
 
   Future<void> _abrir() async {
-    // Espera o fundo e o passaro para nada aparecer a meio; mas nunca mais de 1,2 s.
+    // Espera o fundo e o passaro para nada aparecer a meio; mas nunca mais de 0,7 s.
     await Future.any([
       Future.wait([Paisagem.preparar(MediaQuery.sizeOf(context).height, MediaQuery.devicePixelRatioOf(context), widget.hora), precacheImage(const AssetImage('assets/voo.png'), context)]),
-      Future<void>.delayed(const Duration(milliseconds: 1200)),
+      Future<void>.delayed(const Duration(milliseconds: 700)),
     ]);
     if (!mounted) return;
     setState(() => _mostra = true);

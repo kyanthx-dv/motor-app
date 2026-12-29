@@ -51,7 +51,8 @@ class Nuvem extends ChangeNotifier {
         _expira = DateTime.tryParse((j['e'] as String?) ?? '');
         usuarioId = j['id'] as String?;
         usuario = j['u'] as String?;
-        await _renovarSeVencido();
+        // Sem esperar pela rede: a app abre logo e cada pedido renova a sessao se for preciso.
+        unawaited(_renovarSeVencido());
       }
     } catch (e) {
       Registro.erro('Sessão não carregada: $e');
@@ -114,6 +115,7 @@ class Nuvem extends ChangeNotifier {
       if (e.msg == 'Sem internet.' || e.msg.startsWith('Demorou')) return; // offline: mantem a sessao para tentar depois
       _limpar();
       await _guardar();
+      notifyListeners();
     }
   }
 
@@ -140,10 +142,28 @@ class Nuvem extends ChangeNotifier {
   @visibleForTesting
   Future<(int, String)> Function(String metodo, String caminho, Map<String, String> cabecalhos, String? corpo) pedir = _pedirDeVerdade;
 
+  /// Um so cliente para toda a app: a ligacao segura fica aberta e os pedidos seguintes nao a refazem.
+  static final cliente = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 12)
+    ..idleTimeout = const Duration(seconds: 50);
+
   static Future<(int, String)> _pedirDeVerdade(String metodo, String caminho, Map<String, String> cabecalhos, String? corpo) async {
-    final c = HttpClient()..connectionTimeout = const Duration(seconds: 12);
     try {
-      final r = await c.openUrl(metodo, Uri.parse('$_url$caminho'));
+      return await _umPedido(metodo, caminho, cabecalhos, corpo);
+    } on HttpException {
+      // A ligacao guardada pode ter caido entretanto. So se repete a leitura: repetir um envio podia duplicar.
+      if (metodo != 'GET') throw ErroNuvem('A ligação caiu. Tente de novo.');
+    }
+    try {
+      return await _umPedido(metodo, caminho, cabecalhos, corpo);
+    } on HttpException {
+      throw ErroNuvem('A ligação caiu. Tente de novo.');
+    }
+  }
+
+  static Future<(int, String)> _umPedido(String metodo, String caminho, Map<String, String> cabecalhos, String? corpo) async {
+    try {
+      final r = await cliente.openUrl(metodo, Uri.parse('$_url$caminho'));
       cabecalhos.forEach(r.headers.set);
       if (corpo != null) r.add(utf8.encode(corpo));
       final resp = await r.close().timeout(const Duration(seconds: 15));
@@ -154,10 +174,6 @@ class Nuvem extends ChangeNotifier {
       throw ErroNuvem('Demorou demais. Tente de novo.');
     } on HandshakeException {
       throw ErroNuvem('Falha de conexão segura. Verifique a internet.');
-    } on HttpException {
-      throw ErroNuvem('A ligação caiu. Tente de novo.');
-    } finally {
-      c.close();
     }
   }
 
@@ -284,9 +300,11 @@ class Nuvem extends ChangeNotifier {
 
   /// (seguidores, seguindo) de um perfil.
   Future<(int, int)> contarSeguidores(String id) async {
-    final a = await _req('GET', '/rest/v1/seguidores?seguido=eq.$id&select=seguidor&limit=1000', auth: logado) as List;
-    final b = await _req('GET', '/rest/v1/seguidores?seguidor=eq.$id&select=seguido&limit=1000', auth: logado) as List;
-    return (a.length, b.length);
+    final l = await Future.wait([
+      _req('GET', '/rest/v1/seguidores?seguido=eq.$id&select=seguidor&limit=1000', auth: logado),
+      _req('GET', '/rest/v1/seguidores?seguidor=eq.$id&select=seguido&limit=1000', auth: logado),
+    ]);
+    return ((l[0] as List).length, (l[1] as List).length);
   }
 
   Future<void> publicar({required String tipo, required String titulo, required String descricao, bool video = false, Map<String, dynamic> extras = const {}}) async {

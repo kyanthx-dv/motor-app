@@ -1,6 +1,12 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'nuvem.dart';
+import 'registro.dart';
 
 class Post {
   Post(Map<String, dynamic> r)
@@ -44,13 +50,18 @@ class Posts extends ChangeNotifier {
     erro = null;
     notifyListeners();
     try {
-      final l = await buscar(null);
-      final s = await Nuvem.i.quemSigo();
-      if (Nuvem.i.usuario != null) await buscarFotos({Nuvem.i.usuario!});
+      final eu = Nuvem.i.usuario;
+      final (linhas, s, _) = await (Nuvem.i.feed('post'), Nuvem.i.quemSigo(), eu == null ? Future<void>.value() : buscarFotos({eu})).wait;
+      final l = await _completar(linhas);
       if (vez != _vez) return;
       lista = l;
       sigo = s;
       carregou = true;
+      unawaited(_guardar(linhas));
+    } on ParallelWaitError<Object?, (AsyncError?, AsyncError?, AsyncError?)> catch (e) {
+      if (vez != _vez) return;
+      final x = (e.errors.$1 ?? e.errors.$2 ?? e.errors.$3)?.error;
+      erro = x is ErroNuvem ? x.msg : 'Algo deu errado.';
     } on ErroNuvem catch (e) {
       if (vez != _vez) return;
       erro = e.msg;
@@ -59,6 +70,51 @@ class Posts extends ChangeNotifier {
     notifyListeners();
   }
 
+  // A ultima lista vista fica no aparelho: a app abre com ela e troca pela nova quando chega.
+  Future<File> _arq() async => File('${(await getApplicationSupportDirectory()).path}/posts.json');
+
+  Future<void> _guardar(List<Map<String, dynamic>> linhas) async {
+    try {
+      final f = await _arq(), t = File('${f.path}.tmp');
+      await t.writeAsString(jsonEncode({
+        'de': Nuvem.i.usuarioId,
+        'posts': linhas,
+        'curti': [for (final p in lista) if (p.curti) p.id],
+        'sigo': [...sigo],
+        'fotos': {for (final p in lista) p.autor: fotos[p.autor]},
+      }));
+      await t.rename(f.path);
+    } catch (e) {
+      Registro.erro('Posts não guardados: $e');
+    }
+  }
+
+  /// Mostra o que ficou guardado e pede a lista nova. Chamado na abertura, para adiantar.
+  Future<void> abrir() async {
+    try {
+      final f = await _arq();
+      // Leitura direta: o arquivo e pequeno e assim a lista aparece no primeiro quadro.
+      if (!carregou && f.existsSync()) {
+        final j = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
+        if (j['de'] == Nuvem.i.usuarioId) {
+          final curti = {...(j['curti'] as List).cast<String>()};
+          lista = [for (final r in (j['posts'] as List).cast<Map<String, dynamic>>()) Post(r)..curti = curti.contains(r['id'])];
+          sigo = {...(j['sigo'] as List).cast<String>()};
+          // So para ja: a lista nova volta a pedir as fotos, que podem ter mudado.
+          _provisorias = (j['fotos'] as Map).cast<String, String?>();
+          carregou = true;
+          notifyListeners();
+        }
+      }
+    } catch (e) {
+      Registro.erro('Posts guardados não abriram: $e');
+    }
+    await carregar();
+  }
+
+  Map<String, String?> _provisorias = const {};
+  String? fotoDe(String u) => fotos.containsKey(u) ? fotos[u] : _provisorias[u];
+
   /// Posts com um filtro (ou todos), ja com as minhas curtidas e as fotos dos autores.
   Future<List<Post>> buscar(String? filtro) async => _completar(await Nuvem.i.feed('post', filtro: filtro));
 
@@ -66,11 +122,13 @@ class Posts extends ChangeNotifier {
 
   Future<List<Post>> _completar(List<Map<String, dynamic>> linhas) async {
     final l = [for (final r in linhas) Post(r)];
+    final fotos = buscarFotos({for (final p in l) p.autor}).then((_) => null, onError: (Object e) => e);
     final minhas = (await Nuvem.i.minhasMarcas('post', [for (final p in l) p.id]))['curtida'] ?? {};
     for (final p in l) {
       p.curti = minhas.contains(p.id);
     }
-    await buscarFotos({for (final p in l) p.autor});
+    final falha = await fotos;
+    if (falha != null) Registro.erro('Fotos dos autores: $falha'); // sem foto aparece a letra; os posts valem mais
     return l;
   }
 
@@ -118,6 +176,7 @@ class Posts extends ChangeNotifier {
     _vez++;
     lista = [];
     sigo = {};
+    _provisorias = const {};
     carregou = carregando = false;
     erro = null;
     notifyListeners();

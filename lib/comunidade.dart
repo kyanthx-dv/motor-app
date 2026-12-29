@@ -176,7 +176,7 @@ class AutorPost extends StatelessWidget {
           aoTocar: () => abrirPerfil(context, p.autor),
           nome: 'Perfil de @${p.autor}',
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Foto(p.autor, Posts.i.fotos[p.autor], tamanho: 42),
+            Foto(p.autor, Posts.i.fotoDe(p.autor), tamanho: 42),
             const SizedBox(width: 12),
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('@${p.autor}', style: forte), Text(haQuanto(p.quando), style: const TextStyle(fontSize: 14, color: Cores.texto2))]),
           ]),

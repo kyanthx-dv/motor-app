@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'entrar.dart';
+import 'imagem.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'perfil.dart';
@@ -98,12 +99,11 @@ class CapaPost extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (p.midia != null && !p.video) {
-      return Image.network(
-        p.midia!,
+      return Image(
+        image: ResizeImage(ImagemNuvem(p.midia!), width: 900),
         fit: BoxFit.cover,
         width: double.infinity,
         height: double.infinity,
-        cacheWidth: 900,
         semanticLabel: 'Imagem de ${p.titulo}',
         errorBuilder: (_, __, ___) => const ColoredBox(color: Cores.cartao2, child: Center(child: Icon(Icons.broken_image_outlined, color: Cores.texto2, size: 32))),
         frameBuilder: (c, child, quadro, ja) => ja ? child : AnimatedOpacity(opacity: quadro == null ? 0 : 1, duration: const Duration(milliseconds: 250), child: child),
@@ -150,7 +150,7 @@ class CartaoPost extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 if (!soTexto) Text(p.titulo, maxLines: 2, overflow: TextOverflow.ellipsis, style: forte.copyWith(height: 1.25)),
                 Row(children: [
-                  Foto(p.autor, Posts.i.fotos[p.autor], tamanho: 22),
+                  Foto(p.autor, Posts.i.fotoDe(p.autor), tamanho: 22),
                   const SizedBox(width: 7),
                   Expanded(child: Text('@${p.autor}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Cores.texto2))),
                   Curtir(p),

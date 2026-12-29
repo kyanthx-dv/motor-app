@@ -6,6 +6,7 @@ import 'package:video_player/video_player.dart';
 
 import 'cartoes.dart';
 import 'comunidade.dart';
+import 'imagem.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'posts.dart';
@@ -114,7 +115,7 @@ class _PostTelaState extends State<PostTela> {
   Widget _linha(_Comentario c, {bool resposta = false}) => Padding(
         padding: EdgeInsets.only(left: resposta ? 46 : 0, top: 10),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Toque(aoTocar: () => abrirPerfil(context, c.autor), nome: 'Perfil de @${c.autor}', child: Foto(c.autor, Posts.i.fotos[c.autor], tamanho: resposta ? 30 : 36)),
+          Toque(aoTocar: () => abrirPerfil(context, c.autor), nome: 'Perfil de @${c.autor}', child: Foto(c.autor, Posts.i.fotoDe(c.autor), tamanho: resposta ? 30 : 36)),
           const SizedBox(width: 11),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -162,7 +163,7 @@ class _PostTelaState extends State<PostTela> {
             borderRadius: BorderRadius.circular(16),
             child: p.video
                 ? _Video(p.midia!)
-                : ConstrainedBox(constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.62), child: Image.network(p.midia!, fit: BoxFit.contain, semanticLabel: 'Imagem de ${p.titulo}', errorBuilder: (_, __, ___) => const SizedBox(height: 160, child: Center(child: Text('A imagem não abriu.', style: apagado))))),
+                : ConstrainedBox(constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.62), child: Image(image: ImagemNuvem(p.midia!), fit: BoxFit.contain, semanticLabel: 'Imagem de ${p.titulo}', errorBuilder: (_, __, ___) => const SizedBox(height: 160, child: Center(child: Text('A imagem não abriu.', style: apagado))))),
           ),
         const SizedBox(height: 14),
         Text(p.titulo, style: titulo(24)),

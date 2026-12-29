@@ -35,7 +35,8 @@ class _CascaState extends State<Casca> {
   void initState() {
     super.initState();
     // Depois deste quadro: a lista avisa as telas, e nao pode avisar enquanto elas se montam.
-    Future<void>.microtask(Posts.i.carregar);
+    // Se a abertura ja comecou a carregar, aproveita-se esse pedido.
+    Future<void>.microtask(() => Posts.i.carregando || Posts.i.carregou ? null : Posts.i.abrir());
   }
 
   void _ir(int n) => setState(() {
@@ -127,7 +128,7 @@ class _Lateral extends StatelessWidget {
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(color: aba == 2 ? Cores.mentaFundo : null, borderRadius: BorderRadius.circular(12)),
                   child: Row(children: [
-                    Foto(u, Posts.i.fotos[u]),
+                    Foto(u, Posts.i.fotoDe(u)),
                     const SizedBox(width: 12),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('@$u', overflow: TextOverflow.ellipsis, style: forte), const Text('Ver perfil', style: TextStyle(color: Cores.texto2, fontSize: 13))])),
                   ]),
