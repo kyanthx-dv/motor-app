@@ -104,13 +104,16 @@ class _ToqueState extends State<Toque> {
 
 /// Botao da Veyra. O principal e verde com base mais escura, que afunda ao apertar.
 class Botao extends StatefulWidget {
-  const Botao(this.texto, {super.key, required this.aoTocar, this.icone, this.principal = true, this.ocupado = false, this.altura = 50});
+  const Botao(this.texto, {super.key, required this.aoTocar, this.icone, this.principal = true, this.ocupado = false, this.altura = 50, this.sobreImagem = false});
   final String texto;
   final String? icone;
   final VoidCallback? aoTocar;
   final bool principal;
   final bool ocupado;
   final double altura;
+
+  /// Por cima de uma paisagem o verde e o claro, em todos os temas.
+  final bool sobreImagem;
 
   @override
   State<Botao> createState() => _BotaoState();
@@ -123,8 +126,9 @@ class _BotaoState extends State<Botao> {
   Widget build(BuildContext context) {
     final vivo = widget.aoTocar != null && !widget.ocupado;
     final p = widget.principal;
-    final cor = p ? Color.lerp(Cores.menta, Colors.white, _sobre ? 0.15 : 0)! : (_sobre ? Cores.linha : Cores.cartao2);
-    final letra = p ? Cores.sobreMenta : Cores.texto;
+    final cores = widget.sobreImagem ? Paleta.de[Tema.noite]! : Cores.atual;
+    final cor = p ? Color.lerp(cores.menta, Colors.white, _sobre ? 0.15 : 0)! : (_sobre ? Cores.linha : Cores.cartao2);
+    final letra = p ? cores.sobreMenta : Cores.texto;
     return Semantics(
       button: true,
       enabled: vivo,
@@ -152,7 +156,7 @@ class _BotaoState extends State<Botao> {
                 color: cor,
                 borderRadius: BorderRadius.circular(12),
                 border: _foco ? Border.all(color: Cores.texto, width: 2) : null,
-                boxShadow: p && !_baixo ? [BoxShadow(color: Cores.mentaEscura, offset: const Offset(0, 3))] : null,
+                boxShadow: p && !_baixo ? [BoxShadow(color: cores.mentaEscura, offset: const Offset(0, 3))] : null,
               ),
               child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
                 if (widget.ocupado)
@@ -303,7 +307,7 @@ class Banner_ extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = banner;
-    Widget pronto(String n) => Image.asset('assets/banners/$n.jpg', fit: BoxFit.cover, alignment: const Alignment(0, 0.6), excludeFromSemantics: true);
+    Widget pronto(String n) => Image.asset('assets/banners/$n.jpg', fit: BoxFit.cover, alignment: const Alignment(0, 0.75), excludeFromSemantics: true);
     if (b != null && b.startsWith(Nuvem.pastaPublica)) return Image(image: ResizeImage(ImagemNuvem(b), width: largura), fit: BoxFit.cover, excludeFromSemantics: true, errorBuilder: (_, __, ___) => pronto('noite'));
     return pronto(prontos.containsKey(b) ? b! : 'noite');
   }

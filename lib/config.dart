@@ -117,7 +117,7 @@ class _ConfigState extends State<Config> {
         _linha(Ic.animar, 'Menos animações',
             texto: 'Para a paisagem e poupa bateria',
             aoTocar: () => p.mudar(() => p.menosAnimacoes = !p.menosAnimacoes),
-            fim: ExcludeSemantics(child: IgnorePointer(child: Switch(value: p.menosAnimacoes, onChanged: (_) {}, activeThumbColor: Cores.sobreMenta, activeTrackColor: Cores.menta)))),
+            fim: ExcludeSemantics(child: IgnorePointer(child: Switch(value: p.menosAnimacoes, onChanged: (_) {})))),
         _linha(Ic.letra, 'Tamanho da letra', valor: Prefs.letras[p.letra], aoTocar: () async {
           final v = await showDialog<double>(
             context: context,
@@ -234,6 +234,7 @@ class _ConfigState extends State<Config> {
           }
           final u = Nuvem.i.usuario;
           final lista = ListView(padding: const EdgeInsets.fromLTRB(18, 6, 18, 40), children: [
+            if (widget.naCasca) Padding(padding: const EdgeInsets.only(top: 6, bottom: 12), child: Text('Configurações', style: titulo(25))),
             if (u != null)
               Toque(
                 aoTocar: () => abrirPerfil(context, u),

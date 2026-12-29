@@ -16,7 +16,8 @@ class Paleta {
 /// As cores do tema escolhido. Quem troca o tema redesenha a app toda (ver VeyraApp).
 class Cores {
   static Tema tema = Tema.noite;
-  static Paleta get _p => Paleta.de[tema]!;
+  static Paleta get atual => Paleta.de[tema]!;
+  static Paleta get _p => atual;
   static bool get claro => tema == Tema.claro;
 
   static Color get fundo => _p.fundo;
@@ -50,7 +51,7 @@ bool telaLarga(BuildContext c) => MediaQuery.sizeOf(c).width >= larguraPc;
 ThemeData temaVeyra() {
   final canto = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
   OutlineInputBorder borda(Color c, [double w = 1]) => OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c, width: w));
-  return ThemeData(
+  final t = ThemeData(
     useMaterial3: true,
     brightness: Cores.claro ? Brightness.light : Brightness.dark,
     fontFamily: 'Nunito',
@@ -77,6 +78,13 @@ ThemeData temaVeyra() {
     dialogTheme: DialogThemeData(backgroundColor: Cores.cartao, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: Cores.menta),
     dividerTheme: DividerThemeData(color: Cores.linha, thickness: 1, space: 1),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Cores.sobreMenta : Colors.white),
+      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Cores.menta : (Cores.claro ? const Color(0xFF9AA7BB) : Cores.linha)),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+    ),
     scrollbarTheme: ScrollbarThemeData(thumbColor: WidgetStatePropertyAll(Cores.texto2.withValues(alpha: 0.5))),
   );
+  // O Material afasta as letras; a Nunito fica melhor sem isso.
+  return t.copyWith(textTheme: t.textTheme.apply(letterSpacingFactor: 0));
 }

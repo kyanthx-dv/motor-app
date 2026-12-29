@@ -158,7 +158,7 @@ class _VideosState extends State<Videos> {
                   child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     Flexible(flex: 5, child: AspectRatio(aspectRatio: 0.6, child: ClipRRect(borderRadius: BorderRadius.circular(24), child: folhas))),
                     const SizedBox(width: 32),
-                    Flexible(flex: 4, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440), child: Comentarios(l[_pagina], key: ValueKey(l[_pagina].id), cabeca: Padding(padding: const EdgeInsets.only(bottom: 18), child: AcoesPost(l[_pagina]))))),
+                    Flexible(flex: 4, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440), child: Comentarios(l[_pagina], key: ValueKey(l[_pagina].id), cabeca: Padding(padding: const EdgeInsets.fromLTRB(18, 0, 18, 18), child: AcoesPost(l[_pagina]))))),
                   ]),
                 );
         }

@@ -222,7 +222,7 @@ class Mural extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
-        final n = (c.maxWidth / 250).round().clamp(2, 5);
+        final n = (c.maxWidth / 280).round().clamp(2, 5);
         final colunas = List.generate(n, (_) => <Widget>[]), alturas = List.filled(n, 0.0);
         for (final (i, p) in posts.indexed) {
           var menor = 0;
@@ -246,7 +246,7 @@ class MuralVazio extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
         label: 'Carregando',
         child: LayoutBuilder(builder: (context, c) {
-          final n = (c.maxWidth / 250).round().clamp(2, 5);
+          final n = (c.maxWidth / 280).round().clamp(2, 5);
           return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             for (var i = 0; i < n; i++) ...[
               if (i > 0) SizedBox(width: n > 2 ? 20 : 14),

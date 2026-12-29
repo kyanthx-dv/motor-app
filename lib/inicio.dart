@@ -78,7 +78,7 @@ class Inicio extends StatelessWidget {
               Text(u == null ? ola : '$ola, $u', maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(largo ? 42 : 32).copyWith(color: Colors.white, shadows: _sombra)),
               Text(u == null ? 'Crie a sua conta para publicar e seguir pessoas.' : 'O que você está criando hoje?', style: TextStyle(fontSize: largo ? 18 : 16, fontWeight: FontWeight.w700, color: Colors.white, shadows: _sombra)),
               const SizedBox(height: 14),
-              Botao(u == null ? 'Entrar ou criar conta' : 'Mostrar', icone: u == null ? null : Ic.mais, aoTocar: () => u == null ? entrarNaConta(context) : novoPost(context)),
+              Botao(u == null ? 'Entrar ou criar conta' : 'Publicar', sobreImagem: true, icone: u == null ? null : Ic.mais, aoTocar: () => u == null ? entrarNaConta(context) : novoPost(context)),
             ]),
           ),
         ),
