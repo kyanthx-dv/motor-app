@@ -7,14 +7,18 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:veyra/abertura.dart';
+import 'package:veyra/busca.dart';
 import 'package:veyra/casca.dart';
 import 'package:veyra/entrar.dart';
 import 'package:veyra/main.dart';
 import 'package:veyra/novo_post.dart';
 import 'package:veyra/nuvem.dart';
 import 'package:veyra/paisagem.dart';
+import 'package:veyra/perfil.dart';
 import 'package:veyra/post.dart';
 import 'package:veyra/posts.dart';
+import 'package:veyra/prefs.dart';
+import 'package:veyra/tema.dart';
 
 import 'servidor.dart';
 
@@ -59,11 +63,14 @@ void main() {
       t.view.devicePixelRatio = 1;
       final chave = GlobalKey();
       // Antes de montar: pedido por uma tela, o fundo so avanca com `pump` e esperar por ele aqui nunca acabava.
-      if (hora != null) await t.runAsync(() => Paisagem.preparar(w is Entrar && sufixo == 'cel' ? 844 * 0.36 : tam.height, 1, hora));
+      if (hora != null) await t.runAsync(() => Paisagem.preparar(w is Entrar && sufixo == 'cel' ? 844 * 0.36 : (w is Casca ? (sufixo == 'cel' ? 330 : 360) : tam.height), 1, hora));
       await t.pumpWidget(RepaintBoundary(key: chave, child: VeyraApp(key: UniqueKey(), inicio: w)));
       await t.runAsync(() async {
         await precacheImage(const AssetImage('assets/logo.png'), chave.currentContext!);
         await precacheImage(const AssetImage('assets/voo.png'), chave.currentContext!);
+        for (final b in const ['dia', 'noite', 'amanhecer', 'entardecer']) {
+          await precacheImage(AssetImage('assets/banners/$b.jpg'), chave.currentContext!);
+        }
       });
       for (var i = 0; i < ms ~/ 100; i++) {
         await t.pump(const Duration(milliseconds: 100));
@@ -83,12 +90,27 @@ void main() {
       await foto(t, 'abertura_${h.name}', Abertura(preparar: () async {}, hora: h), ms: 2400, hora: h);
     }
     await foto(t, 'entrar', const Entrar(), hora: Hora.agora());
+    s.contas = {'google': true, 'discord': true, 'github': true};
+    await foto(t, 'contas', const Entrar(), hora: Hora.agora());
     await foto(t, 'criar', const Entrar(criar: true), hora: Hora.agora());
-    await foto(t, 'inicio', const Casca());
-    await foto(t, 'comunidade', const Casca(aba: 1));
-    await foto(t, 'perfil', const Casca(aba: 2));
-    await foto(t, 'post', PostTela(Post(s.posts.first)));
+    s.notificacoes = [
+      for (final (i, (q, tipo, alvo)) in const [('nia', 'curtida', 'p1'), ('zed', 'curtida', 'p1'), ('zed', 'comentario', 'p3'), ('nia', 'seguir', null)].indexed)
+        {'id': 'n$i', 'tipo': tipo, 'alvo_tipo': alvo == null ? null : 'post', 'alvo_id': alvo, 'lida': i > 2, 'criado_em': DateTime.now().subtract(Duration(hours: i * 7 + 1)).toIso8601String(), 'perfis': {'usuario': q, 'nome': null}},
+    ];
+    for (final (tema, nome) in [(Tema.claro, '_claro'), (Tema.escuro, '_escuro'), (Tema.noite, '')]) {
+      Cores.tema = Prefs.i.tema = tema;
+      await foto(t, 'inicio$nome', const Casca(), hora: Prefs.i.paisagem);
+      await foto(t, 'comunidade$nome', const Casca(aba: 1));
+      await foto(t, 'perfil$nome', const Casca(aba: Casca.perfil));
+      await foto(t, 'config$nome', const Casca(aba: Casca.config));
+      await foto(t, 'post$nome', PostTela(Post(s.posts.first)));
+    }
+    await foto(t, 'videos', const Casca(aba: Casca.videos));
+    await foto(t, 'avisos', const Casca(aba: Casca.avisos));
     await foto(t, 'novo', const NovoPost());
+    await foto(t, 'editar', EditarPerfil(const {'usuario': 'kyan', 'nome': 'Kyan', 'bio': 'Faço jogos de aventura.', 'banner': 'dia', 'avatar': null}));
+    await foto(t, 'busca', const Busca());
+    await foto(t, 'nome', const EscolherNome());
     s.posts = [];
     await foto(t, 'vazio', const Casca());
     Nuvem.i.entrarNoTeste('', 'x');

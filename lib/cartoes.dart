@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'entrar.dart';
+import 'icones.dart';
 import 'imagem.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
@@ -32,8 +33,19 @@ bool comConta(BuildContext c, String para) {
   return false;
 }
 
+bool comContaParaVer(BuildContext c) => comConta(c, 'ver as notificações');
+void entrarNaConta(BuildContext c) => abrir<void>(c, const Entrar());
+
 void abrirPost(BuildContext c, Post p) => abrir<void>(c, PostTela(p));
 void abrirPerfil(BuildContext c, String usuario) => abrir<void>(c, PerfilTela(usuario));
+
+void curtir(BuildContext c, Post p) {
+  if (comConta(c, 'curtir')) tentar(c, () => Posts.i.curtir(p));
+}
+
+void guardar(BuildContext c, Post p) {
+  if (comConta(c, 'guardar posts')) tentar(c, () => Posts.i.guardar(p));
+}
 
 /// Coracao que salta ao curtir.
 class Curtir extends StatefulWidget {
@@ -60,9 +72,8 @@ class _CurtirState extends State<Curtir> with SingleTickerProviderStateMixin {
   }
 
   void _tocar() {
-    if (!comConta(context, 'curtir')) return;
-    if (!widget.p.curti && !semMovimento(context)) _c.forward(from: 0);
-    tentar(context, () => Posts.i.curtir(widget.p));
+    if (Nuvem.i.logado && !widget.p.curti && !semMovimento(context)) _c.forward(from: 0);
+    curtir(context, widget.p);
   }
 
   @override
@@ -76,10 +87,10 @@ class _CurtirState extends State<Curtir> with SingleTickerProviderStateMixin {
             nome: p.curti ? 'Descurtir, ${p.curtidas}' : 'Curtir, ${p.curtidas}',
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                ScaleTransition(scale: _t, child: Icon(p.curti ? Icons.favorite_rounded : Icons.favorite_border_rounded, size: widget.grande ? 25 : 20, color: cor)),
-                const SizedBox(width: 7),
-                Text(curto(p.curtidas), style: TextStyle(fontWeight: FontWeight.w700, color: p.curti ? Cores.menta : Cores.texto2)),
+              child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.end, children: [
+                ScaleTransition(scale: _t, child: Icone(Ic.coracao, tamanho: widget.grande ? 24 : 18, cor: cor, cheio: p.curti)),
+                SizedBox(width: widget.grande ? 8 : 5),
+                Text(curto(p.curtidas), style: TextStyle(fontWeight: FontWeight.w700, fontSize: widget.grande ? 15 : 14, color: cor)),
               ]),
             ),
           );
@@ -87,96 +98,187 @@ class _CurtirState extends State<Curtir> with SingleTickerProviderStateMixin {
       );
 }
 
-/// Imagem do post. Video mostra o sinal de tocar; sem nada, o titulo vira a capa.
-class CapaPost extends StatelessWidget {
-  const CapaPost(this.p, {super.key, this.tituloNaCapa = true});
+/// Curtir, comentarios e guardar, numa linha.
+class AcoesPost extends StatelessWidget {
+  const AcoesPost(this.p, {super.key, this.texto = false});
   final Post p;
-  final bool tituloNaCapa;
+  final bool texto;
 
-  // Fundos dos posts so de texto; o tom depende do post, para nao mudar entre aberturas.
-  static const _tons = [Color(0xFF17453A), Color(0xFF24407A), Color(0xFF4A2F6E), Color(0xFF6B3A34), Color(0xFF5C4718), Color(0xFF1C4F63)];
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Posts.i,
+        builder: (_, __) => Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Curtir(p, grande: true),
+          Semantics(
+            label: '${p.comentarios} comentários',
+            excludeSemantics: true,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [Icone(Ic.comentar, cor: Cores.texto2), const SizedBox(width: 8), Text(curto(p.comentarios), style: TextStyle(fontWeight: FontWeight.w700, color: Cores.texto2))]),
+          ),
+          Toque(
+            aoTocar: () => guardar(context, p),
+            nome: p.guardei ? 'Tirar dos guardados' : 'Guardar',
+            child: SizedBox(
+              height: 44,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icone(Ic.guardar, cor: p.guardei ? Cores.menta : Cores.texto2, cheio: p.guardei),
+                const SizedBox(width: 8),
+                Text(p.guardei ? 'Guardado' : 'Guardar', style: TextStyle(fontWeight: FontWeight.w700, color: p.guardei ? Cores.menta : Cores.texto2)),
+              ]),
+            ),
+          ),
+        ]),
+      );
+}
+
+class AutorPost extends StatelessWidget {
+  const AutorPost(this.p, {super.key});
+  final Post p;
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerLeft,
+        child: Toque(
+          aoTocar: () => abrirPerfil(context, p.autor),
+          nome: 'Perfil de @${p.autor}',
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Foto(p.autor, Posts.i.fotoDe(p.autor), tamanho: 44),
+            const SizedBox(width: 12),
+            Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('@${p.autor}', overflow: TextOverflow.ellipsis, style: forte), Text(haQuanto(p.quando), style: TextStyle(fontSize: 14, color: Cores.texto2))])),
+          ]),
+        ),
+      );
+}
+
+/// A imagem do post, ou o fundo escuro com o sinal de tocar se for video.
+class CapaPost extends StatelessWidget {
+  const CapaPost(this.p, {super.key, this.largura = 620, this.sinal = 52});
+  final Post p;
+  final int largura;
+  final double sinal;
 
   @override
   Widget build(BuildContext context) {
-    if (p.midia != null && !p.video) {
-      return Image(
-        image: ResizeImage(ImagemNuvem(p.midia!), width: 900),
-        fit: BoxFit.cover,
-        width: double.infinity,
-        height: double.infinity,
-        semanticLabel: 'Imagem de ${p.titulo}',
-        errorBuilder: (_, __, ___) => const ColoredBox(color: Cores.cartao2, child: Center(child: Icon(Icons.broken_image_outlined, color: Cores.texto2, size: 32))),
-        frameBuilder: (c, child, quadro, ja) => ja ? child : AnimatedOpacity(opacity: quadro == null ? 0 : 1, duration: const Duration(milliseconds: 250), child: child),
+    if (p.video || p.midia == null) {
+      return DecoratedBox(
+        decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2B2F6B), Color(0xFF14203F)])),
+        child: Center(child: Icone(p.video ? Ic.tocar : Ic.comentar, tamanho: sinal, cor: Colors.white, cheio: p.video)),
       );
     }
-    if (p.video) {
-      return ColoredBox(
-        color: Cores.cartao2,
-        child: Center(
-          child: Container(width: 58, height: 58, decoration: BoxDecoration(color: Cores.fundo, borderRadius: BorderRadius.circular(17)), child: const Icon(Icons.play_arrow_rounded, size: 36, color: Cores.menta)),
-        ),
-      );
-    }
-    return Container(
-      color: _tons[p.id.codeUnits.fold<int>(0, (a, b) => a + b) % _tons.length],
-      padding: const EdgeInsets.all(16),
-      alignment: Alignment.bottomLeft,
-      child: tituloNaCapa ? Text(p.titulo, maxLines: 4, overflow: TextOverflow.ellipsis, style: titulo(18)) : null,
+    return Image(
+      image: ResizeImage(ImagemNuvem(p.midia!), width: largura),
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      semanticLabel: 'Imagem de ${p.titulo}',
+      errorBuilder: (_, __, ___) => ColoredBox(color: Cores.cartao2, child: Center(child: Icone(Ic.imagem, cor: Cores.texto2, tamanho: 30))),
+      frameBuilder: (c, child, quadro, ja) => ja ? child : ColoredBox(color: Cores.cartao, child: AnimatedOpacity(opacity: quadro == null ? 0 : 1, duration: const Duration(milliseconds: 250), child: child)),
     );
   }
 }
 
-/// Cartao pequeno (grade): so o titulo, o autor e as curtidas.
+/// Cartao do mural. Com imagem: a imagem e o titulo por baixo. So texto: um cartao baixo.
 class CartaoPost extends StatelessWidget {
   const CartaoPost(this.p, {super.key});
   final Post p;
 
+  /// Altura aproximada para uma coluna de largura 1; serve para equilibrar o mural.
+  static double peso(Post p) => p.midia == null ? 0.72 : 1 / p.proporcao + 0.42;
+
   @override
   Widget build(BuildContext context) {
-    final soTexto = p.midia == null && !p.video;
+    final soTexto = p.midia == null;
+    final linha = Row(children: [
+      Foto(p.autor, Posts.i.fotoDe(p.autor), tamanho: 20),
+      const SizedBox(width: 7),
+      Expanded(child: Text('@${p.autor}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2))),
+      Curtir(p),
+    ]);
     return Toque(
       aoTocar: () => abrirPost(context, p),
       sobe: true,
       raio: 16,
       nome: '${p.titulo}, de @${p.autor}',
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: ColoredBox(
-          color: Cores.cartao,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: CapaPost(p)),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 8, 4),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if (!soTexto) Text(p.titulo, maxLines: 2, overflow: TextOverflow.ellipsis, style: forte.copyWith(height: 1.25)),
-                Row(children: [
-                  Foto(p.autor, Posts.i.fotoDe(p.autor), tamanho: 22),
-                  const SizedBox(width: 7),
-                  Expanded(child: Text('@${p.autor}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Cores.texto2))),
-                  Curtir(p),
-                ]),
-              ]),
-            ),
-          ]),
-        ),
-      ),
+      child: soTexto
+          ? Container(
+              padding: const EdgeInsets.fromLTRB(14, 14, 10, 4),
+              decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(p.titulo, maxLines: 5, overflow: TextOverflow.ellipsis, style: titulo(17)), linha]),
+            )
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              ClipRRect(borderRadius: BorderRadius.circular(16), child: AspectRatio(aspectRatio: p.proporcao, child: CapaPost(p))),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(2, 9, 0, 0),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(p.titulo, maxLines: 2, overflow: TextOverflow.ellipsis, style: forte.copyWith(height: 1.3)), linha]),
+              ),
+            ]),
     );
   }
 }
 
-/// Grade de posts: 2 por linha no celular, mais no PC.
-class GradePosts extends StatelessWidget {
-  const GradePosts(this.posts, {super.key});
+/// Mural de posts com alturas diferentes: cada um vai para a coluna mais curta.
+class Mural extends StatelessWidget {
+  const Mural(this.posts, {super.key});
   final List<Post> posts;
 
   @override
-  Widget build(BuildContext context) => GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        padding: EdgeInsets.zero,
-        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: telaLarga(context) ? 270 : 240, mainAxisExtent: telaLarga(context) ? 270 : 252, crossAxisSpacing: telaLarga(context) ? 20 : 12, mainAxisSpacing: telaLarga(context) ? 20 : 12),
-        itemCount: posts.length,
-        itemBuilder: (_, i) => Entra(ordem: i, child: CartaoPost(posts[i])),
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        final n = (c.maxWidth / 250).round().clamp(2, 5);
+        final colunas = List.generate(n, (_) => <Widget>[]), alturas = List.filled(n, 0.0);
+        for (final (i, p) in posts.indexed) {
+          var menor = 0;
+          for (var k = 1; k < n; k++) {
+            if (alturas[k] < alturas[menor] - 0.01) menor = k;
+          }
+          alturas[menor] += CartaoPost.peso(p);
+          colunas[menor].add(Padding(key: ValueKey(p.id), padding: const EdgeInsets.only(bottom: 14), child: Entra(ordem: i, child: CartaoPost(p))));
+        }
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (final (i, l) in colunas.indexed) ...[if (i > 0) SizedBox(width: n > 2 ? 20 : 14), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: l))],
+        ]);
+      });
+}
+
+/// O mural enquanto carrega: os cartoes vazios no lugar.
+class MuralVazio extends StatelessWidget {
+  const MuralVazio({super.key});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'Carregando',
+        child: LayoutBuilder(builder: (context, c) {
+          final n = (c.maxWidth / 250).round().clamp(2, 5);
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (var i = 0; i < n; i++) ...[
+              if (i > 0) SizedBox(width: n > 2 ? 20 : 14),
+              Expanded(child: Column(children: [for (final h in i.isEven ? const [200.0, 120.0, 180.0] : const [140.0, 210.0, 110.0]) Container(height: h, margin: const EdgeInsets.only(bottom: 18), decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)))])),
+            ],
+          ]);
+        }),
+      );
+}
+
+/// Um post numa linha: miniatura, titulo e quem publicou.
+class LinhaPost extends StatelessWidget {
+  const LinhaPost(this.p, {super.key});
+  final Post p;
+
+  @override
+  Widget build(BuildContext context) => Toque(
+        aoTocar: () => abrirPost(context, p),
+        nome: '${p.titulo}, de @${p.autor}',
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(children: [
+            p.midia == null ? Foto(p.autor, Posts.i.fotoDe(p.autor), tamanho: 64) : ClipRRect(borderRadius: BorderRadius.circular(14), child: SizedBox.square(dimension: 64, child: CapaPost(p, largura: 200, sinal: 24))),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(p.titulo, maxLines: 2, overflow: TextOverflow.ellipsis, style: forte.copyWith(height: 1.3)),
+                Text('@${p.autor}, ${haQuanto(p.quando)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
+              ]),
+            ),
+          ]),
+        ),
       );
 }
 
@@ -200,7 +302,7 @@ class LinhaPessoa extends StatelessWidget {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('@$usuario', overflow: TextOverflow.ellipsis, style: forte),
-                    if (nome != null && nome!.isNotEmpty) Text(nome!, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, color: Cores.texto2)),
+                    if (nome != null && nome!.isNotEmpty) Text(nome!, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
                   ]),
                 ),
               ]),
@@ -213,9 +315,10 @@ class LinhaPessoa extends StatelessWidget {
 }
 
 class BotaoSeguir extends StatelessWidget {
-  const BotaoSeguir({super.key, required this.id, required this.usuario, this.aoMudar});
+  const BotaoSeguir({super.key, required this.id, required this.usuario, this.aoMudar, this.principal = false});
   final String id, usuario;
   final void Function(bool)? aoMudar;
+  final bool principal;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -225,9 +328,9 @@ class BotaoSeguir extends StatelessWidget {
           final sigo = Posts.i.sigo.contains(id);
           return Botao(
             sigo ? 'Seguindo' : 'Seguir',
-            principal: false,
+            principal: principal && !sigo,
             altura: 44,
-            icone: sigo ? Icons.check_rounded : null,
+            icone: sigo ? Ic.certo : null,
             aoTocar: () async {
               if (!comConta(context, 'seguir pessoas')) return;
               if (await tentar(context, () => Posts.i.seguir(usuario, id, !sigo))) aoMudar?.call(!sigo);

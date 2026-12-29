@@ -17,6 +17,7 @@ class Post {
         texto = (r['descricao'] as String?) ?? '',
         video = r['video'] == true,
         midia = _daNuvem((r['extras'] as Map?)?['m']),
+        proporcao = _prop(r['extras'], '${r['id']}', r['video'] == true),
         quando = DateTime.tryParse('${r['criado_em']}') ?? DateTime.now(),
         curtidas = (r['curtidas'] as num?)?.toInt() ?? 0,
         comentarios = (r['comentarios'] as num?)?.toInt() ?? 0;
@@ -26,7 +27,17 @@ class Post {
   final String? midia;
   final DateTime quando;
   int curtidas, comentarios;
-  bool curti = false;
+  bool curti = false, guardei = false;
+
+  /// Largura / altura do cartao. Vem com o post; nos antigos, um valor fixo pelo id.
+  final double proporcao;
+
+  static double _prop(Object? extras, String id, bool video) {
+    final e = extras is Map ? extras : const {};
+    final w = e['w'], h = e['h'];
+    if (w is num && h is num && w > 0 && h > 0) return (w / h).clamp(0.72, 1.6).toDouble();
+    return video ? 1.25 : const [0.86, 1.1, 1.35][id.codeUnits.fold<int>(0, (a, b) => a + b) % 3];
+  }
 
   // `extras` e escrito por quem publica: so vale um arquivo da nossa nuvem.
   static String? _daNuvem(Object? m) => m is String && m.startsWith(Nuvem.pastaPublica) ? m : null;
@@ -80,6 +91,7 @@ class Posts extends ChangeNotifier {
         'de': Nuvem.i.usuarioId,
         'posts': linhas,
         'curti': [for (final p in lista) if (p.curti) p.id],
+        'guardei': [for (final p in lista) if (p.guardei) p.id],
         'sigo': [...sigo],
         'fotos': {for (final p in lista) p.autor: fotos[p.autor]},
       }));
@@ -97,8 +109,10 @@ class Posts extends ChangeNotifier {
       if (!carregou && f.existsSync()) {
         final j = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
         if (j['de'] == Nuvem.i.usuarioId) {
-          final curti = {...(j['curti'] as List).cast<String>()};
-          lista = [for (final r in (j['posts'] as List).cast<Map<String, dynamic>>()) Post(r)..curti = curti.contains(r['id'])];
+          final curti = {...(j['curti'] as List).cast<String>()}, guardei = {...((j['guardei'] as List?) ?? const []).cast<String>()};
+          lista = [for (final r in (j['posts'] as List).cast<Map<String, dynamic>>()) Post(r)
+            ..curti = curti.contains(r['id'])
+            ..guardei = guardei.contains(r['id'])];
           sigo = {...(j['sigo'] as List).cast<String>()};
           // So para ja: a lista nova volta a pedir as fotos, que podem ter mudado.
           _provisorias = (j['fotos'] as Map).cast<String, String?>();
@@ -123,9 +137,10 @@ class Posts extends ChangeNotifier {
   Future<List<Post>> _completar(List<Map<String, dynamic>> linhas) async {
     final l = [for (final r in linhas) Post(r)];
     final fotos = buscarFotos({for (final p in l) p.autor}).then<Object?>((_) => null, onError: (Object e) => e);
-    final minhas = (await Nuvem.i.minhasMarcas('post', [for (final p in l) p.id]))['curtida'] ?? {};
+    final minhas = await Nuvem.i.minhasMarcas('post', [for (final p in l) p.id]);
     for (final p in l) {
-      p.curti = minhas.contains(p.id);
+      p.curti = minhas['curtida']!.contains(p.id);
+      p.guardei = minhas['favorito']!.contains(p.id);
     }
     final falha = await fotos;
     if (falha != null) Registro.erro('Fotos dos autores: $falha'); // sem foto aparece a letra; os posts valem mais
@@ -154,6 +169,26 @@ class Posts extends ChangeNotifier {
       virar();
       rethrow;
     }
+  }
+
+  Future<void> guardar(Post p) async {
+    void virar() {
+      p.guardei = !p.guardei;
+      notifyListeners();
+    }
+
+    virar();
+    try {
+      await Nuvem.i.marcar('post', p.id, 'favorito', p.guardei);
+    } on ErroNuvem {
+      virar();
+      rethrow;
+    }
+  }
+
+  Future<List<Post>> guardados() async {
+    final ids = await Nuvem.i.guardados();
+    return ids.isEmpty ? [] : buscar('id=in.(${ids.join(',')})');
   }
 
   void comentou(Post p) {

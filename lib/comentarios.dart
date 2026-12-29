@@ -1,0 +1,167 @@
+import 'package:flutter/material.dart';
+
+import 'cartoes.dart';
+import 'icones.dart';
+import 'nuvem.dart';
+import 'pecas.dart';
+import 'posts.dart';
+import 'tema.dart';
+
+class _Comentario {
+  _Comentario(this.id, this.autor, this.texto, this.quando);
+  final String id, autor, texto;
+  final DateTime quando;
+  final respostas = <_Comentario>[];
+}
+
+/// Os comentarios de um post com o campo para escrever em baixo. [cabeca] rola junto com eles.
+class Comentarios extends StatefulWidget {
+  const Comentarios(this.p, {super.key, this.cabeca, this.margem = 18, this.topo = 14});
+  final Post p;
+  final Widget? cabeca;
+  final double margem, topo;
+
+  @override
+  State<Comentarios> createState() => _ComentariosState();
+}
+
+class _ComentariosState extends State<Comentarios> {
+  final _campo = TextEditingController();
+  final _foco = FocusNode();
+  final _lista = <_Comentario>[];
+  _Comentario? _alvo;
+  bool _carregando = true, _enviando = false;
+  String? _erro;
+
+  @override
+  void initState() {
+    super.initState();
+    _carregar();
+  }
+
+  @override
+  void dispose() {
+    _campo.dispose();
+    _foco.dispose();
+    super.dispose();
+  }
+
+  Future<void> _carregar() async {
+    setState(() {
+      _carregando = true;
+      _erro = null;
+    });
+    try {
+      final l = await Nuvem.i.comentarios('post', widget.p.id);
+      final raiz = <String, _Comentario>{};
+      _lista.clear();
+      for (final r in l) {
+        final c = _Comentario(r['id'] as String, ((r['perfis'] as Map?)?['usuario'] as String?) ?? '?', r['texto'] as String, DateTime.tryParse('${r['criado_em']}') ?? DateTime.now());
+        final pai = raiz[r['pai']];
+        pai == null ? _lista.add(c) : pai.respostas.add(c);
+        raiz[c.id] = pai ?? c; // so um nivel: responder a uma resposta fica na mesma conversa
+      }
+      await Posts.i.buscarFotos({for (final r in l) ((r['perfis'] as Map?)?['usuario'] as String?) ?? ''});
+    } on ErroNuvem catch (e) {
+      _erro = e.msg;
+    }
+    if (mounted) setState(() => _carregando = false);
+  }
+
+  Future<void> _enviar() async {
+    final t = _campo.text.trim();
+    if (t.isEmpty || _enviando || !comConta(context, 'comentar')) return;
+    final a = _alvo;
+    final raiz = a == null ? null : _lista.firstWhere((c) => c == a || c.respostas.contains(a));
+    final texto = a != null && a != raiz ? '@${a.autor} $t' : t;
+    setState(() => _enviando = true);
+    final deu = await tentar(context, () async {
+      final id = await Nuvem.i.comentar('post', widget.p.id, texto, raiz?.id);
+      (raiz?.respostas ?? _lista).add(_Comentario(id, Nuvem.i.usuario ?? '?', texto, DateTime.now()));
+      Posts.i.comentou(widget.p);
+    });
+    if (!mounted) return;
+    setState(() {
+      _enviando = false;
+      if (deu) {
+        _campo.clear();
+        _alvo = null;
+      }
+    });
+  }
+
+  Widget _linha(_Comentario c, {bool resposta = false}) => Padding(
+        padding: EdgeInsets.fromLTRB(widget.margem + (resposta ? 46 : 0), 14, widget.margem, 0),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Toque(aoTocar: () => abrirPerfil(context, c.autor), nome: 'Perfil de @${c.autor}', child: Foto(c.autor, Posts.i.fotoDe(c.autor), tamanho: resposta ? 30 : 36)),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text.rich(TextSpan(text: '@${c.autor}  ', style: forte, children: [TextSpan(text: haQuanto(c.quando), style: TextStyle(fontWeight: FontWeight.w400, fontSize: 13, color: Cores.texto2))])),
+              Text(c.texto, style: const TextStyle(height: 1.4)),
+              Toque(
+                aoTocar: () {
+                  setState(() => _alvo = c);
+                  _foco.requestFocus();
+                },
+                nome: 'Responder a @${c.autor}',
+                child: Padding(padding: const EdgeInsets.fromLTRB(0, 7, 14, 7), child: Text('Responder', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Cores.texto2))),
+              ),
+            ]),
+          ),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final eu = Nuvem.i.usuario;
+    return Column(children: [
+      Expanded(
+        child: ListView(padding: EdgeInsets.only(top: widget.topo, bottom: 24), children: [
+          if (widget.cabeca != null) widget.cabeca!,
+          Padding(padding: EdgeInsets.symmetric(horizontal: widget.margem), child: Text('Comentários', style: titulo(19))),
+          if (_carregando)
+            const Carregando()
+          else if (_erro != null)
+            Falhou(_erro!, deNovo: _carregar)
+          else if (_lista.isEmpty)
+            Padding(padding: EdgeInsets.symmetric(vertical: 20, horizontal: widget.margem), child: Text('Ninguém comentou ainda.', style: apagado))
+          else
+            for (final c in _lista) ...[_linha(c), for (final r in c.respostas) _linha(r, resposta: true)],
+        ]),
+      ),
+      DecoratedBox(
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: Cores.linha))),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (_alvo != null)
+              Row(children: [
+                Expanded(child: Text('Respondendo a @${_alvo!.autor}', style: apagado)),
+                BotaoIcone(Ic.fechar, 'Cancelar resposta', aoTocar: () => setState(() => _alvo = null)),
+              ]),
+            Row(children: [
+              if (eu != null) ...[Foto(eu, Posts.i.fotoDe(eu), tamanho: 36), const SizedBox(width: 10)],
+              Expanded(child: TextField(controller: _campo, focusNode: _foco, maxLength: 500, minLines: 1, maxLines: 4, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(hintText: 'Escreva um comentário', counterText: ''))),
+              const SizedBox(width: 10),
+              Semantics(
+                button: true,
+                label: 'Enviar comentário',
+                child: Toque(
+                  aoTocar: _enviando ? null : _enviar,
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: Cores.menta, borderRadius: BorderRadius.circular(12)),
+                    child: _enviando ? SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Cores.sobreMenta)) : Icone(Ic.enviar, cor: Cores.sobreMenta),
+                  ),
+                ),
+              ),
+            ]),
+          ]),
+        ),
+      ),
+    ]);
+  }
+}

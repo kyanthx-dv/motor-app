@@ -10,6 +10,7 @@ class Servidor {
   List<Map<String, dynamic>> comentarios = [];
   List<Map<String, dynamic>> notificacoes = [];
   (int, Object?)? login;
+  Map<String, bool> contas = const {};
 
   static const eu = '11111111-1111-1111-1111-111111111111';
   static const nia = '22222222-2222-2222-2222-222222222222';
@@ -40,6 +41,8 @@ class Servidor {
   Future<(int, String)> _responder(String metodo, String caminho, Map<String, String> cabecalhos, String? corpo) async {
     pedidos.add((metodo, caminho, corpo == null ? null : jsonDecode(corpo)));
     if (semInternet) throw ErroNuvem('Sem internet.');
+    if (caminho == '/auth/v1/settings') return (200, jsonEncode({'external': contas}));
+    if (caminho == '/auth/v1/user' && metodo == 'GET') return (200, jsonEncode({'email': 'kyan@exemplo.cv'}));
     if (caminho.startsWith('/auth/v1/token')) {
       final (c, j) = login ?? (200, {'access_token': 'a', 'refresh_token': 'b', 'expires_in': 3600, 'user': {'id': eu, 'user_metadata': {'usuario': 'kyan'}}});
       return (c, jsonEncode(j));
@@ -50,7 +53,7 @@ class Servidor {
     final Object r = switch (tabela) {
       'publicacoes_feed' => [
           for (final p in posts)
-            if ((q['autor'] == null || q['autor'] == 'eq.${p['autor']}') && (q['titulo'] == null || (p['titulo'] as String).toLowerCase().contains(q['titulo']!.replaceAll(RegExp('ilike.|[*]'), '').toLowerCase()))) p
+            if ((q['autor'] == null || q['autor'] == 'eq.${p['autor']}') && (!(q['id']?.startsWith('in.') ?? false) || q['id']!.contains(p['id'] as String)) && (q['titulo'] == null || (p['titulo'] as String).toLowerCase().contains(q['titulo']!.replaceAll(RegExp('ilike.|[*]'), '').toLowerCase()))) p
         ],
       'perfis' when q['usuario']?.startsWith('eq.') ?? false => [for (final p in pessoas) if ('eq.${p['usuario']}' == q['usuario']) p],
       'perfis' when q['id']?.startsWith('eq.') ?? false => [for (final p in pessoas) if ('eq.${p['id']}' == q['id']) p],

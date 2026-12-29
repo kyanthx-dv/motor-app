@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'casca.dart';
+import 'icones.dart';
 import 'nuvem.dart';
 import 'paisagem.dart';
 import 'pecas.dart';
@@ -20,9 +22,20 @@ class _EntrarState extends State<Entrar> {
   late bool _criar = widget.criar;
   bool _ver = false, _idade = false, _ocupado = false;
   String? _erro, _recado;
+  List<String> _contas = [];
+
+  @override
+  void initState() {
+    super.initState();
+    // Os botoes so aparecem para as contas ligadas no servidor. Sem resposta, fica o e-mail.
+    Nuvem.i.contasLigadas().then((l) {
+      if (mounted) setState(() => _contas = l);
+    }, onError: (Object _) {});
+  }
 
   @override
   void dispose() {
+    Nuvem.i.cancelarEntrada();
     _email.dispose();
     _senha.dispose();
     _nome.dispose();
@@ -32,6 +45,30 @@ class _EntrarState extends State<Entrar> {
   void _seguir() {
     Posts.i.limpar();
     Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const Casca()), (_) => false);
+  }
+
+  Future<void> _comConta(String conta) async {
+    setState(() {
+      _ocupado = true;
+      _erro = null;
+      _recado = 'Continue no navegador e depois volte aqui.';
+    });
+    try {
+      final tem = await Nuvem.i.entrarCom(conta, (u) => launchUrl(u, mode: LaunchMode.externalApplication));
+      if (!mounted) return;
+      if (tem || await abrir<bool>(context, const EscolherNome()) == true) {
+        if (mounted) _seguir();
+      }
+    } on ErroNuvem catch (e) {
+      if (mounted) setState(() => _erro = e.msg);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _ocupado = false;
+          _recado = null;
+        });
+      }
+    }
   }
 
   Future<void> _enviar() async {
@@ -83,18 +120,18 @@ class _EntrarState extends State<Entrar> {
             decoration: InputDecoration(
               hintText: dica,
               suffixIcon: senha
-                  ? IconButton(tooltip: _ver ? 'Esconder a senha' : 'Mostrar a senha', icon: Icon(_ver ? Icons.visibility_off_rounded : Icons.visibility_rounded, color: Cores.texto2), onPressed: () => setState(() => _ver = !_ver))
+                  ? IconButton(tooltip: _ver ? 'Esconder a senha' : 'Mostrar a senha', icon: Icone(_ver ? Ic.olhoFechado : Ic.olho, cor: Cores.texto2), onPressed: () => setState(() => _ver = !_ver))
                   : null,
             ),
           ),
         ]),
       );
 
-  Widget _faixa(String t, Color cor, IconData icone) => Container(
+  Widget _faixa(String t, Color cor, String icone) => Container(
         margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(12)),
-        child: Row(children: [Icon(icone, color: cor, size: 22), const SizedBox(width: 12), Expanded(child: Text(t))]),
+        child: Row(children: [Icone(icone, cor: cor, tamanho: 22), const SizedBox(width: 12), Expanded(child: Text(t))]),
       );
 
   @override
@@ -105,9 +142,9 @@ class _EntrarState extends State<Entrar> {
         if (largo) ...[Align(alignment: Alignment.centerLeft, child: Entra(child: Image.asset('assets/logo.png', width: 180))), const SizedBox(height: 18)],
         Text(_criar ? 'Crie sua conta' : 'Bom te ver de novo', style: titulo(largo ? 34 : 28)),
         const SizedBox(height: 4),
-        const Text('A mesma conta serve no PC e no celular.', style: apagado),
+        Text('A mesma conta serve no PC e no celular.', style: apagado),
         const SizedBox(height: 22),
-        if (_recado != null) _faixa(_recado!, Cores.menta, Icons.mark_email_read_rounded),
+        if (_recado != null) _faixa(_recado!, Cores.menta, Ic.certo),
         if (_criar) _campo('Nome de usuário', _nome, dica: 'letras minúsculas, números e _', auto: const [AutofillHints.newUsername]),
         _campo('E-mail', _email, tipo: TextInputType.emailAddress, auto: const [AutofillHints.email]),
         _campo('Senha', _senha, senha: true, dica: _criar ? '8 caracteres ou mais' : null, auto: [_criar ? AutofillHints.newPassword : AutofillHints.password], ultimo: true),
@@ -123,8 +160,15 @@ class _EntrarState extends State<Entrar> {
               title: const Text('Tenho 13 anos ou mais'),
             ),
           ),
-        if (_erro != null) _faixa(_erro!, Cores.erro, Icons.error_outline_rounded),
+        if (_erro != null) _faixa(_erro!, Cores.erro, Ic.aviso),
         Botao(_criar ? 'Criar conta' : 'Entrar', aoTocar: _enviar, ocupado: _ocupado, altura: 54),
+        if (_contas.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Row(children: [const Expanded(child: Divider()), Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Text('ou', style: apagado)), const Expanded(child: Divider())]),
+          ),
+          for (final c in _contas) Padding(padding: const EdgeInsets.only(bottom: 10), child: Botao('Continuar com ${Nuvem.contasDeFora[c]}', principal: false, aoTocar: _ocupado ? null : () => _comConta(c))),
+        ],
         const SizedBox(height: 14),
         Botao(
           _criar ? 'Já tenho conta' : 'Criar conta',
@@ -172,4 +216,64 @@ class _EntrarState extends State<Entrar> {
       ),
     );
   }
+}
+
+/// Quem entrou por outra conta pela primeira vez escolhe aqui o nome. Fechar sem escolher desiste.
+class EscolherNome extends StatefulWidget {
+  const EscolherNome({super.key});
+
+  @override
+  State<EscolherNome> createState() => _EscolherNomeState();
+}
+
+class _EscolherNomeState extends State<EscolherNome> {
+  final _nome = TextEditingController();
+  bool _idade = false, _ocupado = false;
+  String? _erro;
+
+  @override
+  void dispose() {
+    _nome.dispose();
+    super.dispose();
+  }
+
+  Future<void> _seguir() async {
+    if (!_idade) return setState(() => _erro = 'Confirme que você tem 13 anos ou mais.');
+    setState(() {
+      _ocupado = true;
+      _erro = null;
+    });
+    try {
+      await Nuvem.i.criarPerfil(_nome.text);
+      if (mounted) Navigator.of(context).pop(true);
+    } on ErroNuvem catch (e) {
+      if (mounted) setState(() => _erro = e.msg);
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+        canPop: !_ocupado,
+        onPopInvokedWithResult: (saiu, r) {
+          if (saiu && r != true) Nuvem.i.sair();
+        },
+        child: Pagina(
+          nome: 'Como vão te chamar?',
+          largura: 480,
+          child: ListView(padding: const EdgeInsets.fromLTRB(18, 16, 18, 32), children: [
+            ValueListenableBuilder(valueListenable: _nome, builder: (_, v, __) => Center(child: Foto(v.text, null, tamanho: 120))),
+            const SizedBox(height: 24),
+            const Text('Nome de usuário', style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 7),
+            TextField(controller: _nome, autocorrect: false, decoration: const InputDecoration(hintText: 'letras minúsculas, números e _')),
+            const SizedBox(height: 10),
+            CheckboxListTile(value: _idade, onChanged: (v) => setState(() => _idade = v ?? false), controlAffinity: ListTileControlAffinity.leading, contentPadding: EdgeInsets.zero, checkColor: Cores.sobreMenta, title: const Text('Tenho 13 anos ou mais')),
+            if (_erro != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(_erro!, style: TextStyle(color: Cores.erro, fontWeight: FontWeight.w700))),
+            const SizedBox(height: 8),
+            Botao('Continuar', aoTocar: _seguir, ocupado: _ocupado, altura: 52),
+          ]),
+        ),
+      );
 }

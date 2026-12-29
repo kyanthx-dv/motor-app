@@ -1,0 +1,141 @@
+import 'package:flutter/material.dart';
+
+import 'tema.dart';
+
+/// Le um caminho de SVG com letras absolutas (M, L, Q, C, Z).
+Path caminhoSvg(String d) {
+  final p = Path();
+  for (final m in _pedaco.allMatches(d)) {
+    final n = [for (final x in _numero.allMatches(m[2]!)) double.parse(x[0]!)];
+    switch (m[1]) {
+      case 'M':
+        p.moveTo(n[0], n[1]);
+      case 'L':
+        p.lineTo(n[0], n[1]);
+      case 'Q':
+        p.quadraticBezierTo(n[0], n[1], n[2], n[3]);
+      case 'C':
+        p.cubicTo(n[0], n[1], n[2], n[3], n[4], n[5]);
+      default:
+        p.close();
+    }
+  }
+  return p;
+}
+
+final _pedaco = RegExp(r'([MLQCZ])([^MLQCZ]*)');
+final _numero = RegExp(r'-?[\d.]+');
+
+/// Os icones da Veyra, num quadro de 24.
+class Ic {
+  static const coracao = 'M12 20C5 15 3.5 12 3.5 9C3.53 6.93 4.96 5.15 6.97 4.68C8.98 4.21 11.05 5.16 12 7C12.95 5.16 15.02 4.21 17.03 4.68C19.04 5.15 20.47 6.93 20.5 9C20.5 12 19 15 12 20Z';
+  static const comentar = 'M4 5L20 5L20 16L10 16L6 19.5L6 16L4 16L4 5Z';
+  static const tocar = 'M7 4.5L7 19.5L19 12L7 4.5Z';
+  static const mais = 'M12 5L12 19M5 12L19 12';
+  static const seta = 'M9 5L16 12L9 19';
+  static const voltar = 'M15 5L8 12L15 19';
+  static const guardar = 'M6 4L18 4L18 20L12 15.5L6 20L6 4Z';
+  static const buscar = 'M10.5 17C14.09 17 17 14.09 17 10.5C17 6.91 14.09 4 10.5 4C6.91 4 4 6.91 4 10.5C4 14.09 6.91 17 10.5 17ZM15.5 15.5L20 20';
+  static const sino = 'M6 17L6 10.5C6 7.19 8.69 4.5 12 4.5C15.31 4.5 18 7.19 18 10.5L18 17L19.5 18.5L4.5 18.5L6 17ZM10 21L14 21';
+  static const lapis = 'M4 20L5 15.5L16 4.5L19.5 8L8.5 19L4 20Z';
+  static const config = 'M12 15.2C13.77 15.2 15.2 13.77 15.2 12C15.2 10.23 13.77 8.8 12 8.8C10.23 8.8 8.8 10.23 8.8 12C8.8 13.77 10.23 15.2 12 15.2ZM19 12.9L19 11.1L21 9.6L19 6.2L16.7 7.1L15.1 6.2L14.7 4L9.3 4L8.9 6.2L7.3 7.1L5 6.2L3 9.6L5 11.1L5 12.9L3 14.4L5 17.8L7.3 16.9L8.9 17.8L9.3 20L14.7 20L15.1 17.8L16.7 16.9L19 17.8L21 14.4L19 12.9Z';
+  static const inicio = 'M4 11L12 4L20 11L20 20L14.5 20L14.5 14L9.5 14L9.5 20L4 20L4 11Z';
+  static const comunidade = 'M4 4L16 4L16 13L8 13L4 16.5L4 4ZM19 9L20.5 9L20.5 20.5L16.5 17L9.5 17';
+  static const videos = 'M4 5L20 5L20 19L4 19L4 5ZM10 9L10 15L15 12L10 9Z';
+  static const fechar = 'M6 6L18 18M18 6L6 18';
+  static const certo = 'M5 12.5L9.5 17L19 7.5';
+  static const imagem = 'M4 5L20 5L20 19L4 19L4 5ZM4 15L9 11L13 14L16 12L20 15';
+  static const pontos = 'M5 12L5.01 12M12 12L12.01 12M19 12L19.01 12';
+  static const olho = 'M2.5 12C5 7.5 8.3 5.5 12 5.5C15.7 5.5 19 7.5 21.5 12C19 16.5 15.7 18.5 12 18.5C8.3 18.5 5 16.5 2.5 12ZM12 14.8C13.55 14.8 14.8 13.55 14.8 12C14.8 10.45 13.55 9.2 12 9.2C10.45 9.2 9.2 10.45 9.2 12C9.2 13.55 10.45 14.8 12 14.8Z';
+  static const olhoFechado = 'M2.5 12C5 7.5 8.3 5.5 12 5.5C15.7 5.5 19 7.5 21.5 12C19 16.5 15.7 18.5 12 18.5C8.3 18.5 5 16.5 2.5 12ZM12 14.8C13.55 14.8 14.8 13.55 14.8 12C14.8 10.45 13.55 9.2 12 9.2C10.45 9.2 9.2 10.45 9.2 12C9.2 13.55 10.45 14.8 12 14.8ZM4 4L20 20';
+  static const enviar = 'M4 12L20 4L14 20L11 14L4 12Z';
+  static const pessoa = 'M12 12C14.21 12 16 10.21 16 8C16 5.79 14.21 4 12 4C9.79 4 8 5.79 8 8C8 10.21 9.79 12 12 12ZM4.5 20C5.5 16 8.5 14.5 12 14.5C15.5 14.5 18.5 16 19.5 20';
+  static const paleta = 'M12 4C7.58 4 4 7.58 4 12C4 16.42 7.58 20 12 20C13.5 20 14 19 13.5 17.8C12.9 16.3 13.9 15 15.5 15L18 15C18.59 15.01 19.15 14.76 19.53 14.31C19.92 13.87 20.09 13.28 20 12.7C19.5 7.5 16 4 12 4ZM8 11L8.01 11M11 8L11.01 8M15 9L15.01 9';
+  static const ajuda = 'M12 20C16.42 20 20 16.42 20 12C20 7.58 16.42 4 12 4C7.58 4 4 7.58 4 12C4 16.42 7.58 20 12 20ZM9.5 9.5C9.5 8.12 10.62 7 12 7C13.38 7 14.5 8.12 14.5 9.5C14.5 11.3 12 11.5 12 13M12 16.3L12.01 16.3';
+  static const animar = 'M3 12L7 12L10 5L14 19L17 12L21 12';
+  static const letra = 'M4 6L20 6M4 12L15 12M4 18L11 18';
+  static const sair = 'M10 4L5 4L5 20L10 20M14 8L18 12L14 16M18 12L9 12';
+  static const lixo = 'M5 7L19 7M9 7L9 4.5L15 4.5L15 7M7 7L8 20L16 20L17 7M10.5 11L10.5 16M13.5 11L13.5 16';
+  static const cadeado = 'M6 11L18 11L18 20L6 20L6 11ZM8.5 11L8.5 8C8.5 6.07 10.07 4.5 12 4.5C13.93 4.5 15.5 6.07 15.5 8L15.5 11';
+  static const aviso = 'M12 4L21 20L3 20L12 4ZM12 10L12 14M12 17L12.01 17';
+  static const abrir = 'M14 5L19 5L19 10M19 5L11 13M17 14L17 19L5 19L5 7L10 7';
+  static const pausa = 'M8 5L8 19M16 5L16 19';
+  static const copiar = 'M9 9L20 9L20 20L9 20L9 9ZM15 9L15 4L4 4L4 15L9 15';
+}
+
+class Icone extends StatelessWidget {
+  const Icone(this.desenho, {super.key, this.tamanho = 24, this.cor, this.cheio = false});
+  final String desenho;
+  final double tamanho;
+  final Color? cor;
+  final bool cheio;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(tamanho), painter: _PintaIcone(desenho, cor ?? IconTheme.of(context).color ?? Cores.texto, cheio));
+}
+
+class _PintaIcone extends CustomPainter {
+  _PintaIcone(this.d, this.cor, this.cheio);
+  final String d;
+  final Color cor;
+  final bool cheio;
+  static final _lidos = <String, Path>{};
+
+  @override
+  void paint(Canvas c, Size s) {
+    final p = _lidos[d] ??= caminhoSvg(d);
+    c.scale(s.width / 24);
+    if (cheio) c.drawPath(p, Paint()..color = cor);
+    c.drawPath(
+        p,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = d == Ic.pontos ? 3.2 : 1.9
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = cor);
+  }
+
+  @override
+  bool shouldRepaint(_PintaIcone o) => o.d != d || o.cor != cor || o.cheio != cheio;
+}
+
+/// O passaro da Veyra, foto de quem ainda nao pos a sua.
+class Passaro {
+  static const fundos = [Color(0xFFA9D8F5), Color(0xFFF6C9A8), Color(0xFFCDBDF2), Color(0xFFBFE8C9), Color(0xFFF5DC95), Color(0xFFF2BBCB)];
+
+  /// A cor depende do nome, para nao mudar entre aberturas.
+  static Color fundoDe(String usuario) => fundos[usuario.codeUnits.fold<int>(0, (a, b) => a + b) % fundos.length];
+
+  static final _pecas = [
+    ('M8 96C8 76 20 66 38 64L64 66C78 70 86 82 87 96Z', 0xFF16305F),
+    ('M50 96C62 92 70 82 71 69C79 74 86 84 87 96Z', 0xFF6BE8BB),
+    ('M27 34C18 30 11 23 8 13C19 14 27 17 33 22C31 16 32 11 35 6C43 9 49 14 53 20C70 22 80 33 80 47C80 63 68 73 52 73C34 73 22 62 22 47C22 42 24 38 27 34Z', 0xFF21427F),
+    ('M27 34C18 30 11 23 8 13C19 14 27 17 33 22C31 16 32 11 35 6C43 9 49 14 53 20C44 21 34 26 27 34Z', 0xFF2E58A3),
+    ('M76 42C84 42 91 46 93 52C86 57 79 58 72 56C75 51 76 47 76 42Z', 0xFF6BE8BB),
+  ].map((x) => (caminhoSvg(x.$1), Color(x.$2))).toList();
+
+  static void pintar(Canvas c, double lado, Color fundo) {
+    c.save();
+    c.scale(lado / 96);
+    c.drawRect(const Rect.fromLTWH(0, 0, 96, 96), Paint()..color = fundo);
+    for (final (p, cor) in _pecas) {
+      c.drawPath(p, Paint()..color = cor);
+    }
+    c.drawOval(Rect.fromCenter(center: const Offset(60, 44), width: 14.4, height: 20), Paint()..color = Colors.white);
+    c.drawOval(Rect.fromCenter(center: const Offset(62.2, 45.5), width: 7.2, height: 11.2), Paint()..color = const Color(0xFF0E1B36));
+    c.drawCircle(const Offset(63.4, 42.6), 1.5, Paint()..color = Colors.white);
+    c.restore();
+  }
+}
+
+class PintaPassaro extends CustomPainter {
+  const PintaPassaro(this.fundo);
+  final Color fundo;
+
+  @override
+  void paint(Canvas c, Size s) => Passaro.pintar(c, s.width, fundo);
+
+  @override
+  bool shouldRepaint(PintaPassaro o) => o.fundo != fundo;
+}

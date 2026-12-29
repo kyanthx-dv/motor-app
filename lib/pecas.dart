@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'icones.dart';
 import 'imagem.dart';
 import 'nuvem.dart';
 import 'registro.dart';
@@ -105,7 +106,7 @@ class _ToqueState extends State<Toque> {
 class Botao extends StatefulWidget {
   const Botao(this.texto, {super.key, required this.aoTocar, this.icone, this.principal = true, this.ocupado = false, this.altura = 50});
   final String texto;
-  final IconData? icone;
+  final String? icone;
   final VoidCallback? aoTocar;
   final bool principal;
   final bool ocupado;
@@ -122,7 +123,7 @@ class _BotaoState extends State<Botao> {
   Widget build(BuildContext context) {
     final vivo = widget.aoTocar != null && !widget.ocupado;
     final p = widget.principal;
-    final cor = p ? (_sobre ? const Color(0xFF86F0CB) : Cores.menta) : (_sobre ? Cores.borda : Cores.cartao2);
+    final cor = p ? Color.lerp(Cores.menta, Colors.white, _sobre ? 0.15 : 0)! : (_sobre ? Cores.linha : Cores.cartao2);
     final letra = p ? Cores.sobreMenta : Cores.texto;
     return Semantics(
       button: true,
@@ -150,14 +151,14 @@ class _BotaoState extends State<Botao> {
               decoration: BoxDecoration(
                 color: cor,
                 borderRadius: BorderRadius.circular(12),
-                border: _foco ? Border.all(color: Colors.white, width: 2) : null,
-                boxShadow: p && !_baixo ? const [BoxShadow(color: Cores.mentaEscura, offset: Offset(0, 3))] : null,
+                border: _foco ? Border.all(color: Cores.texto, width: 2) : null,
+                boxShadow: p && !_baixo ? [BoxShadow(color: Cores.mentaEscura, offset: const Offset(0, 3))] : null,
               ),
               child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
                 if (widget.ocupado)
                   SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: letra))
                 else ...[
-                  if (widget.icone != null) ...[Icon(widget.icone, size: 21, color: letra), const SizedBox(width: 9)],
+                  if (widget.icone != null) ...[Icone(widget.icone!, tamanho: 21, cor: letra), const SizedBox(width: 9)],
                   Flexible(child: Text(widget.texto, overflow: TextOverflow.ellipsis, style: TextStyle(color: letra, fontWeight: FontWeight.w800, fontSize: 16))),
                 ],
               ]),
@@ -169,28 +170,21 @@ class _BotaoState extends State<Botao> {
   }
 }
 
-/// Foto do perfil. Sem foto, a primeira letra do @ numa cor que depende do nome.
+/// Foto do perfil. Sem foto, o passaro numa cor que depende do nome.
 class Foto extends StatelessWidget {
   const Foto(this.usuario, this.url, {super.key, this.tamanho = 40});
   final String usuario;
   final String? url;
   final double tamanho;
 
-  static const _cores = [Color(0xFF2F6DB5), Color(0xFF7A5BC7), Color(0xFFB4573F), Color(0xFF2E8468), Color(0xFF9A6B1F), Color(0xFFA6487A)];
-
   @override
   Widget build(BuildContext context) {
-    final cor = _cores[usuario.codeUnits.fold<int>(0, (a, b) => a + b) % _cores.length];
-    final letra = Container(
-      color: cor,
-      alignment: Alignment.center,
-      child: Text(usuario.isEmpty ? '?' : usuario[0].toUpperCase(), style: TextStyle(fontFamily: 'Fredoka', fontWeight: FontWeight.w600, fontSize: tamanho * 0.48, color: Colors.white)),
-    );
+    final guest = CustomPaint(size: Size.square(tamanho), painter: PintaPassaro(Passaro.fundoDe(usuario)));
     return ClipRRect(
       borderRadius: BorderRadius.circular(tamanho * 0.28),
       child: SizedBox.square(
         dimension: tamanho,
-        child: url == null ? letra : Image(image: ResizeImage(ImagemNuvem(url!), width: (tamanho * 3).round()), fit: BoxFit.cover, errorBuilder: (_, __, ___) => letra),
+        child: url == null ? guest : Image(image: ResizeImage(ImagemNuvem(url!), width: (tamanho * 3).round()), fit: BoxFit.cover, errorBuilder: (_, __, ___) => guest),
       ),
     );
   }
@@ -198,30 +192,37 @@ class Foto extends StatelessWidget {
 
 /// Fica no lugar de uma lista sem nada: diz o que e e, se der, o que fazer.
 class Vazio extends StatelessWidget {
-  const Vazio({super.key, required this.icone, required this.titulo_, required this.texto, this.acao, this.aoTocar});
-  final IconData icone;
+  const Vazio({super.key, required this.titulo_, required this.texto, this.acao, this.aoTocar, this.triste = false});
   final String titulo_;
   final String texto;
   final String? acao;
   final VoidCallback? aoTocar;
+  final bool triste;
+
+  static const _cinza = ColorFilter.matrix([0.21, 0.72, 0.07, 0, 0, 0.21, 0.72, 0.07, 0, 0, 0.21, 0.72, 0.07, 0, 0, 0, 0, 0, 0.8, 0]);
 
   @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 380),
+  Widget build(BuildContext context) {
+    final passaro = Image.asset('assets/voo.png', width: 132, excludeFromSemantics: true);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 340),
+          child: Entra(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icone, size: 44, color: Cores.texto2),
-              const SizedBox(height: 14),
-              Text(titulo_, textAlign: TextAlign.center, style: titulo(19)),
+              triste ? ColorFiltered(colorFilter: _cinza, child: passaro) : passaro,
+              const SizedBox(height: 18),
+              Text(titulo_, textAlign: TextAlign.center, style: titulo(21)),
               const SizedBox(height: 6),
-              Text(texto, textAlign: TextAlign.center, style: apagado.copyWith(fontSize: 15, height: 1.4)),
-              if (acao != null) ...[const SizedBox(height: 18), Botao(acao!, aoTocar: aoTocar, principal: false)],
+              Text(texto, textAlign: TextAlign.center, style: apagado.copyWith(fontSize: 15.5, height: 1.4)),
+              if (acao != null) ...[const SizedBox(height: 20), Botao(acao!, aoTocar: aoTocar, principal: !triste)],
             ]),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 class Falhou extends StatelessWidget {
@@ -230,7 +231,82 @@ class Falhou extends StatelessWidget {
   final VoidCallback deNovo;
 
   @override
-  Widget build(BuildContext context) => Vazio(icone: Icons.cloud_off_rounded, titulo_: 'Não deu para carregar', texto: texto, acao: 'Tentar de novo', aoTocar: deNovo);
+  Widget build(BuildContext context) => Vazio(triste: true, titulo_: 'Não deu para carregar', texto: texto, acao: 'Tentar de novo', aoTocar: deNovo);
+}
+
+/// Botao so com icone. [sobreImagem]: fundo escuro, para se ler por cima de fotos.
+class BotaoIcone extends StatelessWidget {
+  const BotaoIcone(this.icone, this.nome, {super.key, required this.aoTocar, this.sobreImagem = false, this.cor, this.ponto = false});
+  final String icone, nome;
+  final VoidCallback? aoTocar;
+  final bool sobreImagem, ponto;
+  final Color? cor;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: nome,
+        style: IconButton.styleFrom(backgroundColor: sobreImagem ? Cores.vidro : null),
+        onPressed: aoTocar,
+        icon: Stack(clipBehavior: Clip.none, children: [
+          Icone(icone, cor: cor ?? (sobreImagem ? Colors.white : Cores.texto)),
+          if (ponto) const Positioned(right: 0, top: -1, child: CircleAvatar(radius: 5, backgroundColor: Cores.ambar)),
+        ]),
+      );
+}
+
+/// Abas de texto com um risco por baixo da escolhida.
+class Abas extends StatelessWidget {
+  const Abas(this.nomes, this.atual, this.mudar, {super.key, this.margem = 18});
+  final List<String> nomes;
+  final int atual;
+  final void Function(int) mudar;
+  final double margem;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Cores.linha))),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: EdgeInsets.symmetric(horizontal: margem),
+          child: Row(children: [
+            for (final (i, n) in nomes.indexed)
+              Semantics(
+                selected: i == atual,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 24),
+                  child: Toque(
+                    aoTocar: () => mudar(i),
+                    raio: 6,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      constraints: const BoxConstraints(minHeight: 46),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(border: Border(bottom: BorderSide(width: 3, color: i == atual ? Cores.menta : Colors.transparent))),
+                      child: Text(n, style: TextStyle(fontWeight: FontWeight.w800, color: i == atual ? Cores.texto : Cores.texto2)),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      );
+}
+
+/// Banner do perfil: uma imagem enviada ou uma das paisagens prontas.
+class Banner_ extends StatelessWidget {
+  const Banner_(this.banner, {super.key, this.largura = 1400});
+  final String? banner;
+  final int largura;
+
+  static const prontos = {'dia': 'Dia', 'amanhecer': 'Amanhecer', 'entardecer': 'Entardecer', 'noite': 'Noite'};
+
+  @override
+  Widget build(BuildContext context) {
+    final b = banner;
+    Widget pronto(String n) => Image.asset('assets/banners/$n.jpg', fit: BoxFit.cover, alignment: const Alignment(0, 0.6), excludeFromSemantics: true);
+    if (b != null && b.startsWith(Nuvem.pastaPublica)) return Image(image: ResizeImage(ImagemNuvem(b), width: largura), fit: BoxFit.cover, excludeFromSemantics: true, errorBuilder: (_, __, ___) => pronto('noite'));
+    return pronto(prontos.containsKey(b) ? b! : 'noite');
+  }
 }
 
 class Carregando extends StatelessWidget {
@@ -300,9 +376,9 @@ class Pagina extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 10, 12, 6),
                   child: Row(children: [
-                    IconButton(tooltip: 'Voltar', icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.of(context).maybePop()),
+                    BotaoIcone(Ic.voltar, 'Voltar', aoTocar: () => Navigator.of(context).maybePop()),
                     const SizedBox(width: 6),
-                    Expanded(child: Text(nome, maxLines: 1, overflow: TextOverflow.ellipsis, style: titulo(21))),
+                    Expanded(child: Text(nome, maxLines: 1, overflow: TextOverflow.ellipsis, style: titulo(23))),
                     if (acao != null) acao!,
                   ]),
                 ),

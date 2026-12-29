@@ -12,7 +12,7 @@ Problema: ao bater o olho, a app parece confusa. Causas vistas nas fotos do PR 3
 
 Fontes lidas só em resumo de busca. "Julgam em 50 ms" e "60 000 vezes mais rápido" aparecem sem fonte sólida: não usar. Falta ver Roblox, Instagram e Discord de perto.
 
-## Decisões propostas (por aprovar na prévia)
+## Decisões (aprovadas em 29/12/2026)
 1. Início: um banner grande, depois filas com título; nada de duas grades iguais.
 2. Post sem imagem vira cartão de texto baixo, não um bloco de cor.
 3. Verde só na ação principal e no que está selecionado.
@@ -23,3 +23,16 @@ Fontes lidas só em resumo de busca. "Julgam em 50 ms" e "60 000 vezes mais ráp
 
 ## Ordem
 Prévia, base visual (temas, configurações, guest), telas principais, telas que faltam, provedores de login escondidos até ativar, editor de imagens.
+
+## Feito na 0.3.0
+Temas Noite, Escuro e Claro (`tema.dart`, `prefs.dart`), configurações, pássaro de guest e ícones próprios (`icones.dart`), Início, Comunidade em mural, Vídeos, Post, Perfil com banner, Notificações, Busca, guardar posts.
+
+- As cores vêm de `Cores`, que muda com o tema: nunca `const` com `Cores.x`. Ao trocar, `VeyraApp` redesenha tudo.
+- Ícone novo: caminho de SVG com letras absolutas em `Ic`.
+- Só entra na app o que funciona. Criar, Jogo, Loja, Avatar e Mensagens estão na prévia e esperam a sua parte.
+
+## Ligar o login com Google, Discord ou GitHub
+O código está pronto e os botões aparecem sozinhos quando a conta é ligada no Supabase.
+1. Criar a aplicação no site da conta, com o endereço de volta `https://lzydscfeqzifxtvcpnmz.supabase.co/auth/v1/callback`.
+2. Supabase, Authentication, Sign In / Providers: pôr o ID e o segredo lá. O segredo nunca vai para o código nem para o chat.
+3. Authentication, URL Configuration, Redirect URLs: juntar `http://127.0.0.1:47820/entrar`.

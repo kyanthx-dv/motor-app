@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'abertura.dart';
 import 'nuvem.dart';
 import 'posts.dart';
+import 'prefs.dart';
 import 'registro.dart';
 import 'tema.dart';
 
@@ -15,6 +16,7 @@ Future<void> main() async {
     Registro.erro('$e');
     return true;
   };
+  await Prefs.i.carregar(); // antes de desenhar, para o tema certo aparecer logo
   runApp(const VeyraApp());
 }
 
@@ -24,15 +26,54 @@ Future<void> _preparar() async {
   unawaited(Posts.i.abrir());
 }
 
-class VeyraApp extends StatelessWidget {
+class VeyraApp extends StatefulWidget {
   const VeyraApp({super.key, this.inicio});
   final Widget? inicio;
+
+  @override
+  State<VeyraApp> createState() => _VeyraAppState();
+}
+
+class _VeyraAppState extends State<VeyraApp> {
+  @override
+  void initState() {
+    super.initState();
+    Prefs.i.addListener(_mudou);
+  }
+
+  @override
+  void dispose() {
+    Prefs.i.removeListener(_mudou);
+    super.dispose();
+  }
+
+  // As cores nao vem do contexto: ao trocar o tema, redesenha-se tudo sem perder onde a pessoa estava.
+  void _mudou() {
+    void sujar(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(sujar);
+    }
+
+    setState(() {});
+    (context as Element).visitChildren(sujar);
+  }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'Veyra',
         debugShowCheckedModeBanner: false,
         theme: temaVeyra(),
-        home: inicio ?? const Abertura(preparar: _preparar),
+        themeAnimationDuration: Duration.zero,
+        builder: (c, filho) {
+          final m = MediaQuery.of(c), p = Prefs.i;
+          return MediaQuery(
+            data: m.copyWith(
+              disableAnimations: m.disableAnimations || p.menosAnimacoes,
+              textScaler: p.letra == 1 ? m.textScaler : TextScaler.linear(m.textScaler.scale(1) * p.letra),
+            ),
+            child: filho!,
+          );
+        },
+        home: widget.inicio ?? const Abertura(preparar: _preparar),
       );
 }

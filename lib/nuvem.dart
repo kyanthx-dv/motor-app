@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mime/mime.dart';
 import 'package:path_provider/path_provider.dart';
@@ -196,6 +198,7 @@ class Nuvem extends ChangeNotifier {
     if (baixo.contains('password') && (baixo.contains('least') || baixo.contains('weak'))) return 'Senha fraca: use 8 caracteres ou mais.';
     if (baixo.contains('rate limit') || status == 429) return 'Muitas tentativas. Espere um pouco e tente de novo.';
     if (baixo.contains('valid email') || baixo.contains('invalid email') || cod == 'validation_failed') return 'E-mail inválido.';
+    if (cod == 'same_password') return 'A senha nova tem de ser diferente da atual.';
     if (cod == '23505') return 'Esse nome de usuário já existe.';
     if (status == 401 || status == 403) return 'Sem permissão. Entre de novo.';
     return m.isEmpty ? 'Algo deu errado ($status).' : m;
@@ -233,6 +236,105 @@ class Nuvem extends ChangeNotifier {
     return true;
   }
 
+  // ------------------------------------------------------------ entrar com outra conta
+  /// Contas de fora que a app sabe usar. So aparecem as que estiverem ligadas no servidor.
+  static const contasDeFora = {'google': 'Google', 'discord': 'Discord', 'github': 'GitHub'};
+
+  Future<List<String>> contasLigadas() async {
+    final j = await _req('GET', '/auth/v1/settings', auth: false);
+    final e = j is Map ? j['external'] : null;
+    return [for (final c in contasDeFora.keys) if (e is Map && e[c] == true) c];
+  }
+
+  /// Para onde o navegador volta. Tem de estar em "Redirect URLs" no Supabase.
+  static const portaVolta = 47820;
+  static const volta = 'http://127.0.0.1:$portaVolta/entrar';
+
+  HttpServer? _espera;
+  void cancelarEntrada() {
+    _espera?.close(force: true);
+    _espera = null;
+  }
+
+  /// Entra pelo navegador (OAuth com PKCE). A senha da outra conta nunca passa pela app.
+  /// true = entrou; false = a conta e nova e falta escolher o nome (ver [criarPerfil]).
+  Future<bool> entrarCom(String conta, Future<bool> Function(Uri) abrirNavegador) async {
+    cancelarEntrada();
+    final sorte = Random.secure();
+    final segredo = base64UrlEncode(List.generate(48, (_) => sorte.nextInt(256))).replaceAll('=', '');
+    final desafio = base64UrlEncode(sha256.convert(ascii.encode(segredo)).bytes).replaceAll('=', '');
+    final HttpServer porta;
+    try {
+      porta = _espera = await HttpServer.bind(InternetAddress.loopbackIPv4, portaVolta);
+    } on SocketException {
+      throw ErroNuvem('Não deu para esperar pelo navegador. Feche outras janelas da Veyra e tente de novo.');
+    }
+    try {
+      final u = Uri.parse('$_url/auth/v1/authorize').replace(queryParameters: {'provider': conta, 'redirect_to': volta, 'code_challenge': desafio, 'code_challenge_method': 's256'});
+      if (!await abrirNavegador(u)) throw ErroNuvem('Não deu para abrir o navegador.');
+      final codigo = await _codigo(porta).timeout(const Duration(minutes: 5), onTimeout: () => throw ErroNuvem('A entrada demorou demais. Tente de novo.'));
+      final j = await _req('POST', '/auth/v1/token?grant_type=pkce', corpo: {'auth_code': codigo, 'code_verifier': segredo}, auth: false) as Map<String, dynamic>;
+      _aplicar(j);
+      final l = await _req('GET', '/rest/v1/perfis?id=eq.$usuarioId&select=usuario') as List;
+      if (l.isEmpty) return false;
+      usuario = (l.first as Map)['usuario'] as String?;
+      await _entrou();
+      return true;
+    } catch (_) {
+      _limpar();
+      rethrow;
+    } finally {
+      await porta.close(force: true);
+      if (_espera == porta) _espera = null;
+    }
+  }
+
+  static Future<String> _codigo(HttpServer porta) async {
+    await for (final p in porta) {
+      final q = p.uri.queryParameters, certo = p.uri.path == '/entrar';
+      final codigo = certo ? q['code'] : null;
+      p.response
+        ..statusCode = certo ? 200 : 404
+        ..headers.contentType = ContentType.html;
+      if (certo) p.response.write('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Veyra</title><body style="background:#0B1220;color:#F1F4F9;font:18px sans-serif;display:grid;place-items:center;height:90vh;text-align:center"><p>${codigo != null ? 'Pronto! Pode voltar para a Veyra.' : 'Não deu para entrar. Volte para a Veyra e tente de novo.'}</p>');
+      await p.response.close();
+      if (codigo != null) return codigo;
+      if (certo) throw ErroNuvem('A entrada foi cancelada ou recusada.');
+    }
+    throw ErroNuvem('A entrada foi cancelada.');
+  }
+
+  /// O nome de quem entrou por outra conta pela primeira vez.
+  Future<void> criarPerfil(String nome) async {
+    final u = nome.trim().toLowerCase();
+    if (usuarioId == null) throw ErroNuvem('Entre de novo.');
+    if (!usuarioValido(u)) throw ErroNuvem('Usuário: 3 a 20 letras minúsculas, números ou _.');
+    await _req('POST', '/rest/v1/perfis', corpo: {'id': usuarioId, 'usuario': u}, extra: {'Prefer': 'return=minimal'});
+    usuario = u;
+    await _entrou();
+  }
+
+  Future<void> _entrou() async {
+    await _guardar();
+    _iniciarSondagem();
+    notifyListeners();
+  }
+
+  // ------------------------------------------------------------ conta
+  Future<String> meuEmail() async => ((await _req('GET', '/auth/v1/user')) as Map)['email'] as String? ?? '';
+
+  /// Confere a senha atual antes de trocar: um aparelho emprestado nao basta para mudar a conta.
+  Future<void> trocarSenha(String email, String atual, String nova) async {
+    if (nova.length < 8) throw ErroNuvem('Senha fraca: use 8 caracteres ou mais.');
+    try {
+      _aplicar(await _req('POST', '/auth/v1/token?grant_type=password', corpo: {'email': email, 'password': atual}, auth: false) as Map<String, dynamic>);
+    } on ErroNuvem catch (e) {
+      throw e.msg.startsWith('E-mail ou senha') ? ErroNuvem('A senha atual não está certa.') : e;
+    }
+    await _guardar();
+    await _req('PUT', '/auth/v1/user', corpo: {'password': nova});
+  }
+
   Future<void> _garantirPerfil(String? meta) async {
     final l = await _req('GET', '/rest/v1/perfis?id=eq.$usuarioId&select=usuario') as List;
     if (l.isNotEmpty) {
@@ -244,18 +346,12 @@ class Nuvem extends ChangeNotifier {
     usuario = meta;
   }
 
-  Future<Map<String, dynamic>?> meuPerfil() async {
-    if (!logado) throw ErroNuvem('Entre na sua conta para editar o perfil.');
-    final l = await _req('GET', '/rest/v1/perfis?id=eq.$usuarioId&select=usuario,nome,bio') as List;
-    return l.isEmpty ? null : Map<String, dynamic>.from(l.first as Map);
-  }
-
-  Future<void> atualizarPerfil(String nome, String bio) async {
+  Future<void> atualizarPerfil(String nome, String bio, String? banner) async {
     if (!logado) throw ErroNuvem('Entre na sua conta para editar o perfil.');
     final n = nome.trim(), b = bio.trim();
     if (n.length > 40) throw ErroNuvem('Nome: no máximo 40 caracteres.');
     if (b.length > 280) throw ErroNuvem('Bio: no máximo 280 caracteres.');
-    await _req('PATCH', '/rest/v1/perfis?id=eq.$usuarioId', corpo: {'nome': n.isEmpty ? null : n, 'bio': b.isEmpty ? null : b}, extra: {'Prefer': 'return=minimal'});
+    await _req('PATCH', '/rest/v1/perfis?id=eq.$usuarioId', corpo: {'nome': n.isEmpty ? null : n, 'bio': b.isEmpty ? null : b, 'banner': banner}, extra: {'Prefer': 'return=minimal'});
   }
 
   // ------------------------------------------------------------ publicacoes
@@ -294,7 +390,7 @@ class Nuvem extends ChangeNotifier {
   }
 
   Future<Map<String, dynamic>?> perfil(String nome) async {
-    final l = await _req('GET', '/rest/v1/perfis?usuario=eq.${Uri.encodeQueryComponent(nome)}&select=id,usuario,nome,bio,avatar', auth: logado) as List;
+    final l = await _req('GET', '/rest/v1/perfis?usuario=eq.${Uri.encodeQueryComponent(nome)}&select=id,usuario,nome,bio,avatar,banner', auth: logado) as List;
     return l.isEmpty ? null : Map<String, dynamic>.from(l.first as Map);
   }
 
@@ -368,8 +464,15 @@ class Nuvem extends ChangeNotifier {
     return r;
   }
 
+  /// Ids dos posts que guardei, do mais novo para o mais antigo.
+  Future<List<String>> guardados() async {
+    if (!logado) return [];
+    final l = await _req('GET', '/rest/v1/curtidas?usuario=eq.$usuarioId&alvo_tipo=eq.post&tipo=eq.favorito&select=alvo_id&limit=60') as List;
+    return [for (final e in l) (e as Map)['alvo_id'] as String];
+  }
+
   Future<void> marcar(String tipo, String id, String marca, bool ligar) async {
-    if (!logado) throw ErroNuvem('Entre na sua conta para curtir e favoritar.');
+    if (!logado) throw ErroNuvem('Entre na sua conta para curtir e guardar.');
     if (ligar) {
       await _req('POST', '/rest/v1/curtidas', corpo: {'usuario': usuarioId, 'alvo_tipo': tipo, 'alvo_id': id, 'tipo': marca}, extra: {'Prefer': 'resolution=ignore-duplicates,return=minimal'});
     } else {

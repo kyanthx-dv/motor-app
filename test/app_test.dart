@@ -14,6 +14,8 @@ import 'package:veyra/nuvem.dart';
 import 'package:veyra/paisagem.dart';
 import 'package:veyra/pecas.dart';
 import 'package:veyra/posts.dart';
+import 'package:veyra/prefs.dart';
+import 'package:veyra/tema.dart';
 
 import 'servidor.dart';
 
@@ -66,18 +68,19 @@ void main() {
       s.posts = exemplos();
       Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
       await tela(t, const Casca(), tam);
-      expect(find.text('De quem você segue'), findsOneWidget);
+      expect(find.text('Boa noite, kyan').evaluate().length + find.text('Bom dia, kyan').evaluate().length + find.text('Boa tarde, kyan').evaluate().length, 1);
+      expect(find.text('Em destaque'), findsOneWidget);
       expect(find.text('Novidades'), findsOneWidget);
       await t.tap(find.text('Comunidade').first);
       await passar(t);
-      expect(find.text('Novo post'), findsOneWidget);
+      expect(find.text('Publicar').hitTestable(), findsOneWidget);
       final p = Posts.i.lista.first;
-      await t.tap(find.byIcon(Icons.favorite_border_rounded).hitTestable().first);
+      await t.tap(find.bySemanticsLabel(RegExp('^Curtir, 204')).hitTestable().first);
       await passar(t);
       expect(p.curti, isTrue);
       expect(p.curtidas, 205);
       expect(s.pedidos.where((x) => x.$1 == 'POST' && x.$2.contains('curtidas')), hasLength(1));
-      await t.tap(find.text('Vídeos'));
+      await t.tap(find.text('Vídeos').hitTestable().first);
       await passar(t);
       expect(t.takeException(), isNull);
     });
@@ -85,7 +88,7 @@ void main() {
     testWidgets('perfil ($nome)', (t) async {
       s.posts = exemplos();
       Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
-      await tela(t, const Casca(aba: 2), tam);
+      await tela(t, const Casca(aba: Casca.perfil), tam);
       expect(find.text('Faço jogos de aventura.'), findsOneWidget);
       await t.tap(find.text('Editar perfil'));
       await passar(t);
@@ -94,7 +97,7 @@ void main() {
       await passar(t);
       final x = s.pedidos.firstWhere((x) => x.$1 == 'PATCH' && x.$2.contains('perfis'));
       expect((x.$3! as Map)['nome'], 'Kyan Novo');
-      expect(find.text('Sair da conta'), findsOneWidget);
+      expect((x.$3! as Map).containsKey('banner'), isTrue);
       expect(t.takeException(), isNull);
     });
 
@@ -107,15 +110,12 @@ void main() {
       await tela(t, const Casca(aba: 1), tam);
       await t.tap(find.text('Os gatos agora miam').hitTestable().first);
       await passar(t);
-      if (find.text('Ficou ótimo!').evaluate().isEmpty) {
-        await t.tap(find.bySemanticsLabel(RegExp('Comentários')).first);
-        await passar(t);
-      }
+      await t.ensureVisible(find.text('Responder'));
       await t.tap(find.text('Responder'));
       await passar(t);
       expect(find.text('Respondendo a @zed'), findsOneWidget);
       await t.enterText(find.byType(TextField), 'Obrigado');
-      await t.tap(find.text('Enviar'));
+      await t.tap(find.bySemanticsLabel('Enviar comentário'));
       await passar(t);
       final x = s.pedidos.lastWhere((x) => x.$1 == 'POST' && x.$2.contains('comentarios'));
       expect(x.$3, containsPair('pai', 'c1'));
@@ -124,10 +124,110 @@ void main() {
     });
   }
 
+  for (final (nome, tam) in [('pc', pc), ('celular', cel)]) {
+    testWidgets('trocar o tema muda tudo e fica guardado ($nome)', (t) async {
+      s.posts = exemplos();
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      addTearDown(() => Prefs.i.mudar(() => Prefs.i.tema = Tema.noite));
+      await tela(t, const Casca(aba: Casca.config), tam);
+      await t.runAsync(() async {
+        await t.tap(find.text('Claro'));
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await passar(t);
+      expect(Cores.fundo, Paleta.de[Tema.claro]!.fundo);
+      final fundo = t.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor ?? Theme.of(t.element(find.byType(Casca))).scaffoldBackgroundColor;
+      expect(fundo, Cores.fundo);
+      expect(jsonDecode(File('${pasta.path}/preferencias.json').readAsStringSync()), containsPair('tema', 'claro'));
+      expect(find.text('Menos animações'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('letra muito grande cabe em todas as secoes ($nome)', (t) async {
+      s.posts = exemplos();
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      Prefs.i.letra = 1.3;
+      addTearDown(() => Prefs.i.letra = 1);
+      for (var a = 0; a < 6; a++) {
+        await tela(t, Casca(key: ValueKey(a), aba: a), tam);
+        expect(t.takeException(), isNull, reason: 'secao $a');
+      }
+    });
+  }
+
+  testWidgets('guardar um post e ver em Guardados', (t) async {
+    s.posts = exemplos();
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    await tela(t, const Casca(aba: 1), cel);
+    await t.tap(find.text('Os gatos agora miam').hitTestable().first);
+    await passar(t);
+    await t.tap(find.text('Guardar'));
+    await passar(t);
+    expect(find.text('Guardado'), findsOneWidget);
+    final x = s.pedidos.lastWhere((x) => x.$1 == 'POST' && x.$2.contains('curtidas'));
+    expect((x.$3! as Map)['tipo'], 'favorito');
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('so aparecem as contas ligadas no servidor', (t) async {
+    s.contas = {'google': true, 'discord': false, 'facebook': true};
+    await tela(t, const Entrar(), cel);
+    expect(find.text('Continuar com Google'), findsOneWidget);
+    expect(find.text('Continuar com Discord'), findsNothing);
+    s.contas = const {};
+    await tela(t, const Entrar(key: ValueKey(2)), cel);
+    expect(find.textContaining('Continuar com'), findsNothing);
+  });
+
+  test('entrar por outra conta: o codigo volta ao aparelho e e trocado', () async {
+    HttpOverrides.global = null;
+    late Uri pedida;
+    final entrou = await Nuvem.i.entrarCom('google', (u) async {
+      pedida = u;
+      unawaited(() async {
+        final c = HttpClient();
+        // Um pedido perdido do navegador nao conta.
+        await (await (await c.getUrl(Uri.parse('http://127.0.0.1:${Nuvem.portaVolta}/favicon.ico'))).close()).drain<void>();
+        await (await (await c.getUrl(Uri.parse('${Nuvem.volta}?code=abc'))).close()).drain<void>();
+        c.close();
+      }());
+      return true;
+    });
+    expect(entrou, isTrue);
+    expect(Nuvem.i.usuario, 'kyan');
+    expect(pedida.queryParameters['code_challenge_method'], 's256');
+    final troca = s.pedidos.firstWhere((x) => x.$2.contains('grant_type=pkce')).$3! as Map;
+    expect(troca['auth_code'], 'abc');
+    expect((troca['code_verifier'] as String).length, greaterThanOrEqualTo(43));
+  });
+
+  test('desistir no navegador nao entra', () async {
+    HttpOverrides.global = null;
+    await expectLater(
+        Nuvem.i.entrarCom('github', (u) async {
+          unawaited(() async {
+            final c = HttpClient();
+            await (await (await c.getUrl(Uri.parse('${Nuvem.volta}?error=access_denied'))).close()).drain<void>();
+            c.close();
+          }());
+          return true;
+        }),
+        throwsA(isA<ErroNuvem>()));
+    expect(Nuvem.i.logado, isFalse);
+  });
+
+  test('o mural guarda a forma da imagem e nao aceita exageros', () {
+    double p(Object? extras) => Post({...Servidor.post('x', Servidor.zed, 'zed', 'T'), 'extras': extras}).proporcao;
+    expect(p({'w': 100, 'h': 100}), 1);
+    expect(p({'w': 9000, 'h': 10}), 1.6);
+    expect(p({'w': 0, 'h': 10}), inInclusiveRange(0.7, 1.6));
+    expect(p('estranho'), inInclusiveRange(0.7, 1.6));
+  });
+
   testWidgets('visitante e convidado a entrar ao curtir', (t) async {
     s.posts = exemplos();
     await tela(t, const Casca(aba: 1), cel);
-    await t.tap(find.byIcon(Icons.favorite_border_rounded).hitTestable().first);
+    await t.tap(find.bySemanticsLabel(RegExp('^Curtir, 204')).hitTestable().first);
     await passar(t);
     expect(find.text('Entre para curtir'), findsOneWidget);
     expect(s.pedidos.where((x) => x.$1 == 'POST'), isEmpty);
@@ -150,7 +250,7 @@ void main() {
     await tela(t, const Casca(aba: 1), cel);
     s.semInternet = true;
     final p = Posts.i.lista.first;
-    await t.tap(find.byIcon(Icons.favorite_border_rounded).hitTestable().first);
+    await t.tap(find.bySemanticsLabel(RegExp('^Curtir, 204')).hitTestable().first);
     await passar(t);
     expect(p.curti, isFalse);
     expect(p.curtidas, 204);

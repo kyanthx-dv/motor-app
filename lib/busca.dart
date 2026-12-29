@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'cartoes.dart';
+import 'icones.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'posts.dart';
@@ -17,6 +18,16 @@ class Busca extends StatefulWidget {
 
 class _BuscaState extends State<Busca> {
   Timer? _espera;
+  int _aba = 0;
+  List<Map<String, dynamic>> _novas = [];
+
+  @override
+  void initState() {
+    super.initState();
+    Nuvem.i.pessoasNovas().then((l) {
+      if (mounted) setState(() => _novas = [for (final g in l) if (g['id'] != Nuvem.i.usuarioId) g]);
+    }, onError: (Object _) {}); // sem internet fica so o convite; a busca mostra o erro
+  }
   String _texto = '';
   bool _carregando = false;
   String? _erro;
@@ -63,32 +74,54 @@ class _BuscaState extends State<Busca> {
     }
   }
 
+  Widget _gente(Map<String, dynamic> g) => LinhaPessoa(id: g['id'] as String, usuario: g['usuario'] as String, nome: g['nome'] as String?, foto: g['avatar'] as String?);
+
   Widget _corpo() {
-    if (_texto.length < 2) return const Vazio(icone: Icons.search_rounded, titulo_: 'Procure por pessoas ou posts', texto: 'Escreva pelo menos 2 letras.');
-    if (_carregando) return const Carregando();
+    if (_texto.length < 2) {
+      if (_novas.isEmpty) return const Vazio(titulo_: 'Procure por pessoas ou posts', texto: 'Escreva pelo menos 2 letras.');
+      return ListView(padding: const EdgeInsets.fromLTRB(18, 14, 18, 32), children: [Text('Chegaram há pouco', style: titulo(19)), const SizedBox(height: 6), for (final g in _novas) _gente(g)]);
+    }
+    if (_carregando) return const Align(alignment: Alignment.topCenter, child: Carregando());
     if (_erro != null) return Falhou(_erro!, deNovo: _procurar);
-    if (_pessoas.isEmpty && _posts.isEmpty) return Vazio(icone: Icons.search_off_rounded, titulo_: 'Nada com "$_texto"', texto: 'Tente outra palavra ou só parte do nome.');
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-      if (_pessoas.isNotEmpty) ...[
-        Text('Pessoas', style: titulo(19)),
-        const SizedBox(height: 6),
-        for (final g in _pessoas) LinhaPessoa(id: g['id'] as String, usuario: g['usuario'] as String, nome: g['nome'] as String?, foto: g['avatar'] as String?),
+    final pessoas = _aba == 2 ? const <Map<String, dynamic>>[] : _pessoas, posts = _aba == 1 ? const <Post>[] : _posts;
+    if (pessoas.isEmpty && posts.isEmpty) return Vazio(triste: true, titulo_: 'Nada com "$_texto"', texto: 'Tente outra palavra ou só parte do nome.');
+    return ListView(padding: const EdgeInsets.fromLTRB(18, 18, 18, 32), children: [
+      if (pessoas.isNotEmpty) ...[
+        if (_aba == 0) Text('Pessoas', style: titulo(19)),
+        for (final g in pessoas) _gente(g),
         const SizedBox(height: 22),
       ],
-      if (_posts.isNotEmpty) ...[Text('Posts', style: titulo(19)), const SizedBox(height: 10), GradePosts(_posts)],
+      if (posts.isNotEmpty) ...[if (_aba == 0) Text('Posts', style: titulo(19)), for (final p in posts) LinhaPost(p)],
     ]);
   }
 
   @override
-  Widget build(BuildContext context) => Pagina(
-        nome: 'Buscar',
-        largura: 860,
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: TextField(autofocus: true, onChanged: _mudou, textInputAction: TextInputAction.search, decoration: const InputDecoration(hintText: 'Nome, @usuário ou título', prefixIcon: Icon(Icons.search_rounded, color: Cores.texto2))),
+  Widget build(BuildContext context) => Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: Column(children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 12, 18, 6),
+                  child: Row(children: [
+                    BotaoIcone(Ic.voltar, 'Voltar', aoTocar: () => Navigator.of(context).maybePop()),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: TextField(
+                        autofocus: true,
+                        onChanged: _mudou,
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration(hintText: 'Nome, @usuário ou título', prefixIcon: Padding(padding: const EdgeInsets.all(12), child: Icone(Ic.buscar, cor: Cores.texto2))),
+                      ),
+                    ),
+                  ]),
+                ),
+                if (_texto.length >= 2) SizedBox(width: double.infinity, child: Abas(const ['Tudo', 'Pessoas', 'Posts'], _aba, (n) => setState(() => _aba = n))),
+                Expanded(child: _corpo()),
+              ]),
+            ),
           ),
-          Expanded(child: _corpo()),
-        ]),
+        ),
       );
 }

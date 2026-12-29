@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import 'icones.dart';
 import 'pecas.dart';
+import 'prefs.dart';
 
 /// Hora do dia do fundo. Quem escolhe e o relogio do aparelho.
 enum Hora {
@@ -39,7 +41,7 @@ class _Desenho {
           var a = double.infinity, b = 0.0;
           final l = <(Path, String, String?, double, double)>[];
           for (final p in (c['p'] as List).cast<List<dynamic>>()) {
-            final caminho = _caminho(p[1] as String), r = caminho.getBounds();
+            final caminho = caminhoSvg(p[1] as String), r = caminho.getBounds();
             a = min(a, r.top);
             b = max(b, r.bottom);
             l.add((caminho, p[0] as String, p.length > 2 ? p[2] as String : null, p.length > 2 ? (p[3] as num).toDouble() : 0, p.length > 2 ? (p[4] as num).toDouble() : 0));
@@ -48,28 +50,6 @@ class _Desenho {
         }
         return _Desenho((j['w'] as num).toDouble(), camadas, (j['paletas'] as Map).map((k, v) => MapEntry(k as String, v as Map<String, dynamic>)));
       });
-
-  static final _pedaco = RegExp(r'([MLQCZ])([^MLQCZ]*)');
-  static final _numero = RegExp(r'-?[\d.]+');
-  static Path _caminho(String d) {
-    final p = Path();
-    for (final m in _pedaco.allMatches(d)) {
-      final n = [for (final x in _numero.allMatches(m[2]!)) double.parse(x[0]!)];
-      switch (m[1]) {
-        case 'M':
-          p.moveTo(n[0], n[1]);
-        case 'L':
-          p.lineTo(n[0], n[1]);
-        case 'Q':
-          p.quadraticBezierTo(n[0], n[1], n[2], n[3]);
-        case 'C':
-          p.cubicTo(n[0], n[1], n[2], n[3], n[4], n[5]);
-        default:
-          p.close();
-      }
-    }
-    return p;
-  }
 }
 
 Color _cor(String h) {
@@ -133,7 +113,7 @@ class Paisagem extends StatefulWidget {
   final Hora? hora;
 
   /// Le e pinta tudo antes de mostrar. [altura] em pontos da tela.
-  static Future<void> preparar(double altura, double densidade, [Hora? hora]) => _Pintadas.pintar(hora ?? Hora.agora(), _escala(altura, densidade));
+  static Future<void> preparar(double altura, double densidade, [Hora? hora]) => _Pintadas.pintar(hora ?? Prefs.i.paisagem, _escala(altura, densidade));
 
   // Passos de 0,1 para nao repintar a cada pixel quando se estica a janela; e a imagem cabe em 4096.
   static double _escala(double altura, double densidade) => ((altura * densidade / 1000).clamp(0.3, 2.2) * 10).ceil() / 10;
@@ -148,7 +128,7 @@ class Paisagem extends StatefulWidget {
 class _PaisagemState extends State<Paisagem> with SingleTickerProviderStateMixin {
   final _t = ValueNotifier<double>(Paisagem.relogio.elapsedMicroseconds / 1e6);
   late final Ticker _bate = createTicker((_) => _t.value = Paisagem.relogio.elapsedMicroseconds / 1e6);
-  late final Hora _hora = widget.hora ?? Hora.agora();
+  late final Hora _hora = widget.hora ?? Prefs.i.paisagem;
   _Pintadas? _p;
   double? _pedida;
 

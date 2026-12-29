@@ -49,6 +49,30 @@ class ImagemNuvem extends ImageProvider<ImagemNuvem> {
     }
   }
 
+  /// Quanto as imagens guardadas ocupam, em bytes.
+  static Future<int> tamanho() async {
+    var total = 0;
+    try {
+      await for (final f in (await (_pasta ??= _abrirPasta())).list()) {
+        if (f is File) total += await f.length();
+      }
+    } catch (e) {
+      Registro.erro('Imagens guardadas: $e');
+    }
+    return total;
+  }
+
+  static Future<void> limpar() async {
+    try {
+      await for (final f in (await (_pasta ??= _abrirPasta())).list()) {
+        if (f is File) await f.delete();
+      }
+      PaintingBinding.instance.imageCache.clear();
+    } catch (e) {
+      Registro.erro('Imagens guardadas: $e');
+    }
+  }
+
   Future<Uint8List> _bytes() async {
     File? f;
     try {
