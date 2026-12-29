@@ -1,0 +1,343 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'config.dart';
+import 'desenho.dart';
+import 'desenho_nucleo.dart';
+import 'desenhos.dart';
+import 'icones.dart';
+import 'novo_post.dart';
+import 'pecas.dart';
+import 'posts.dart';
+import 'nuvem.dart';
+import 'registro.dart';
+import 'tema.dart';
+
+/// A secao Criar. Por agora desenhos e posts; os jogos entram com o editor de jogos.
+class Criar extends StatefulWidget {
+  const Criar({super.key});
+
+  @override
+  State<Criar> createState() => _CriarState();
+}
+
+class _CriarState extends State<Criar> {
+  @override
+  void initState() {
+    super.initState();
+    Desenhos.i.carregar();
+  }
+
+  Widget _opcao(BuildContext c, String icone, String nome, String texto, VoidCallback f) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Toque(
+          aoTocar: f,
+          raio: 16,
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)),
+            child: Row(children: [
+              Container(width: 52, height: 52, alignment: Alignment.center, decoration: BoxDecoration(color: Cores.mentaFundo, borderRadius: BorderRadius.circular(12)), child: Icone(icone, cor: Cores.menta)),
+              const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(nome, style: titulo(18)), Text(texto, style: apagado)])),
+              Icone(Ic.seta, tamanho: 20),
+            ]),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final largo = telaLarga(context), m = largo ? 36.0 : 18.0;
+    void novo() => abrir<void>(context, const NovoDesenho());
+    return ListenableBuilder(
+      listenable: Desenhos.i,
+      builder: (context, _) {
+        final l = Desenhos.i.lista;
+        return ListView(padding: EdgeInsets.fromLTRB(m, (largo ? 24 : 8) + MediaQuery.paddingOf(context).top, m, 40), children: [
+          Row(children: [
+            Expanded(child: Semantics(header: true, child: Text('Criar', style: titulo(largo ? 32 : 25)))),
+            if (largo) ...[
+              Botao('Novo post', icone: Ic.comentar, principal: false, altura: 48, aoTocar: () => novoPost(context)),
+              const SizedBox(width: 12),
+              Botao('Novo desenho', icone: Ic.lapis, altura: 48, aoTocar: novo),
+            ] else
+              Transform.translate(offset: const Offset(10, 0), child: BotaoIcone(Ic.config, 'Configurações', aoTocar: () => abrir<void>(context, const Config()))),
+          ]),
+          const SizedBox(height: 16),
+          if (!largo) ...[
+            _opcao(context, Ic.lapis, 'Desenho', 'Personagens, objetos e fundos', novo),
+            _opcao(context, Ic.comentar, 'Post', 'Mostre o que está fazendo', () => novoPost(context)),
+            const SizedBox(height: 12),
+          ],
+          SizedBox(
+            height: 44,
+            child: Row(children: [
+              Expanded(child: Text('Seus desenhos', style: titulo(largo ? 22 : 20))),
+              if (l.length > (largo ? 12 : 6)) TextButton(onPressed: () => abrir<void>(context, const MeusDesenhos()), child: const Text('Ver tudo')),
+            ]),
+          ),
+          const SizedBox(height: 6),
+          if (Desenhos.i.carregou && l.isEmpty)
+            Vazio(titulo_: 'Ainda não há desenhos', texto: 'Comece por um item pequeno, de 16 × 16.', acao: largo ? 'Novo desenho' : null, aoTocar: novo)
+          else
+            GradeDesenhos(l.take(largo ? 12 : 6).toList(), aoTocar: (d) => abrirDesenho(context, d)),
+        ]);
+      },
+    );
+  }
+}
+
+Future<void> abrirDesenho(BuildContext c, Desenho d) async {
+  try {
+    final doc = await Desenhos.i.abrir(d.id);
+    if (c.mounted) await abrir<void>(c, EditorDesenho(doc, d.id));
+  } catch (e) {
+    Registro.erro('Abrir desenho: $e');
+    if (c.mounted) aviso(c, 'Não deu para abrir este desenho.');
+  }
+}
+
+/// A imagem de um desenho, com pixels nitidos, sobre o quadriculado claro.
+class QuadroDesenho extends StatelessWidget {
+  const QuadroDesenho(this.d, {super.key});
+  final Desenho d;
+
+  @override
+  Widget build(BuildContext context) {
+    final img = Desenhos.i.miniatura(d.id);
+    final cheio = d.tipo == 'Fundos';
+    return Container(
+      color: const Color(0xFFE3E8EF),
+      padding: cheio ? EdgeInsets.zero : const EdgeInsets.all(12),
+      child: img == null ? null : RawImage(image: img, fit: cheio ? BoxFit.cover : BoxFit.contain, filterQuality: cheio ? FilterQuality.low : FilterQuality.none, width: double.infinity, height: double.infinity),
+    );
+  }
+}
+
+class GradeDesenhos extends StatelessWidget {
+  const GradeDesenhos(this.l, {super.key, required this.aoTocar});
+  final List<Desenho> l;
+  final void Function(Desenho) aoTocar;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        final n = (c.maxWidth / 200).round().clamp(2, 7), w = (c.maxWidth - 14 * (n - 1)) / n - 0.01;
+        return Wrap(spacing: 14, runSpacing: 16, children: [
+          for (final (i, d) in l.indexed)
+            SizedBox(
+              key: ValueKey(d.id),
+              width: w,
+              child: Entra(
+                ordem: i,
+                child: Toque(
+                  aoTocar: () => aoTocar(d),
+                  sobe: true,
+                  raio: 16,
+                  nome: 'Desenho ${d.nome}',
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(height: w * 0.76, width: w, child: QuadroDesenho(d))),
+                    const SizedBox(height: 8),
+                    Text(d.nome, maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
+                    Text('${d.l} × ${d.a}, ${haQuanto(d.quando)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
+                  ]),
+                ),
+              ),
+            ),
+        ]);
+      });
+}
+
+/// Todos os desenhos, por tipo. Com [escolher], devolve o que for tocado.
+class MeusDesenhos extends StatefulWidget {
+  const MeusDesenhos({super.key, this.escolher = false});
+  final bool escolher;
+
+  @override
+  State<MeusDesenhos> createState() => _MeusDesenhosState();
+}
+
+class _MeusDesenhosState extends State<MeusDesenhos> {
+  int _aba = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    Desenhos.i.carregar();
+  }
+
+  @override
+  Widget build(BuildContext context) => Pagina(
+        nome: widget.escolher ? 'Escolher desenho' : 'Meus desenhos',
+        largura: 1000,
+        acao: widget.escolher ? null : Botao('Novo', icone: Ic.mais, altura: 42, aoTocar: () => abrir<void>(context, const NovoDesenho())),
+        child: Column(children: [
+          SizedBox(width: double.infinity, child: Abas(const ['Todos', ...Desenhos.tipos], _aba, (n) => setState(() => _aba = n))),
+          Expanded(
+            child: ListenableBuilder(
+              listenable: Desenhos.i,
+              builder: (context, _) {
+                final l = Desenhos.i.lista.where((d) => _aba == 0 || d.tipo == Desenhos.tipos[_aba - 1]).toList();
+                if (l.isEmpty) return const Vazio(titulo_: 'Nada por aqui', texto: 'Os desenhos que você fizer aparecem nesta lista.');
+                return SingleChildScrollView(padding: const EdgeInsets.fromLTRB(18, 18, 18, 40), child: GradeDesenhos(l, aoTocar: (d) => widget.escolher ? Navigator.of(context).pop(d) : abrirDesenho(context, d)));
+              },
+            ),
+          ),
+        ]),
+      );
+}
+
+/// Nome, tamanho e por onde comecar.
+class NovoDesenho extends StatefulWidget {
+  const NovoDesenho({super.key});
+
+  @override
+  State<NovoDesenho> createState() => _NovoDesenhoState();
+}
+
+class _NovoDesenhoState extends State<NovoDesenho> {
+  static const _tamanhos = [(16, 16, 'Item', 'Objetos'), (24, 24, 'Personagem', 'Personagens'), (32, 32, 'Personagem', 'Personagens'), (64, 64, 'Chefe', 'Personagens'), (128, 72, 'Fundo', 'Fundos')];
+  final _nome = TextEditingController(), _l = TextEditingController(text: '48'), _a = TextEditingController(text: '48');
+  int _t = 1;
+  bool _ocupado = false;
+
+  @override
+  void dispose() {
+    _nome.dispose();
+    _l.dispose();
+    _a.dispose();
+    super.dispose();
+  }
+
+  (int, int, String)? get _medida {
+    if (_t < _tamanhos.length) {
+      final (l, a, _, tipo) = _tamanhos[_t];
+      return (l, a, tipo);
+    }
+    final l = int.tryParse(_l.text) ?? 0, a = int.tryParse(_a.text) ?? 0;
+    if (l < 1 || a < 1 || l > Documento.maximo || a > Documento.maximo) return null;
+    return (l, a, 'Objetos');
+  }
+
+  Future<void> _comecar(Future<Uint8List?> Function()? imagem) async {
+    final m = _medida;
+    if (m == null) return aviso(context, 'O tamanho vai de 1 a ${Documento.maximo}.');
+    setState(() => _ocupado = true);
+    try {
+      final (l, a, tipo) = m;
+      final b = imagem == null ? null : await imagem();
+      if (imagem != null && b == null) return;
+      final px = b == null ? null : await pixelsDe(b, l, a);
+      final n = _nome.text.trim();
+      if (!mounted) return;
+      await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => EditorDesenho(Documento(n.isEmpty ? 'Sem nome' : n, l, a, imagem: px, tipo: tipo), Desenhos.novoId(), mudou: px != null)));
+    } catch (e) {
+      Registro.erro('Imagem para desenho: $e');
+      if (mounted) aviso(context, 'Não deu para abrir essa imagem.');
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  Future<void> _copia() async {
+    final d = await abrir<Desenho>(context, const MeusDesenhos(escolher: true));
+    if (d == null || !mounted) return;
+    try {
+      final doc = await Desenhos.i.abrir(d.id);
+      final n = _nome.text.trim();
+      doc.nome = n.isEmpty ? '${d.nome} 2' : n;
+      if (mounted) await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => EditorDesenho(doc, Desenhos.novoId(), mudou: true)));
+    } catch (e) {
+      Registro.erro('Copiar desenho: $e');
+      if (mounted) aviso(context, 'Não deu para copiar este desenho.');
+    }
+  }
+
+  Widget _tamanho(int i, String nome, String texto) => Semantics(
+        selected: _t == i,
+        child: Toque(
+          aoTocar: () => setState(() => _t = i),
+          raio: 14,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 6),
+            decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(14), border: Border.all(width: 3, color: _t == i ? Cores.menta : Colors.transparent)),
+            child: Column(children: [Text(nome, maxLines: 1, style: titulo(17)), Text(texto, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2))]),
+          ),
+        ),
+      );
+
+  Widget _inicio(String icone, String nome, VoidCallback f) => Toque(
+        aoTocar: _ocupado ? null : f,
+        child: SizedBox(
+          height: 56,
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [Icone(icone), const SizedBox(width: 14), Expanded(child: Text(nome, style: const TextStyle(fontWeight: FontWeight.w700))), Icone(Ic.seta, tamanho: 20, cor: Cores.texto2)])),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Pagina(
+        nome: 'Novo desenho',
+        largura: 560,
+        rodape: Padding(padding: const EdgeInsets.fromLTRB(18, 10, 18, 16), child: SizedBox(width: double.infinity, child: Botao('Começar a desenhar', altura: 54, ocupado: _ocupado, aoTocar: () => _comecar(null)))),
+        child: ListView(padding: const EdgeInsets.fromLTRB(18, 10, 18, 20), children: [
+          const Text('Nome', style: TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 7),
+          TextField(controller: _nome, maxLength: 40, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(hintText: 'Pode mudar depois', counterText: '')),
+          const SizedBox(height: 22),
+          Text('Tamanho', style: titulo(18)),
+          const SizedBox(height: 10),
+          for (final linha in const [[0, 1, 2], [3, 4, 5]])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(children: [
+                for (final i in linha) ...[
+                  if (i % 3 > 0) const SizedBox(width: 10),
+                  Expanded(child: i < 5 ? _tamanho(i, '${_tamanhos[i].$1} × ${_tamanhos[i].$2}', _tamanhos[i].$3) : _tamanho(5, 'Outro', 'Até ${Documento.maximo}')),
+                ],
+              ]),
+            ),
+          if (_t == 5)
+            Row(children: [
+              for (final (i, (n, c)) in [('Largura', _l), ('Altura', _a)].indexed) ...[
+                if (i > 0) const SizedBox(width: 12),
+                Expanded(child: TextField(controller: c, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: n))),
+              ],
+            ]),
+          const SizedBox(height: 18),
+          Text('Ou comece com', style: titulo(18)),
+          const SizedBox(height: 10),
+          Container(
+            decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)),
+            child: Column(children: [
+              _inicio(Ic.imagem, 'Imagem do aparelho', () => _comecar(() async => (await ImagePicker().pickImage(source: ImageSource.gallery))?.readAsBytes())),
+              if (Desenhos.i.lista.isNotEmpty) _inicio(Ic.copiar, 'Cópia de um desenho meu', _copia),
+            ]),
+          ),
+          const SizedBox(height: 10),
+          Text('A imagem é reduzida para caber no tamanho escolhido.', style: TextStyle(fontSize: 14, color: Cores.texto2)),
+        ]),
+      );
+}
+
+/// O PNG para um post, aumentado sem borrar.
+Future<File> arquivoParaPost(Documento d) async => File('${(await getTemporaryDirectory()).path}/desenho_${DateTime.now().millisecondsSinceEpoch}.png').writeAsBytes(await pngDe(d, vezes: d.vezesPara(1024)));
+
+Future<void> publicarDesenho(BuildContext c, Documento d) async {
+  final f = await arquivoParaPost(d);
+  if (c.mounted) novoPost(c, arquivo: f, titulo: d.nome);
+}
+
+Future<void> usarComoFoto(BuildContext c, Documento d) async {
+  final f = File('${(await getTemporaryDirectory()).path}/foto.png');
+  await f.writeAsBytes(await pngDe(d, vezes: d.vezesPara(512)));
+  if (!c.mounted) return;
+  final deu = await tentar(c, () async {
+    final url = await Nuvem.i.definirAvatar(f);
+    Posts.i.trocouFoto(Nuvem.i.usuario!, url);
+  });
+  if (deu && c.mounted) aviso(c, 'Esta é a sua foto de perfil agora.');
+}

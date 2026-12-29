@@ -13,7 +13,7 @@ import 'prefs.dart';
 import 'registro.dart';
 import 'tema.dart';
 
-const versaoApp = '0.3.0';
+const versaoApp = '0.4.0';
 
 Future<void> sairDaConta(BuildContext context) async {
   await Nuvem.i.sair();

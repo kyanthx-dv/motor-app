@@ -18,7 +18,7 @@ jobs:
         with: { channel: stable, cache: true }
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
-      - run: flutter test test/app_test.dart
+      - run: flutter test test/desenho_nucleo_test.dart test/app_test.dart test/desenho_test.dart
       - name: Fotos das telas
         # As linhas IMG deixam ver as fotos pelo registro, sem baixar o artefato (como no motor-editor).
         run: |
@@ -42,7 +42,7 @@ jobs:
           cp -r "$RUNNER_TEMP/veyra/android" android
           cp -r plataforma/android/res android/app/src/main/
           M=android/app/src/main/AndroidManifest.xml
-          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#; s#android:label="[^"]*"#android:label="Veyra"#' "$M"
+          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>\n    <application android:requestLegacyExternalStorage="true"#; s#android:label="[^"]*"#android:label="Veyra"#' "$M"
           grep -q 'android:label="Veyra"' "$M"
       - name: Desligar o lintVital (quebra sozinho ao ler os plugins; nao muda o APK)
         run: |

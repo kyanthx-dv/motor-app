@@ -104,7 +104,7 @@ class _ToqueState extends State<Toque> {
 
 /// Botao da Veyra. O principal e verde com base mais escura, que afunda ao apertar.
 class Botao extends StatefulWidget {
-  const Botao(this.texto, {super.key, required this.aoTocar, this.icone, this.principal = true, this.ocupado = false, this.altura = 50, this.sobreImagem = false});
+  const Botao(this.texto, {super.key, required this.aoTocar, this.icone, this.principal = true, this.ocupado = false, this.altura = 50, this.sobreImagem = false, this.compacto = false});
   final String texto;
   final String? icone;
   final VoidCallback? aoTocar;
@@ -114,6 +114,9 @@ class Botao extends StatefulWidget {
 
   /// Por cima de uma paisagem o verde e o claro, em todos os temas.
   final bool sobreImagem;
+
+  /// Menos margem, para tres botoes numa linha.
+  final bool compacto;
 
   @override
   State<Botao> createState() => _BotaoState();
@@ -151,7 +154,7 @@ class _BotaoState extends State<Botao> {
               duration: const Duration(milliseconds: 90),
               height: widget.altura,
               transform: Matrix4.translationValues(0, _baixo ? 3 : 0, 0),
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: EdgeInsets.symmetric(horizontal: widget.compacto ? 8 : 20),
               decoration: BoxDecoration(
                 color: cor,
                 borderRadius: BorderRadius.circular(12),

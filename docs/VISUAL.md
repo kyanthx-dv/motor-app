@@ -36,3 +36,8 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 1. Criar a aplicação no site da conta, com o endereço de volta `https://lzydscfeqzifxtvcpnmz.supabase.co/auth/v1/callback`.
 2. Supabase, Authentication, Sign In / Providers: pôr o ID e o segredo lá. O segredo nunca vai para o código nem para o chat.
 3. Authentication, URL Configuration, Redirect URLs: juntar `http://127.0.0.1:47820/entrar`.
+
+## Editor de imagens (0.4.0)
+- `desenho_nucleo.dart`: camadas, pincel, formas, selecao e historico, sem interface. Cada passo do historico so guarda a camada que mudou; toda edicao comeca por `marcar()` ou `comecar()`.
+- `desenhos.dart`: os desenhos no aparelho (`desenhos/ID.json` e `.png`). `desenho.dart`: a tela. `criar.dart`: seccao Criar, novo desenho e lista.
+- Guarda sozinho 3 s depois da ultima mudanca, ao sair e quando a app vai para tras. PNG: galeria no Android, janela de guardar no Windows.

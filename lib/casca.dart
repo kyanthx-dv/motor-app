@@ -5,6 +5,7 @@ import 'avisos.dart';
 import 'cartoes.dart';
 import 'comunidade.dart';
 import 'config.dart';
+import 'criar.dart';
 import 'entrar.dart';
 import 'icones.dart';
 import 'inicio.dart';
@@ -16,12 +17,12 @@ import 'tema.dart';
 import 'video.dart';
 
 /// A moldura da app: barra lateral no PC, barra de baixo no celular.
-/// So entram aqui secoes que ja funcionam; Criar chega com o editor de imagens.
+/// So entram aqui secoes que ja funcionam; os jogos chegam a Criar com o editor de jogos.
 class Casca extends StatefulWidget {
   const Casca({super.key, this.aba = 0});
   final int aba;
 
-  static const inicio = 0, comunidade = 1, videos = 2, perfil = 3, avisos = 4, config = 5;
+  static const inicio = 0, comunidade = 1, videos = 2, perfil = 3, avisos = 4, config = 5, criar = 6;
 
   static void irPara(BuildContext c, int aba) => c.findAncestorStateOfType<_CascaState>()?._ir(aba);
 
@@ -33,7 +34,8 @@ class _CascaState extends State<Casca> {
   late int _aba = widget.aba;
   late final Set<int> _abertas = {_aba};
 
-  static const _secoes = <(String, String)>[('Início', Ic.inicio), ('Comunidade', Ic.comunidade), ('Vídeos', Ic.videos), ('Perfil', Ic.pessoa)];
+  static const _secoes = <(int, String, String)>[(0, 'Início', Ic.inicio), (1, 'Comunidade', Ic.comunidade), (6, 'Criar', Ic.criar), (2, 'Vídeos', Ic.videos), (3, 'Perfil', Ic.pessoa)];
+  static const _doPc = <(int, String, String)>[(0, 'Início', Ic.inicio), (1, 'Comunidade', Ic.comunidade), (2, 'Vídeos', Ic.videos), (6, 'Criar', Ic.criar)];
 
   @override
   void initState() {
@@ -49,21 +51,21 @@ class _CascaState extends State<Casca> {
         _abertas.add(n);
       });
 
-  Widget _tela(int i) => switch (i) { 0 => const Inicio(), 1 => const Comunidade(), 2 => const Videos(), 3 => const MeuPerfil(), 4 => const Avisos(naCasca: true), _ => const Config(naCasca: true) };
+  Widget _tela(int i) => switch (i) { 0 => const Inicio(), 1 => const Comunidade(), 2 => const Videos(), 3 => const MeuPerfil(), 4 => const Avisos(naCasca: true), 6 => const Criar(), _ => const Config(naCasca: true) };
 
   @override
   Widget build(BuildContext context) {
     final largo = telaLarga(context);
     // Cada secao so e montada quando se abre, e depois guarda o lugar onde estava.
     final corpo = IndexedStack(index: _aba, sizing: StackFit.expand, children: [
-      for (var i = 0; i < 6; i++) _abertas.contains(i) ? TickerMode(enabled: i == _aba, child: _tela(i)) : const SizedBox.shrink(),
+      for (var i = 0; i < 7; i++) _abertas.contains(i) ? TickerMode(enabled: i == _aba, child: _tela(i)) : const SizedBox.shrink(),
     ]);
     // Por cima das paisagens e dos videos, as horas do celular ficam brancas em todos os temas.
     final claras = !Cores.claro || _aba == 0 || _aba == 2 || (_aba == 3 && Nuvem.i.logado);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: (claras ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Cores.cartao, systemNavigationBarIconBrightness: Cores.claro ? Brightness.dark : Brightness.light),
       child: largo
-          ? Scaffold(body: Row(children: [_Lateral(aba: _aba, secoes: _secoes, ir: _ir), Expanded(child: corpo)]))
+          ? Scaffold(body: Row(children: [_Lateral(aba: _aba, secoes: _doPc, ir: _ir), Expanded(child: corpo)]))
           : Scaffold(
               body: corpo,
               bottomNavigationBar: DecoratedBox(
@@ -72,7 +74,7 @@ class _CascaState extends State<Casca> {
                   top: false,
                   child: SizedBox(
                     height: 64,
-                    child: Row(children: [for (final (i, (nome, icone)) in _secoes.indexed) Expanded(child: _Aba(nome, icone, ligada: i == _aba, foto: i == 3, aoTocar: () => _ir(i)))]),
+                    child: Row(children: [for (final (i, nome, icone) in _secoes) Expanded(child: _Aba(nome, icone, ligada: i == _aba, foto: i == 3, aoTocar: () => _ir(i)))]),
                   ),
                 ),
               ),
@@ -114,7 +116,7 @@ class _Aba extends StatelessWidget {
 class _Lateral extends StatelessWidget {
   const _Lateral({required this.aba, required this.secoes, required this.ir});
   final int aba;
-  final List<(String, String)> secoes;
+  final List<(int, String, String)> secoes;
   final void Function(int) ir;
 
   @override
@@ -133,8 +135,8 @@ class _Lateral extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 22),
-          for (final (i, (nome, icone)) in secoes.take(3).indexed)
-            Padding(padding: const EdgeInsets.only(bottom: 4), child: Entra(deLado: true, ordem: i + 1, child: _Item(nome: nome, icone: icone, ligado: i == aba, aoTocar: () => ir(i)))),
+          for (final (n, (i, nome, icone)) in secoes.indexed)
+            Padding(padding: const EdgeInsets.only(bottom: 4), child: Entra(deLado: true, ordem: n + 1, child: _Item(nome: nome, icone: icone, ligado: i == aba, aoTocar: () => ir(i)))),
           const Spacer(),
           ValueListenableBuilder<int>(
             valueListenable: Nuvem.i.naoLidas,

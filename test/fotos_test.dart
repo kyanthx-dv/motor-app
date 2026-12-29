@@ -9,6 +9,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:veyra/abertura.dart';
 import 'package:veyra/busca.dart';
 import 'package:veyra/casca.dart';
+import 'package:veyra/criar.dart';
+import 'package:veyra/desenho.dart';
+import 'package:veyra/desenho_nucleo.dart';
+import 'package:veyra/desenhos.dart';
 import 'package:veyra/entrar.dart';
 import 'package:veyra/main.dart';
 import 'package:veyra/novo_post.dart';
@@ -124,6 +128,40 @@ void main() {
     await foto(t, 'editar', EditarPerfil(const {'usuario': 'kyan', 'nome': 'Kyan', 'bio': 'Faço jogos de aventura.', 'banner': 'dia', 'avatar': null}));
     await foto(t, 'busca', const Busca());
     await foto(t, 'nome', const EscolherNome());
+    Documento monstro() {
+      final d = Documento('Monstrinho', 24, 24, tipo: 'Personagens');
+      void f(int a, int b, int c, int e, int cor, {bool elipse = false}) {
+        d.comecar();
+        d.forma(a, b, c, e, cor, elipse: elipse, cheia: true);
+        d.acabar();
+      }
+
+      f(2, 5, 21, 22, 0xFF5B2C83, elipse: true);
+      f(3, 6, 20, 21, 0xFF8E4EC6, elipse: true);
+      d.novaCamada();
+      d.mudarCamada(1, nome: 'Brilho');
+      f(5, 8, 11, 14, 0xFFB57BEA, elipse: true);
+      d.novaCamada();
+      d.mudarCamada(2, nome: 'Rosto');
+      f(8, 11, 8, 14, 0xFF1B1230);
+      f(15, 11, 15, 14, 0xFF1B1230);
+      f(10, 17, 13, 17, 0xFF1B1230);
+      return d;
+    }
+
+    await t.runAsync(() async {
+      for (final (i, tipo) in const ['Personagens', 'Objetos', 'Fundos'].indexed) {
+        await Desenhos.i.guardar('m$i', monstro()
+          ..nome = const ['Monstrinho', 'Monstrinho 2', 'Fundo roxo'][i]
+          ..tipo = tipo);
+      }
+    });
+    await foto(t, 'criar_casa', const Casca(aba: Casca.criar));
+    await foto(t, 'novo_desenho', const NovoDesenho());
+    await foto(t, 'desenho', EditorDesenho(monstro(), 'm0'));
+    Cores.tema = Prefs.i.tema = Tema.claro;
+    await foto(t, 'desenho_claro', EditorDesenho(monstro(), 'm0'));
+    Cores.tema = Prefs.i.tema = Tema.noite;
     s.posts = [];
     await foto(t, 'vazio', const Casca());
     Nuvem.i.entrarNoTeste('', 'x');

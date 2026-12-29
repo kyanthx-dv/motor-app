@@ -5,26 +5,31 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'cartoes.dart';
+import 'criar.dart';
+import 'desenhos.dart';
 import 'icones.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'posts.dart';
 import 'tema.dart';
 
-void novoPost(BuildContext c) {
-  if (comConta(c, 'publicar')) abrir<void>(c, const NovoPost());
+void novoPost(BuildContext c, {File? arquivo, String? titulo}) {
+  if (comConta(c, 'publicar')) abrir<void>(c, NovoPost(arquivo: arquivo, titulo: titulo));
 }
 
 class NovoPost extends StatefulWidget {
-  const NovoPost({super.key});
+  const NovoPost({super.key, this.arquivo, this.titulo});
+  final File? arquivo;
+  final String? titulo;
 
   @override
   State<NovoPost> createState() => _NovoPostState();
 }
 
 class _NovoPostState extends State<NovoPost> {
-  final _titulo = TextEditingController(), _texto = TextEditingController();
-  File? _arquivo;
+  late final _titulo = TextEditingController(text: widget.titulo);
+  final _texto = TextEditingController();
+  late File? _arquivo = widget.arquivo;
   bool _video = false, _enviando = false;
 
   @override
@@ -44,6 +49,22 @@ class _NovoPostState extends State<NovoPost> {
       });
     } on Exception {
       if (mounted) aviso(context, 'Não deu para abrir esse arquivo.');
+    }
+  }
+
+  Future<void> _desenho() async {
+    final d = await abrir<Desenho>(context, const MeusDesenhos(escolher: true));
+    if (d == null) return;
+    try {
+      final f = await arquivoParaPost(await Desenhos.i.abrir(d.id));
+      if (!mounted) return;
+      setState(() {
+        _arquivo = f;
+        _video = false;
+        if (_titulo.text.isEmpty) _titulo.text = d.nome;
+      });
+    } catch (_) {
+      if (mounted) aviso(context, 'Não deu para usar este desenho.');
     }
   }
 
@@ -87,9 +108,11 @@ class _NovoPostState extends State<NovoPost> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
               child: Row(children: [
-                Expanded(child: Botao('Imagem', principal: false, icone: Ic.imagem, aoTocar: _enviando ? null : () => _escolher(false))),
-                const SizedBox(width: 12),
-                Expanded(child: Botao('Vídeo', principal: false, icone: Ic.videos, aoTocar: _enviando ? null : () => _escolher(true))),
+                Expanded(child: Botao('Imagem', compacto: true, principal: false, icone: Ic.imagem, aoTocar: _enviando ? null : () => _escolher(false))),
+                const SizedBox(width: 10),
+                Expanded(child: Botao('Vídeo', compacto: true, principal: false, icone: Ic.videos, aoTocar: _enviando ? null : () => _escolher(true))),
+                const SizedBox(width: 10),
+                Expanded(child: Botao('Desenho', compacto: true, principal: false, icone: Ic.lapis, aoTocar: _enviando ? null : _desenho)),
               ]),
             ),
           ),
