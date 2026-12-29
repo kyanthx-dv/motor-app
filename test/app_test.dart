@@ -176,7 +176,7 @@ void main() {
   test('sessao vencida nao faz a abertura esperar pela rede', () async {
     File('${pasta.path}/sessao.json').writeAsStringSync(jsonEncode({'t': 'a', 'r': 'b', 'e': DateTime(2020).toIso8601String(), 'id': Servidor.eu, 'u': 'kyan'}));
     final lento = Completer<(int, String)>();
-    Nuvem.i.pedir = (_, __, ___, ____) => lento.future;
+    Nuvem.i.pedir = (_, caminho, ___, ____) async => caminho.startsWith('/auth/') ? await lento.future : (200, '[]');
     await Nuvem.i.carregar().timeout(const Duration(seconds: 2));
     expect(Nuvem.i.logado, isTrue);
     lento.complete((200, jsonEncode({'access_token': 'a', 'refresh_token': 'b', 'expires_in': 3600, 'user': {'id': Servidor.eu}})));
