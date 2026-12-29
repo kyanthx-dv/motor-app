@@ -41,13 +41,24 @@ void main() {
 
   final s = Servidor();
   setUp(() {
+    // As imagens dos posts ja guardadas no aparelho, para aparecerem sem internet.
+    final d = Directory.systemTemp.createTempSync('veyra');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), (_) async => d.path);
+    Directory('${d.path}/imagens').createSync();
+    for (final n in const ['dia', 'amanhecer', 'entardecer', 'noite']) {
+      File('assets/banners/$n.jpg').copySync('${d.path}/imagens/z_$n.jpg');
+    }
     s
       ..ligar()
       ..posts = [
         Servidor.post('p1', Servidor.nia, 'nia', 'Os gatos agora miam quando você chega perto', texto: 'Usei o bloco de som com a distância até o jogador.', curtidas: 204, comentarios: 2),
         Servidor.post('p2', Servidor.zed, 'zed', 'Como fiz plataformas que se mexem usando só blocos', video: true, m: '${Nuvem.pastaPublica}z/v.mp4', curtidas: 1312, horas: 30),
         Servidor.post('p3', Servidor.eu, 'kyan', 'Guarda-Noturno: a primeira noite', curtidas: 3, horas: 60),
-        Servidor.post('p4', Servidor.nia, 'nia', 'Cristais novos', curtidas: 41, horas: 90),
+        Servidor.post('p4', Servidor.nia, 'nia', 'O amanhecer novo do meu jogo', texto: 'Mudei a cor do céu com a hora do aparelho.', m: '${Nuvem.pastaPublica}z/amanhecer.jpg', curtidas: 41, horas: 5),
+        Servidor.post('p5', Servidor.zed, 'zed', 'Testando a neve no topo', m: '${Nuvem.pastaPublica}z/dia.jpg', curtidas: 56, horas: 9),
+        Servidor.post('p6', Servidor.eu, 'kyan', 'O vale fica vermelho às 18 h', m: '${Nuvem.pastaPublica}z/entardecer.jpg', curtidas: 77, horas: 20),
+        Servidor.post('p7', Servidor.zed, 'zed', 'Alguém sabe fazer o inimigo desistir quando perde o jogador de vista?', curtidas: 18, horas: 26),
+        Servidor.post('p8', Servidor.nia, 'nia', 'Noite com estrelas', m: '${Nuvem.pastaPublica}z/noite.jpg', curtidas: 9, horas: 40),
       ]
       ..comentarios = [
         {'id': 'c1', 'pai': null, 'texto': 'Ficou ótimo!', 'criado_em': DateTime.now().toIso8601String(), 'perfis': {'usuario': 'zed'}},
@@ -73,6 +84,7 @@ void main() {
         }
       });
       for (var i = 0; i < ms ~/ 100; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 15)));
         await t.pump(const Duration(milliseconds: 100));
       }
       await t.runAsync(() async {
@@ -94,7 +106,7 @@ void main() {
     await foto(t, 'contas', const Entrar(), hora: Hora.agora());
     await foto(t, 'criar', const Entrar(criar: true), hora: Hora.agora());
     s.notificacoes = [
-      for (final (i, (q, tipo, alvo)) in const [('nia', 'curtida', 'p1'), ('zed', 'curtida', 'p1'), ('zed', 'comentario', 'p3'), ('nia', 'seguir', null)].indexed)
+      for (final (i, (q, tipo, alvo)) in const [('nia', 'curtida', 'p6'), ('zed', 'curtida', 'p6'), ('zed', 'comentario', 'p3'), ('nia', 'seguir', null)].indexed)
         {'id': 'n$i', 'tipo': tipo, 'alvo_tipo': alvo == null ? null : 'post', 'alvo_id': alvo, 'lida': i > 2, 'criado_em': DateTime.now().subtract(Duration(hours: i * 7 + 1)).toIso8601String(), 'perfis': {'usuario': q, 'nome': null}},
     ];
     for (final (tema, nome) in [(Tema.claro, '_claro'), (Tema.escuro, '_escuro'), (Tema.noite, '')]) {
@@ -105,6 +117,7 @@ void main() {
       await foto(t, 'config$nome', const Casca(aba: Casca.config));
       await foto(t, 'post$nome', PostTela(Post(s.posts.first)));
     }
+    await foto(t, 'imagem', PostTela(Post(s.posts[3])));
     await foto(t, 'videos', const Casca(aba: Casca.videos));
     await foto(t, 'avisos', const Casca(aba: Casca.avisos));
     await foto(t, 'novo', const NovoPost());

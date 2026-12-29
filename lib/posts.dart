@@ -16,7 +16,7 @@ class Post {
         titulo = r['titulo'] as String,
         texto = (r['descricao'] as String?) ?? '',
         video = r['video'] == true,
-        midia = _daNuvem((r['extras'] as Map?)?['m']),
+        midia = _daNuvem(r['extras']),
         proporcao = _prop(r['extras'], '${r['id']}', r['video'] == true),
         quando = DateTime.tryParse('${r['criado_em']}') ?? DateTime.now(),
         curtidas = (r['curtidas'] as num?)?.toInt() ?? 0,
@@ -40,7 +40,10 @@ class Post {
   }
 
   // `extras` e escrito por quem publica: so vale um arquivo da nossa nuvem.
-  static String? _daNuvem(Object? m) => m is String && m.startsWith(Nuvem.pastaPublica) ? m : null;
+  static String? _daNuvem(Object? extras) {
+    final m = extras is Map ? extras['m'] : null;
+    return m is String && m.startsWith(Nuvem.pastaPublica) ? m : null;
+  }
 }
 
 /// Os posts da Comunidade. As telas ouvem e redesenham quando uma curtida ou um comentario muda.
