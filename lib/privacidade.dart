@@ -29,7 +29,7 @@ const _motivos = {
 /// [tipo]: post, comentario ou perfil. [oque]: como se diz na frase ("este post").
 Future<void> denunciar(BuildContext context, String tipo, String id, String oque) async {
   if (!comConta(context, 'denunciar')) return;
-  final foi = await folha<bool>(context, 'Denunciar $oque', (_) => _Pedido(tipo: tipo, id: id, motivos: _motivos, aviso_: 'Só a equipa da Veyra vê. A outra pessoa não sabe quem denunciou.'));
+  final foi = await folha<bool>(context, 'Denunciar $oque', (_) => _Pedido(tipo: tipo, id: id, motivos: _motivos, aviso_: 'Só a equipe da Veyra vê. A outra pessoa não sabe quem denunciou.'));
   if (foi == true && context.mounted) aviso(context, 'Denúncia enviada. Obrigado por avisar.');
 }
 
@@ -219,7 +219,7 @@ class _SeusDadosState extends State<SeusDados> {
   @override
   Widget build(BuildContext context) {
     final d = _d;
-    Widget linha(String n, String v) => Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13), child: Row(children: [Expanded(child: Text(n, style: const TextStyle(fontWeight: FontWeight.w700))), const SizedBox(width: 12), Flexible(child: Text(v, textAlign: TextAlign.end, style: apagado))]));
+    Widget linha(String n, String v) => Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13), child: Row(children: [Expanded(child: Text(n, style: const TextStyle(fontWeight: FontWeight.w700))), const SizedBox(width: 12), Expanded(child: Text(v, textAlign: TextAlign.end, style: apagado))]));
     return Pagina(
       nome: 'Os seus dados',
       largura: 620,
@@ -228,7 +228,7 @@ class _SeusDadosState extends State<SeusDados> {
           : d == null
               ? const Carregando()
               : ListView(padding: const EdgeInsets.fromLTRB(18, 10, 18, 32), children: [
-                  Text('Isto é tudo o que o servidor guarda sobre si.', style: apagado.copyWith(fontSize: 16)),
+                  Text('O que a Veyra guarda sobre você no servidor.', style: apagado.copyWith(fontSize: 16)),
                   const SizedBox(height: 14),
                   Container(
                     decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)),

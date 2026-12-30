@@ -75,7 +75,7 @@ void main() {
     Posts.i.limpar();
   });
 
-  Future<void> foto(WidgetTester t, String nome, Widget w, {int ms = 2400, Hora? hora}) async {
+  Future<void> foto(WidgetTester t, String nome, Widget w, {int ms = 2400, Hora? hora, String? tocar}) async {
     for (final (sufixo, tam) in [('pc', const Size(1440, 900)), ('cel', const Size(390, 844))]) {
       t.view.physicalSize = tam;
       t.view.devicePixelRatio = 1;
@@ -93,6 +93,12 @@ void main() {
       for (var i = 0; i < ms ~/ 100; i++) {
         await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 15)));
         await t.pump(const Duration(milliseconds: 100));
+      }
+      if (tocar != null && sufixo == 'cel') {
+        await t.tap(find.bySemanticsLabel(tocar));
+        for (var i = 0; i < 8; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
       }
       await t.runAsync(() async {
         final img = await (chave.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage();
@@ -166,6 +172,7 @@ void main() {
     await foto(t, 'criar_casa', const Casca(aba: Casca.criar));
     await foto(t, 'novo_desenho', const NovoDesenho());
     await foto(t, 'desenho', EditorDesenho(monstro(), 'm0'));
+    await foto(t, 'cores', EditorDesenho(monstro(), 'm0'), tocar: 'Escolher outra cor');
     final liso = Documento('Paisagem', 1280, 720, tipo: 'Fundos', suave: true, imagem: await t.runAsync(() async => pixelsDe(await File('assets/banners/entardecer.jpg').readAsBytes(), 1280, 720)));
     await foto(t, 'desenho_normal', EditorDesenho(liso, 'n0'));
     Cores.tema = Prefs.i.tema = Tema.claro;

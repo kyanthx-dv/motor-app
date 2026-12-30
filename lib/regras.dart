@@ -13,7 +13,7 @@ const regras = [
   ('Dê os créditos', 'Se usar algo de alguém que pede créditos, diga de quem é.'),
   ('Respeite as pessoas', 'Nada de conteúdo sexual, ódio, ameaças, assédio, violência real ou incentivo a alguém se machucar.'),
   ('Não engane ninguém', 'Sem golpes, contas falsas ou links perigosos.'),
-  ('Proteja os dados pessoais', 'Não publique morada, telefone, senhas ou documentos, nem seus nem dos outros.'),
+  ('Proteja os dados pessoais', 'Não publique endereço, telefone, senhas ou documentos, nem seus nem dos outros.'),
   ('Scripts limpos', 'Um script não pode roubar dados nem estragar jogos ou aparelhos.'),
   ('O que você cria é seu', 'Você só nos deixa mostrar isso dentro da Veyra.'),
   ('Viu algo errado? Denuncie', 'Podemos remover conteúdo, suspender ou banir. Você pode contestar em Ajuda.'),
@@ -21,23 +21,23 @@ const regras = [
 
 const termos = [
   ('O que é a Veyra', 'Uma app para criar jogos 2D e desenhos, publicar e falar com outras pessoas. Ainda está em construção: pode falhar, mudar ou ficar parada por algum tempo.'),
-  ('A sua conta', 'Precisa de ter 13 anos ou mais. Se for menor de idade, peça a um responsável para ler isto consigo. Guarde bem a sua senha: o que for feito com a sua conta é da sua responsabilidade.'),
-  ('O que você publica', 'Continua a ser seu. Ao publicar, dá-nos autorização para guardar e mostrar esse conteúdo dentro da Veyra, sem pagamento, até você o apagar. Não o vendemos nem o usamos para treinar inteligência artificial.'),
-  ('O que não é permitido', 'Está nas regras. Se forem quebradas, podemos remover o conteúdo, suspender ou fechar a conta. Se achar que nos enganámos, conteste em Configurações, Ajuda.'),
-  ('Direitos de autor', 'Se alguém publicou algo seu sem autorização, denuncie esse conteúdo e escolha "Copiou o meu trabalho".'),
-  ('Dinheiro', 'Nesta versão não se compra nem se vende nada. Quando houver compras, estes termos mudam e terá de os aceitar outra vez.'),
+  ('A sua conta', 'Você precisa ter 13 anos ou mais. Se for menor de idade, peça a um responsável para ler isto com você. Guarde bem a sua senha: o que for feito com a sua conta é da sua responsabilidade.'),
+  ('O que você publica', 'Continua sendo seu. Ao publicar, você nos autoriza a guardar e mostrar esse conteúdo dentro da Veyra, sem pagamento, até você o apagar. Não o vendemos nem o usamos para treinar inteligência artificial.'),
+  ('O que não é permitido', 'Está nas regras. Se forem quebradas, podemos remover o conteúdo, suspender ou fechar a conta. Se achar que erramos, conteste em Configurações, Ajuda.'),
+  ('Direitos autorais', 'Se alguém publicou algo seu sem autorização, denuncie esse conteúdo e escolha "Copiou o meu trabalho".'),
+  ('Dinheiro', 'Nesta versão não se compra nem se vende nada. Quando houver compras, estes termos mudam e você terá de aceitar outra vez.'),
   ('Sair', 'Pode apagar a conta quando quiser, em Configurações, Os seus dados.'),
   ('Mudanças', 'Se mudarmos algo importante, a app mostra os textos novos e pede para os aceitar.'),
 ];
 
 const privacidade = [
-  ('O que guardamos no servidor', 'O seu e-mail, o nome de usuário, o que puser no perfil, os posts, comentários, curtidas, itens guardados, quem segue, quem bloqueou, as denúncias que faz e a data em que aceitou as regras. A senha é guardada codificada: não a conseguimos ler.'),
+  ('O que guardamos no servidor', 'O seu e-mail, o nome de usuário, o que puser no perfil, os posts, comentários, curtidas, itens guardados, quem segue, quem bloqueou, as denúncias que faz e a data em que aceitou as regras. A senha é guardada codificada: não conseguimos ler.'),
   ('O que fica só no seu aparelho', 'Os desenhos, as cores guardadas e as configurações. Se apagar a app, perdem-se.'),
   ('O que os outros veem', 'O perfil, os posts, os comentários, as curtidas e quem segue. O seu e-mail, os itens guardados na app, os bloqueios e as denúncias não aparecem a outras pessoas.'),
   ('Para que serve', 'Para a app funcionar e para manter as pessoas seguras. Não vendemos dados, não há anúncios nem rastreadores nesta versão.'),
-  ('Que empresas recebem os dados', 'O Supabase, que guarda a base de dados e os arquivos e faz o login. Como qualquer servidor, regista por algum tempo o endereço de internet e a hora dos pedidos. Se entrar com Google, Discord ou GitHub, essa empresa também sabe que entrou.'),
+  ('Que empresas recebem os dados', 'O Supabase, que guarda a base de dados e os arquivos e faz o login. Como qualquer servidor, registra por algum tempo o endereço de internet e a hora dos pedidos. Se entrar com Google, Discord ou GitHub, essa empresa também sabe que entrou.'),
   ('Por quanto tempo', 'Até você apagar o conteúdo ou a conta. As denúncias ficam enquanto forem precisas para a segurança, sem o seu nome se apagar a conta, e com uma cópia do que foi denunciado. As cópias de segurança do servidor podem demorar algum tempo a desaparecer.'),
-  ('Os seus direitos', 'Em Configurações, Os seus dados, pode ver e copiar tudo o que temos sobre si, e apagar a conta. Para corrigir algo ou fazer uma pergunta, use Pedir ajuda.'),
+  ('Os seus direitos', 'Em Configurações, Os seus dados, pode ver e copiar o que temos sobre você, e apagar a conta. Para corrigir algo ou fazer uma pergunta, use Pedir ajuda.'),
 ];
 
 class Textos extends StatelessWidget {

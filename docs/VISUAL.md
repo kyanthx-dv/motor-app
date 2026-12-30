@@ -42,3 +42,11 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - `desenhos.dart`: os desenhos no aparelho (`desenhos/ID.json` e `.png`). `desenho.dart`: a tela. `criar.dart`: seccao Criar, novo desenho e lista.
 - Guarda sozinho 3 s depois da ultima mudanca, ao sair e quando a app vai para tras. PNG: galeria no Android, janela de guardar no Windows.
 - Tipo de desenho: `suave` falso = Pixel (até 256, pincel de quadradinhos); verdadeiro = Normal (até 1280, `_Traco` desenhado com caminhos e passado a pixels ao largar).
+
+## 0.5.0
+
+- Foto de pessoa é sempre redonda; o que é jogo ou desenho é quadrado com cantos.
+- Configurações: no celular só no Perfil (folha de baixo); no PC na barra lateral.
+- Paleta do editor: `lib/paletas.dart`, 8 cores em 5 tons por paleta. "Minhas" e as usadas há pouco ficam no aparelho e servem em todos os desenhos.
+- Assinatura do APK: segredo `VEYRA_ASSINATURA` no GitHub (texto de um `.pem` do editor). Sem ele, cada pacote obriga a desinstalar o anterior.
+- Servidor: `servidor/0.5.0.sql`.

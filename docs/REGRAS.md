@@ -1,5 +1,8 @@
 # Regras, privacidade e o que evita problemas
 
+Os textos em vigor estão em `lib/regras.dart`. Ao mudá-los, mude também `versaoRegras` em `lib/nuvem.dart`: todos voltam a aceitar.
+As denúncias e os pedidos de ajuda caem na tabela `denuncias` do Supabase (`estado`: aberta, aceite, recusada). Só quem tem acesso ao painel as vê.
+
 Rascunho de 30/12/2026. Não é consultoria jurídica: um advogado revê antes de haver dinheiro real.
 
 ## Regras da Veyra (aparecem no primeiro login, com caixa "Li e aceito" e registo da data e da versão)
