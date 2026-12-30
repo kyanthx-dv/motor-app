@@ -5,47 +5,57 @@ import 'busca.dart';
 import 'cartoes.dart';
 import 'casca.dart';
 import 'icones.dart';
-import 'novo_post.dart';
+import 'jogo.dart';
+import 'jogos.dart';
 import 'nuvem.dart';
 import 'paisagem.dart';
 import 'pecas.dart';
-import 'posts.dart';
 import 'prefs.dart';
+import 'publicar.dart';
 import 'tema.dart';
 
-/// Inicio: a paisagem no topo e o que ha de novo. Os jogos entram aqui assim que der para publicar um.
+/// Inicio: so jogos. O que esta em alta ocupa o topo; sem nenhum jogo, fica a paisagem.
 class Inicio extends StatelessWidget {
   const Inicio({super.key});
 
   static const _sombra = [Shadow(color: Color(0xCC060B18), blurRadius: 12, offset: Offset(0, 1))];
 
-  Widget _topo(BuildContext context, bool largo) {
+  Widget _topo(BuildContext context, bool largo, Jogo? j) {
     final alto = MediaQuery.paddingOf(context).top, h = DateTime.now().hour;
     final ola = h >= 5 && h < 12 ? 'Bom dia' : (h >= 12 && h < 18 ? 'Boa tarde' : 'Boa noite');
     final u = Nuvem.i.usuario;
     void buscar() => abrir<void>(context, const Busca());
+    final nome = j?.titulo ?? (u == null ? ola : '$ola, $u');
+    final frase = j == null ? (u == null ? 'Crie a sua conta para publicar e seguir pessoas.' : 'O que você está criando hoje?') : j.texto.split('\n').first.trim();
+    final textos = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(largo ? 42 : 32).copyWith(color: Colors.white, shadows: _sombra)),
+      if (frase.isNotEmpty) Text(frase, maxLines: j == null ? 2 : 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: largo ? 18 : 16, fontWeight: FontWeight.w700, color: Colors.white, shadows: _sombra)),
+    ]);
+    final botao = j == null ? Botao(u == null ? 'Entrar ou criar conta' : 'Publicar um jogo', sobreImagem: true, icone: u == null ? null : Ic.mais, aoTocar: () => u == null ? entrarNaConta(context) : meusJogos(context)) : BotaoJogar(j, key: ValueKey('jogar ${j.id}'), sobreImagem: true, altura: 50);
     return SizedBox(
       height: largo ? 360 : 330 + alto,
       child: Stack(fit: StackFit.expand, children: [
-        Paisagem(key: ValueKey(Prefs.i.hora)),
+        if (j == null) Paisagem(key: ValueKey(Prefs.i.hora)) else GestureDetector(onTap: () => abrirJogo(context, j), child: CapaPost(j, largura: largo ? 1600 : 900)),
         const Align(alignment: Alignment.bottomCenter, child: FractionallySizedBox(heightFactor: 0.7, child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x000B1220), Color(0xB30B1220)])), child: SizedBox.expand())))),
+        // Uma capa pode ser clara: o nome da app e os botoes precisam de se ler na mesma.
+        if (j != null && !largo) const Align(alignment: Alignment.topCenter, child: FractionallySizedBox(heightFactor: 0.35, child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x990B1220), Color(0x000B1220)])), child: SizedBox.expand())))),
         if (largo)
           Positioned(
             top: 22,
             left: 36,
             right: 36,
             child: Align(
-              alignment: Alignment.centerLeft,
+              alignment: Alignment.centerRight,
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
+                constraints: const BoxConstraints(maxWidth: 340),
                 child: Toque(
                   aoTocar: buscar,
-                  nome: 'Buscar pessoas e posts',
+                  nome: 'Buscar jogos e pessoas',
                   child: Container(
                     height: 46,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(color: Cores.vidro, borderRadius: BorderRadius.circular(12)),
-                    child: const Row(children: [Icone(Ic.buscar, cor: Colors.white), SizedBox(width: 12), Expanded(child: Text('Buscar pessoas e posts', overflow: TextOverflow.ellipsis, style: TextStyle(color: Color(0xFFC3CCDC))))]),
+                    child: const Row(children: [Icone(Ic.buscar, cor: Colors.white), SizedBox(width: 12), Expanded(child: Text('Buscar jogos e pessoas', overflow: TextOverflow.ellipsis, style: TextStyle(color: Color(0xFFC3CCDC))))]),
                   ),
                 ),
               ),
@@ -62,7 +72,7 @@ class Inicio extends StatelessWidget {
               ValueListenableBuilder<int>(
                 valueListenable: Nuvem.i.naoLidas,
                 builder: (_, n, __) => BotaoIcone(Ic.sino, n == 0 ? 'Notificações' : 'Notificações, $n por ler', cor: Colors.white, ponto: n > 0, aoTocar: () {
-                  if (comContaParaVer(context)) abrir<void>(context, const Avisos());
+                  abrir<void>(context, const Avisos());
                 }),
               ),
             ]),
@@ -72,12 +82,9 @@ class Inicio extends StatelessWidget {
           right: largo ? 36 : 18,
           bottom: largo ? 54 : 46,
           child: Entra(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(u == null ? ola : '$ola, $u', maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(largo ? 42 : 32).copyWith(color: Colors.white, shadows: _sombra)),
-              Text(u == null ? 'Crie a sua conta para publicar e seguir pessoas.' : 'O que você está criando hoje?', style: TextStyle(fontSize: largo ? 18 : 16, fontWeight: FontWeight.w700, color: Colors.white, shadows: _sombra)),
-              const SizedBox(height: 14),
-              Botao(u == null ? 'Entrar ou criar conta' : 'Publicar', sobreImagem: true, icone: u == null ? null : Ic.mais, aoTocar: () => u == null ? entrarNaConta(context) : novoPost(context)),
-            ]),
+            child: largo && j != null
+                ? Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Expanded(child: IgnorePointer(child: textos)), const SizedBox(width: 24), botao])
+                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [IgnorePointer(child: textos), const SizedBox(height: 14), botao]),
           ),
         ),
       ]),
@@ -88,63 +95,69 @@ class Inicio extends StatelessWidget {
   Widget build(BuildContext context) {
     final largo = telaLarga(context), m = largo ? 36.0 : 18.0;
     return ListenableBuilder(
-      listenable: Listenable.merge([Posts.i, Nuvem.i]),
+      listenable: Listenable.merge([Jogos.i, Nuvem.i]),
       builder: (context, _) {
-        final p = Posts.i;
-        final comImagem = p.lista.where((x) => x.midia != null).toList()..sort((a, b) => _peso(b).compareTo(_peso(a)));
-        final destaque = comImagem.take(8).toList();
-        final resto = p.lista.where((x) => !destaque.contains(x)).toList();
-        final novos = (resto.isEmpty ? p.lista : resto).take(largo ? 9 : 6).toList();
-        Widget tit(String t, {bool tudo = false}) => Padding(
+        final g = Jogos.i;
+        final destaque = g.novos.isEmpty ? null : g.novos.reduce((a, b) => _peso(b) > _peso(a) ? b : a);
+        final novos = g.novos.where((x) => x != destaque).take(largo ? 8 : 6).toList();
+        final modelos = g.modelos.take(largo ? 3 : 4).toList();
+        Widget tit(String t, {Widget? tudo}) => Padding(
               padding: EdgeInsets.fromLTRB(m, 0, m - 8, 6),
               child: SizedBox(
                 height: 44,
                 child: Row(children: [
                   Expanded(child: Semantics(header: true, child: Text(t, style: titulo(largo ? 22 : 20)))),
-                  if (tudo) TextButton(onPressed: () => Casca.irPara(context, Casca.comunidade), child: const Text('Ver tudo')),
+                  if (tudo != null) TextButton(onPressed: () => abrir<void>(context, tudo), child: const Text('Ver todos')),
                 ]),
               ),
             );
         return RefreshIndicator(
-          onRefresh: p.carregar,
+          onRefresh: g.carregar,
           child: ListView(padding: EdgeInsets.zero, children: [
-            _topo(context, largo),
+            _topo(context, largo, destaque),
             Transform.translate(
               offset: const Offset(0, -24),
               child: Container(
                 decoration: BoxDecoration(color: Cores.fundo, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
                 padding: const EdgeInsets.only(top: 16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (p.carregando && !p.carregou)
-                    Padding(padding: EdgeInsets.fromLTRB(m, 10, m, 0), child: const MuralVazio())
-                  else if (p.erro != null && !p.carregou)
-                    Falhou(p.erro!, deNovo: p.carregar)
-                  else if (p.lista.isEmpty)
-                    Vazio(titulo_: 'Ainda não há nada por aqui', texto: 'Os posts da comunidade aparecem aqui. O primeiro pode ser o seu.', acao: 'Ir para a Comunidade', aoTocar: () => Casca.irPara(context, Casca.comunidade))
-                  else ...[
-                    if (destaque.isNotEmpty) ...[
-                      tit('Em destaque', tudo: true),
-                      SizedBox(
-                        height: (largo ? 216 : 190) + 46 * (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0, 2),
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          padding: EdgeInsets.symmetric(horizontal: m),
-                          itemCount: destaque.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 14),
-                          itemBuilder: (_, i) => Entra(ordem: i, child: _Quadro(destaque[i], largura: largo ? 260 : 224, altura: largo ? 150 : 126)),
-                        ),
+                  // Fica mesmo sem internet: sao os que ja estao no aparelho.
+                  if (g.continuar.isNotEmpty) ...[
+                    tit('Continuar jogando'),
+                    SizedBox(
+                      height: (largo ? 210 : 176) + 46 * (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0, 2),
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: EdgeInsets.symmetric(horizontal: m),
+                        itemCount: g.continuar.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 14),
+                        itemBuilder: (_, i) => SizedBox(width: largo ? 250 : 200, child: Entra(ordem: i, child: CartaoJogo(g.continuar[i], linha: _jogou(g.continuar[i])))),
                       ),
-                      const SizedBox(height: 22),
+                    ),
+                    const SizedBox(height: 18),
+                  ],
+                  if (g.carregando && !g.carregou)
+                    Padding(padding: EdgeInsets.fromLTRB(m, 10, m, 0), child: const MuralVazio())
+                  else if (g.erro != null && !g.carregou)
+                    Falhou(g.erro!, deNovo: g.carregar)
+                  else if (g.novos.isEmpty)
+                    Vazio(titulo_: 'Ainda não há jogos por aqui', texto: 'O primeiro pode ser o seu. Exporte no editor e publique aqui.', acao: 'Ir para a Comunidade', aoTocar: () => Casca.irPara(context, Casca.comunidade))
+                  else ...[
+                    if (novos.isNotEmpty) ...[
+                      tit('Novos', tudo: const ListaJogos(modelos: false)),
+                      Padding(padding: EdgeInsets.symmetric(horizontal: m), child: GradeJogos(novos)),
+                      const SizedBox(height: 26),
                     ],
-                    if (novos.isNotEmpty && !(resto.isEmpty && destaque.length <= 2)) ...[
-                      tit('Novidades', tudo: destaque.isEmpty),
+                    if (modelos.isNotEmpty) ...[
+                      tit('Comece de um modelo', tudo: const ListaJogos(modelos: true)),
                       Padding(
                         padding: EdgeInsets.symmetric(horizontal: m),
                         child: LayoutBuilder(builder: (_, c) {
                           final n = largo ? (c.maxWidth / 330).floor().clamp(1, 3) : 1;
-                          return Wrap(spacing: 28, children: [for (final (i, x) in novos.indexed) SizedBox(width: (c.maxWidth - 28 * (n - 1)) / n - 0.01, child: Entra(ordem: i + 2, child: LinhaPost(x)))]);
+                          return Wrap(spacing: 28, children: [for (final (i, x) in modelos.indexed) SizedBox(width: (c.maxWidth - 28 * (n - 1)) / n - 0.01, child: Entra(ordem: i + 2, child: LinhaJogo(x, usos: true)))]);
                         }),
                       ),
+                      const SizedBox(height: 20),
                     ],
                   ],
                 ]),
@@ -156,29 +169,8 @@ class Inicio extends StatelessWidget {
     );
   }
 
-  // Curtidas contam, mas um post perde lugar com os dias.
-  static double _peso(Post p) => (p.curtidas + 2) / (1 + DateTime.now().difference(p.quando).inHours / 48);
-}
+  static String _jogou(Jogo j) => j.jogado == null ? 'Pronto para jogar' : 'Jogou ${haQuanto(j.jogado!)}';
 
-class _Quadro extends StatelessWidget {
-  const _Quadro(this.p, {required this.largura, required this.altura});
-  final Post p;
-  final double largura, altura;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        width: largura,
-        child: Toque(
-          aoTocar: () => abrirPost(context, p),
-          sobe: true,
-          raio: 14,
-          nome: '${p.titulo}, de @${p.autor}',
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            ClipRRect(borderRadius: BorderRadius.circular(14), child: SizedBox(width: largura, height: altura, child: CapaPost(p, sinal: 44))),
-            const SizedBox(height: 9),
-            Text(p.titulo, maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
-            Text('@${p.autor}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
-          ]),
-        ),
-      );
+  // Curtidas e quem jogou contam, mas um jogo perde lugar com os dias.
+  static double _peso(Jogo j) => (j.curtidas * 3 + j.jogadas + 4) / (1 + DateTime.now().difference(j.atualizado).inHours / 72);
 }

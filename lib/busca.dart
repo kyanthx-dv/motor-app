@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import 'cartoes.dart';
 import 'icones.dart';
+import 'jogo.dart';
+import 'jogos.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'posts.dart';
@@ -33,6 +35,7 @@ class _BuscaState extends State<Busca> {
   String? _erro;
   List<Map<String, dynamic>> _pessoas = [];
   List<Post> _posts = [];
+  List<Jogo> _jogos = [];
 
   @override
   void dispose() {
@@ -57,16 +60,37 @@ class _BuscaState extends State<Busca> {
       _carregando = true;
     });
     try {
-      final (a, b) = await (Nuvem.i.procurarPessoas(t), Posts.i.procurar(t)).wait;
+      // Um codigo abre logo o jogo, mesmo os que so se jogam com ele.
+      if (Nuvem.reCodigo.hasMatch(t.toUpperCase())) {
+        final j = await Jogos.i.porCodigo(t);
+        if (!mounted || t != _texto) return;
+        if (j != null) {
+          setState(() {
+            _pessoas = [];
+            _posts = [];
+            _jogos = [j];
+            _carregando = false;
+          });
+          return;
+        }
+      }
+      final (a, b, c) = await (Nuvem.i.procurarPessoas(t), Posts.i.procurar(t), Jogos.i.procurar(t)).wait;
       if (!mounted || t != _texto) return;
       setState(() {
         _pessoas = a;
         _posts = b;
+        _jogos = c;
         _carregando = false;
       });
-    } on ParallelWaitError<Object?, (AsyncError?, AsyncError?)> catch (e) {
+    } on ErroNuvem catch (e) {
       if (!mounted || t != _texto) return;
-      final x = (e.errors.$1 ?? e.errors.$2)?.error;
+      setState(() {
+        _erro = e.msg;
+        _carregando = false;
+      });
+    } on ParallelWaitError<Object?, (AsyncError?, AsyncError?, AsyncError?)> catch (e) {
+      if (!mounted || t != _texto) return;
+      final x = (e.errors.$1 ?? e.errors.$2 ?? e.errors.$3)?.error;
       setState(() {
         _erro = x is ErroNuvem ? x.msg : 'A busca falhou.';
         _carregando = false;
@@ -78,14 +102,15 @@ class _BuscaState extends State<Busca> {
 
   Widget _corpo() {
     if (_texto.length < 2) {
-      if (_novas.isEmpty) return const Vazio(titulo_: 'Procure por pessoas ou posts', texto: 'Escreva pelo menos 2 letras.');
+      if (_novas.isEmpty) return const Vazio(titulo_: 'Procure jogos, pessoas ou posts', texto: 'Escreva pelo menos 2 letras, ou o código que recebeu.');
       return ListView(padding: const EdgeInsets.fromLTRB(18, 14, 18, 32), children: [Text('Chegaram há pouco', style: titulo(19)), const SizedBox(height: 6), for (final g in _novas) _gente(g)]);
     }
     if (_carregando) return const Align(alignment: Alignment.topCenter, child: Carregando());
     if (_erro != null) return Falhou(_erro!, deNovo: _procurar);
-    final pessoas = _aba == 2 ? const <Map<String, dynamic>>[] : _pessoas, posts = _aba == 1 ? const <Post>[] : _posts;
-    if (pessoas.isEmpty && posts.isEmpty) return Vazio(triste: true, titulo_: 'Nada com "$_texto"', texto: 'Tente outra palavra ou só parte do nome.');
+    final pessoas = _aba == 0 || _aba == 2 ? _pessoas : const <Map<String, dynamic>>[], posts = _aba == 0 || _aba == 3 ? _posts : const <Post>[], jogos = _aba <= 1 ? _jogos : const <Jogo>[];
+    if (pessoas.isEmpty && posts.isEmpty && jogos.isEmpty) return Vazio(triste: true, titulo_: 'Nada com "$_texto"', texto: 'Tente outra palavra ou só parte do nome.');
     return ListView(padding: const EdgeInsets.fromLTRB(18, 18, 18, 32), children: [
+      if (jogos.isNotEmpty) ...[if (_aba == 0) Text('Jogos', style: titulo(19)), for (final j in jogos) LinhaJogo(j), const SizedBox(height: 22)],
       if (pessoas.isNotEmpty) ...[
         if (_aba == 0) Text('Pessoas', style: titulo(19)),
         for (final g in pessoas) _gente(g),
@@ -112,12 +137,12 @@ class _BuscaState extends State<Busca> {
                         autofocus: true,
                         onChanged: _mudou,
                         textInputAction: TextInputAction.search,
-                        decoration: InputDecoration(hintText: 'Nome, @usuário ou título', prefixIcon: Padding(padding: const EdgeInsets.all(12), child: Icone(Ic.buscar, cor: Cores.texto2))),
+                        decoration: InputDecoration(hintText: 'Jogo, @usuário ou código', prefixIcon: Padding(padding: const EdgeInsets.all(12), child: Icone(Ic.buscar, cor: Cores.texto2))),
                       ),
                     ),
                   ]),
                 ),
-                if (_texto.length >= 2) SizedBox(width: double.infinity, child: Abas(const ['Tudo', 'Pessoas', 'Posts'], _aba, (n) => setState(() => _aba = n))),
+                if (_texto.length >= 2) SizedBox(width: double.infinity, child: Abas(const ['Tudo', 'Jogos', 'Pessoas', 'Posts'], _aba, (n) => setState(() => _aba = n))),
                 Expanded(child: _corpo()),
               ]),
             ),

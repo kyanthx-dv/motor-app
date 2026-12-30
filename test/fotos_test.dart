@@ -15,15 +15,20 @@ import 'package:veyra/desenho.dart';
 import 'package:veyra/desenho_nucleo.dart';
 import 'package:veyra/desenhos.dart';
 import 'package:veyra/entrar.dart';
+import 'package:veyra/jogo.dart';
+import 'package:veyra/jogos.dart';
 import 'package:veyra/main.dart';
+import 'package:veyra/motor.dart';
 import 'package:veyra/novo_post.dart';
 import 'package:veyra/nuvem.dart';
+import 'package:veyra/pacote.dart';
 import 'package:veyra/paisagem.dart';
 import 'package:veyra/perfil.dart';
 import 'package:veyra/post.dart';
 import 'package:veyra/posts.dart';
 import 'package:veyra/prefs.dart';
 import 'package:veyra/privacidade.dart';
+import 'package:veyra/publicar.dart';
 import 'package:veyra/regras.dart';
 import 'package:veyra/tema.dart';
 
@@ -66,6 +71,17 @@ void main() {
         Servidor.post('p6', Servidor.eu, 'kyan', 'O vale fica vermelho às 18 h', m: '${Nuvem.pastaPublica}z/entardecer.jpg', curtidas: 77, horas: 20),
         Servidor.post('p7', Servidor.zed, 'zed', 'Alguém sabe fazer o inimigo desistir quando perde o jogador de vista?', curtidas: 18, horas: 26),
         Servidor.post('p8', Servidor.nia, 'nia', 'Noite com estrelas', m: '${Nuvem.pastaPublica}z/noite.jpg', curtidas: 9, horas: 40),
+      ]
+      ..jogos = [
+        for (final (i, (autor, u, nome, texto, capa, modelo, curtidas)) in const [
+          (Servidor.eu, 'kyan', 'Guarda-Noturno', 'Só a sua lanterna separa o parque do escuro.\nJunte as moedas e volte antes que os lobos te achem.', 'noite', false, 86),
+          (Servidor.zed, 'zed', 'O vale', 'Um passeio até ao pôr do sol.', 'entardecer', false, 12),
+          (Servidor.nia, 'nia', 'Trilha da montanha', 'Pular, inimigos e moedas.', 'dia', true, 9),
+          (Servidor.zed, 'zed', 'Labirinto', 'Mapa por peças e chaves.', 'amanhecer', true, 4),
+          (Servidor.nia, 'nia', 'Primeira neve', 'Corra sem parar.', 'dia', true, 2),
+        ].indexed)
+          Servidor.jogo('bbbbbbbb-0000-0000-0000-00000000000$i', autor, u, nome, texto: texto, m: '${Nuvem.pastaPublica}z/$capa.jpg', codigo: 'GRD2345${'ABCDE'[i]}', modelo: modelo, curtidas: curtidas, jogadas: curtidas * 3 ~/ 2, usos: 74 - i * 9, horas: 6 + i * 20, base: i == 0 ? 'bbbbbbbb-0000-0000-0000-000000000003' : null, baseTitulo: i == 0 ? 'Labirinto' : null, baseAutor: i == 0 ? 'zed' : null),
+        Servidor.jogo('bbbbbbbb-0000-0000-0000-000000000009', Servidor.eu, 'kyan', 'Gruta', m: '${Nuvem.pastaPublica}z/amanhecer.jpg', codigo: 'GRUT2345', publico: false),
       ]
       ..comentarios = [
         {'id': 'c1', 'pai': null, 'texto': 'Ficou ótimo!', 'criado_em': DateTime.now().toIso8601String(), 'perfis': {'usuario': 'zed'}},
@@ -130,6 +146,18 @@ void main() {
       await foto(t, 'config$nome', const Casca(aba: Casca.config));
       await foto(t, 'post$nome', PostTela(Post(s.posts.first)));
     }
+    Jogos.i.continuar = [Jogo({...s.jogos[2], 'jogado_em': DateTime.now().subtract(const Duration(days: 1)).toIso8601String()}), Jogo(s.jogos[1])];
+    await foto(t, 'jogos', const Casca(), hora: Prefs.i.paisagem);
+    await foto(t, 'jogo', JogoTela(Jogo(s.jogos.first)));
+    await foto(t, 'jogo_opcoes', JogoTela(Jogo(s.jogos[2])), tocar: 'Mais opções');
+    await foto(t, 'modelos', const ListaJogos(modelos: true));
+    Motor.conferirNoTeste = (_) async => Conferido({'ok': true, 'orientacao': 'horizontal', 'imagem_pesada': {'arquivo': 'assets/fundo.png', 'largura': 4096, 'altura': 2048}});
+    final pac = {'cena.json': utf8.encode('{}'), 'assets/a.png': Uint8List(4400000)};
+    await t.runAsync(() => Rascunho.guardar(nome: 'Guarda-Noturno', descricao: 'Você cuida do parque à noite. Junte as moedas com a lanterna.', publico: true, modelo: false, arquivo: ArquivoJogo('guarda-noturno.zip', fazerPacote(pac), pac), capa: File('assets/banners/noite.jpg')));
+    final rasc = await t.runAsync(Rascunho.ler);
+    await foto(t, 'meus_jogos', const MeusJogos());
+    await foto(t, 'publicar', Publicar(rascunho: rasc));
+    await foto(t, 'conferir', Publicar(rascunho: rasc), tocar: 'Continuar');
     await foto(t, 'ajuda', const Config(parte: 4));
     await foto(t, 'imagem', PostTela(Post(s.posts[3])));
     await foto(t, 'videos', const Casca(aba: Casca.videos));

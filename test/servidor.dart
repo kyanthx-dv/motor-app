@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:veyra/jogos.dart';
 import 'package:veyra/nuvem.dart';
 
 /// Servidor de mentira: so existe nos testes. A app nunca mostra estes dados.
@@ -7,7 +8,9 @@ class Servidor {
   final pedidos = <(String, String, Object?)>[];
   bool semInternet = false, aceitou = true;
   List<Map<String, dynamic>> bloqueados = [];
-  List<Map<String, dynamic>> posts = [];
+  List<Map<String, dynamic>> posts = [], jogos = [];
+  final envios = <(String, int)>[];
+  int respostaDoEnvio = 200;
   List<Map<String, dynamic>> comentarios = [];
   List<Map<String, dynamic>> notificacoes = [];
   (int, Object?)? login;
@@ -38,7 +41,34 @@ class Servidor {
         'comentarios': comentarios,
       };
 
-  void ligar() => Nuvem.i.pedir = _responder;
+  /// Um jogo como a vista `jogos_feed` o da.
+  static Map<String, dynamic> jogo(String id, String autor, String usuario, String titulo, {String texto = '', String? m, String codigo = 'ABCD2345', bool publico = true, bool modelo = false, bool retirado = false, int curtidas = 0, int jogadas = 0, int usos = 0, int horas = 5, String? base, String? baseTitulo, String? baseAutor}) => {
+        ...post(id, autor, usuario, titulo, texto: texto, m: m, curtidas: curtidas, horas: horas),
+        'tipo': 'jogo',
+        'codigo': codigo,
+        'publico': publico,
+        'modelo': modelo,
+        'retirado': retirado,
+        'base': base,
+        'base_titulo': baseTitulo,
+        'base_autor': baseAutor,
+        'arquivo': '$autor/${'a' * 64}.motor',
+        'tamanho': 4404019,
+        'orientacao': 'horizontal',
+        'versao': 3,
+        'jogadas': jogadas,
+        'usos': usos,
+        'atualizado_em': DateTime.now().subtract(Duration(hours: horas)).toIso8601String(),
+      };
+
+  void ligar() {
+    Nuvem.i.pedir = _responder;
+    Nuvem.i.enviar = (caminho, _, bytes) async {
+      envios.add((caminho, bytes.length));
+      return (respostaDoEnvio, respostaDoEnvio < 400 ? '{}' : '{"statusCode":"$respostaDoEnvio","error":"x"}');
+    };
+    Jogos.i.limpar();
+  }
 
   Future<(int, String)> _responder(String metodo, String caminho, Map<String, String> cabecalhos, String? corpo) async {
     pedidos.add((metodo, caminho, corpo == null ? null : jsonDecode(corpo)));
@@ -50,6 +80,11 @@ class Servidor {
       return (c, jsonEncode(j));
     }
     if (caminho == '/storage/v1/object/list/midia') return (200, jsonEncode(arquivos.isEmpty ? const <Object>[] : [{'name': arquivos.removeLast()}]));
+    if (caminho == '/rest/v1/rpc/jogo_por_codigo') {
+      final c = (jsonDecode(corpo!) as Map)['codigo_'];
+      return (200, jsonEncode(jogos.where((j) => j['codigo'] == c).firstOrNull));
+    }
+    if (caminho == '/rest/v1/rpc/publicar_jogo') return (200, jsonEncode({'id': eu, 'codigo': 'NVNVNVNV', 'versao': 1}));
     if (metodo != 'GET') return (201, caminho.startsWith('/rest/v1/comentarios') ? jsonEncode([{'id': 'novo'}]) : '');
     final q = Uri.parse('https://x$caminho').queryParameters;
     final tabela = caminho.split('?').first.split('/').last;
@@ -57,6 +92,14 @@ class Servidor {
       'publicacoes_feed' => [
           for (final p in posts)
             if ((q['autor'] == null || q['autor'] == 'eq.${p['autor']}') && (!(q['id']?.startsWith('in.') ?? false) || q['id']!.contains(p['id'] as String)) && (q['titulo'] == null || (p['titulo'] as String).toLowerCase().contains(q['titulo']!.replaceAll(RegExp('ilike.|[*]'), '').toLowerCase()))) p
+        ],
+      'jogos_feed' => [
+          for (final j in jogos)
+            if ((q['publico'] == null || j['publico'] == true) &&
+                (q['modelo'] == null || j['modelo'] == true) &&
+                (q['autor'] == null || q['autor'] == 'eq.${j['autor']}') &&
+                (q['id'] == null || q['id']!.contains(j['id'] as String)) &&
+                (q['titulo'] == null || (j['titulo'] as String).toLowerCase().contains(q['titulo']!.replaceAll(RegExp('ilike.|[*]'), '').toLowerCase()))) j
         ],
       'perfis' when q['usuario']?.startsWith('eq.') ?? false => [for (final p in pessoas) if ('eq.${p['usuario']}' == q['usuario']) p],
       'perfis' when q['id']?.startsWith('eq.') ?? false => [for (final p in pessoas) if ('eq.${p['id']}' == q['id']) p],

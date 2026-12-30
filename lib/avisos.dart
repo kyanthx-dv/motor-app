@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'cartoes.dart';
+import 'jogo.dart';
+import 'jogos.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'posts.dart';
@@ -28,17 +30,26 @@ class _AvisosState extends State<Avisos> {
     _carregar();
   }
 
+  int _aba = 0;
+  static const _tipos = <Set<String>>[{}, {'curtida'}, {'comentario', 'resposta'}, {'seguir'}];
+
   Future<void> _carregar() async {
+    if (!Nuvem.i.logado) return;
     setState(() => _erro = null);
     try {
       final l = await Nuvem.i.notificacoes();
-      final ids = {for (final n in l) if (n['alvo_tipo'] == 'post' && _id.hasMatch('${n['alvo_id']}')) '${n['alvo_id']}'};
-      final (_, posts) = await (Posts.i.buscarFotos({for (final n in l) _quem(n)}), ids.isEmpty ? Future.value(const <Post>[]) : Posts.i.buscar('id=in.(${ids.join(',')})')).wait;
-      _posts.addAll({for (final p in posts) p.id: p});
+      Set<String> de(String tipo) => {for (final n in l) if (n['alvo_tipo'] == tipo && _id.hasMatch('${n['alvo_id']}')) '${n['alvo_id']}'};
+      final ids = de('post'), idsJogos = de('jogo');
+      final (_, posts, jogos) = await (
+        Posts.i.buscarFotos({for (final n in l) _quem(n)}),
+        ids.isEmpty ? Future.value(const <Post>[]) : Posts.i.buscar('id=in.(${ids.join(',')})'),
+        idsJogos.isEmpty ? Future.value(const <Jogo>[]) : Jogos.i.buscar('id=in.(${idsJogos.join(',')})'), //
+      ).wait;
+      _posts.addAll({for (final p in [...posts, ...jogos]) p.id: p});
       if (mounted) setState(() => _lista = l);
       if (l.any((n) => n['lida'] != true)) await Nuvem.i.marcarTodasLidas();
-    } on ParallelWaitError<Object?, (AsyncError?, AsyncError?)> catch (e) {
-      final x = (e.errors.$1 ?? e.errors.$2)?.error;
+    } on ParallelWaitError<Object?, (AsyncError?, AsyncError?, AsyncError?)> catch (e) {
+      final x = (e.errors.$1 ?? e.errors.$2 ?? e.errors.$3)?.error;
       if (mounted && _lista == null) setState(() => _erro = x is ErroNuvem ? x.msg : 'Algo deu errado.');
     } on ErroNuvem catch (e) {
       if (mounted && _lista == null) setState(() => _erro = e.msg);
@@ -50,17 +61,18 @@ class _AvisosState extends State<Avisos> {
   static String _quem(Map<String, dynamic> n) => ((n['perfis'] as Map?)?['usuario'] as String?) ?? '?';
 
   static String _oque(Map<String, dynamic> n) => switch (n['tipo']) {
-        'curtida' => 'curtiu o seu post',
-        'comentario' => 'comentou no seu post',
+        'curtida' => 'curtiu o seu ${n['alvo_tipo'] == 'jogo' ? 'jogo' : 'post'}',
+        'comentario' => 'comentou no seu ${n['alvo_tipo'] == 'jogo' ? 'jogo' : 'post'}',
         'resposta' => 'respondeu ao seu comentário',
         _ => 'começou a seguir você',
       };
 
   Future<void> _abrir(Map<String, dynamic> n) async {
     final id = n['alvo_id'] as String?;
-    if (id == null || n['alvo_tipo'] != 'post') return abrirPerfil(context, _quem(n));
+    final jogo = n['alvo_tipo'] == 'jogo';
+    if (id == null || (n['alvo_tipo'] != 'post' && !jogo)) return abrirPerfil(context, _quem(n));
     final p = _posts[id];
-    p == null ? aviso(context, 'Esse post foi apagado.') : abrirPost(context, p);
+    p == null ? aviso(context, jogo ? 'Esse jogo já não está na Veyra.' : 'Esse post foi apagado.') : abrirPublicacao(context, p);
   }
 
   /// Curtidas seguidas no mesmo post viram uma linha so.
@@ -80,7 +92,7 @@ class _AvisosState extends State<Avisos> {
   Widget _linha(Map<String, dynamic> n, int mais) {
     final q = _quem(n), p = _posts[n['alvo_id']];
     final outros = mais == 0 ? '' : (mais == 1 ? 'e mais 1 pessoa ' : 'e mais $mais pessoas ');
-    final oque = mais > 0 ? 'curtiram o seu post' : _oque(n);
+    final oque = mais > 0 ? 'curtiram o seu ${n['alvo_tipo'] == 'jogo' ? 'jogo' : 'post'}' : _oque(n);
     return Toque(
       aoTocar: () => _abrir(n),
       child: Container(
@@ -102,10 +114,26 @@ class _AvisosState extends State<Avisos> {
   }
 
   Widget _corpo() {
+    if (!Nuvem.i.logado) return Vazio(titulo_: 'Entre para ver o que há de novo', texto: 'Curtidas, comentários e novos seguidores aparecem aqui.', acao: 'Entrar ou criar conta', aoTocar: () => entrarNaConta(context));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Abas(const ['Tudo', 'Curtidas', 'Comentários', 'Seguidores'], _aba, (n) => setState(() => _aba = n)),
+      Expanded(child: _avisos()),
+    ]);
+  }
+
+  Widget _avisos() {
     if (_erro != null) return Falhou(_erro!, deNovo: _carregar);
-    final l = _lista;
-    if (l == null) return const Center(child: Carregando());
-    if (l.isEmpty) return const Vazio(titulo_: 'Nada novo', texto: 'Curtidas, comentários e novos seguidores aparecem aqui.');
+    final todas = _lista;
+    if (todas == null) return const Center(child: Carregando());
+    final l = _aba == 0 ? todas : [for (final n in todas) if (_tipos[_aba].contains(n['tipo'])) n];
+    if (l.isEmpty) {
+      return switch (_aba) {
+        1 => const Vazio(titulo_: 'Nenhuma curtida ainda', texto: 'Quando alguém curtir um post ou jogo seu, aparece aqui.'),
+        2 => const Vazio(titulo_: 'Nenhum comentário ainda', texto: 'O que escreverem nos seus posts e jogos, e as respostas, aparece aqui.'),
+        3 => const Vazio(titulo_: 'Ninguém novo ainda', texto: 'Quem começar a seguir você aparece aqui.'),
+        _ => const Vazio(titulo_: 'Nada novo', texto: 'Curtidas, comentários e novos seguidores aparecem aqui.'),
+      };
+    }
     final semana = DateTime.now().subtract(const Duration(days: 7));
     bool recente(Map<String, dynamic> n) => (DateTime.tryParse('${n['criado_em']}') ?? DateTime.now()).isAfter(semana);
     final partes = {

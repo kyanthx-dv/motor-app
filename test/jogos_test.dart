@@ -1,0 +1,221 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:veyra/avisos.dart';
+import 'package:veyra/busca.dart';
+import 'package:veyra/casca.dart';
+import 'package:veyra/jogo.dart';
+import 'package:veyra/jogos.dart';
+import 'package:veyra/main.dart';
+import 'package:veyra/motor.dart';
+import 'package:veyra/nuvem.dart';
+import 'package:veyra/pacote.dart';
+import 'package:veyra/pecas.dart';
+import 'package:veyra/posts.dart';
+import 'package:veyra/publicar.dart';
+
+import 'servidor.dart';
+
+const pc = Size(1440, 900), cel = Size(390, 844);
+const id1 = 'aaaaaaaa-0000-0000-0000-000000000001', id2 = 'aaaaaaaa-0000-0000-0000-000000000002', id3 = 'aaaaaaaa-0000-0000-0000-000000000003';
+
+void main() {
+  late Servidor s;
+  late Directory pasta;
+  final abertos = <(String, String)>[];
+
+  setUp(() {
+    s = Servidor()..ligar();
+    pasta = Directory.systemTemp.createTempSync('veyra');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), (_) async => pasta.path);
+    Posts.i.limpar();
+    abertos.clear();
+    Motor.abrirNoTeste = (_, nome, id) async => abertos.add((nome, id));
+    Motor.conferirNoTeste = (_) async => Conferido({'ok': true, 'orientacao': 'vertical', 'tapa': true, 'imagem_pesada': {'arquivo': 'assets/fundo.png', 'largura': 4096, 'altura': 2048}});
+    s.jogos = [
+      Servidor.jogo(id1, Servidor.nia, 'nia', 'Vila dos gatos', texto: 'Ache os gatos perdidos.\nHá doze.', curtidas: 12, jogadas: 40),
+      Servidor.jogo(id2, Servidor.zed, 'zed', 'Labirinto', texto: 'Um labirinto com chaves.', codigo: 'BBBB2222', modelo: true, usos: 74, horas: 90),
+      Servidor.jogo(id3, Servidor.eu, 'kyan', 'Segredo', codigo: 'CCCC3333', publico: false, base: id2, baseTitulo: 'Labirinto', baseAutor: 'zed'),
+    ];
+  });
+  tearDown(() async => Nuvem.i.sair());
+
+  Future<void> passar(WidgetTester t, [int n = 10]) async {
+    for (var i = 0; i < n; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await t.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  Future<void> tela(WidgetTester t, Widget w, Size tam) async {
+    t.view.physicalSize = tam;
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(VeyraApp(inicio: w));
+    await passar(t, 14);
+  }
+
+  void baixado() {
+    Directory('${pasta.path}/jogos').createSync();
+    File('${pasta.path}/jogos/${'a' * 64}.motor').writeAsBytesSync([1]);
+  }
+
+  for (final (nome, tam) in [('pc', pc), ('celular', cel)]) {
+    testWidgets('inicio: so jogos publicos, e jogar entra em Continuar ($nome)', (t) async {
+      baixado();
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      await tela(t, const Casca(), tam);
+      expect(find.text('Vila dos gatos'), findsOneWidget);
+      expect(find.text('Segredo'), findsNothing);
+      expect(find.text('Continuar jogando'), findsNothing);
+      await t.tap(find.text('Jogar'));
+      await passar(t);
+      expect(abertos, [('Vila dos gatos', id1)]);
+      expect(find.text('Continuar jogando'), findsOneWidget);
+      expect(s.pedidos.where((x) => x.$2.endsWith('rpc/joguei')).single.$3, {'id_': id1});
+      expect(File('${pasta.path}/jogados.json').existsSync(), isTrue);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('pagina do jogo: curtir, credito do modelo e opcoes ($nome)', (t) async {
+      Nuvem.i.entrarNoTeste(Servidor.zed, 'zed');
+      await tela(t, JogoTela(Jogo(s.jogos[2])), tam);
+      expect(find.text('Labirinto, de @zed'), findsOneWidget);
+      await t.tap(find.bySemanticsLabel('Curtir, 0'));
+      await passar(t);
+      expect(s.pedidos.where((x) => x.$1 == 'POST' && x.$2.contains('curtidas')).last.$3, containsPair('alvo_tipo', 'jogo'));
+      await t.tap(find.byTooltip('Mais opções'));
+      await passar(t);
+      expect(find.text('CCCC3333'), findsOneWidget);
+      expect(find.text('Denunciar'), findsOneWidget);
+      expect(find.text('Apagar o jogo'), findsNothing); // nao e meu
+      await t.tap(find.text('Apagar dados salvos'));
+      await passar(t);
+      expect(find.textContaining('ainda não salvou nada'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('apagar dados salvos pede confirmacao ($nome)', (t) async {
+      final save = File('${pasta.path}/progresso/$id1/$id1.save.json')..createSync(recursive: true);
+      await tela(t, JogoTela(Jogo(s.jogos[0])), tam);
+      for (final (botao, fica) in [('Cancelar', true), ('Apagar', false)]) {
+        await t.tap(find.byTooltip('Mais opções'));
+        await passar(t);
+        await t.tap(find.text('Apagar dados salvos'));
+        await passar(t);
+        expect(find.text('Apagar os dados salvos?'), findsOneWidget);
+        await t.tap(find.text(botao));
+        await passar(t);
+        expect(save.existsSync(), fica);
+      }
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('a licenca tem de ser marcada para publicar ($nome)', (t) async {
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      await tela(t, Publicar(jogo: Jogo(s.jogos[2])), tam);
+      if (tam == cel) {
+        await t.tap(find.text('Continuar'));
+        await passar(t);
+      }
+      final botao = find.widgetWithText(Botao, 'Publicar mudanças');
+      expect(t.widget<Botao>(botao).aoTocar, isNull);
+      await t.tap(find.textContaining('Fui eu que fiz este jogo'));
+      await passar(t, 3);
+      await t.tap(botao);
+      await passar(t);
+      final p = s.pedidos.singleWhere((x) => x.$2.endsWith('rpc/publicar_jogo')).$3! as Map;
+      expect((p['id_'], p['titulo_'], p['publico_'], p['base_'], p['arquivo_']), (id3, 'Segredo', false, id2, s.jogos[2]['arquivo']));
+      expect(s.envios, isEmpty); // o arquivo e o mesmo
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('um rascunho abre conferido e avisa do que pesa ($nome)', (t) async {
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      final a = {'cena.json': Uint8List.fromList(utf8.encode('{}'))};
+      await t.runAsync(() => Rascunho.guardar(nome: 'Gruta', descricao: 'Fuja.', publico: true, modelo: false, arquivo: ArquivoJogo('gruta.zip', fazerPacote(a), a), capa: File('assets/voo.png')));
+      await tela(t, const MeusJogos(), tam);
+      expect(find.text('Por terminar'), findsOneWidget);
+      expect(find.text('Só com o código'), findsOneWidget);
+      await t.tap(find.text('Gruta'));
+      await passar(t);
+      expect(find.text('gruta.zip'), findsOneWidget);
+      if (tam == cel) {
+        await t.tap(find.text('Continuar'));
+        await passar(t);
+      }
+      expect(find.text('Uma imagem é grande demais'), findsOneWidget);
+      expect(find.textContaining('fundo.png tem 4096 × 2048'), findsOneWidget);
+      expect(find.text('Os botões podem tapar algo'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('o codigo abre um jogo que nao aparece na busca ($nome)', (t) async {
+      await tela(t, const Busca(), tam);
+      await t.enterText(find.byType(TextField), 'segredo');
+      await passar(t);
+      expect(find.byType(LinhaJogo), findsNothing);
+      await t.enterText(find.byType(TextField), 'cccc3333');
+      await passar(t);
+      expect(find.byType(LinhaJogo), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('notificacoes abrem sem conta e tem abas ($nome)', (t) async {
+      await tela(t, const Avisos(), tam);
+      expect(find.text('Entre para ver o que há de novo'), findsOneWidget);
+      s.notificacoes = [
+        for (final (i, (tipo, alvo)) in const [('curtida', 'jogo'), ('comentario', 'post'), ('seguir', null)].indexed)
+          {'id': 'n$i', 'tipo': tipo, 'alvo_tipo': alvo, 'alvo_id': alvo == null ? null : id1, 'lida': true, 'criado_em': DateTime.now().toIso8601String(), 'perfis': {'usuario': 'nia', 'nome': null}},
+      ];
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      await tela(t, Avisos(key: UniqueKey()), tam);
+      expect(find.textContaining('curtiu o seu jogo', findRichText: true), findsOneWidget);
+      await t.tap(find.text('Seguidores'));
+      await passar(t);
+      expect(find.textContaining('curtiu o seu jogo', findRichText: true), findsNothing);
+      expect(find.textContaining('começou a seguir você', findRichText: true), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('jogos e letra grande cabem ($nome)', (t) async {
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      t.platformDispatcher.textScaleFactorTestValue = 1.4;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final w in [const Casca(), JogoTela(Jogo(s.jogos[1])), const MeusJogos(), Publicar(jogo: Jogo(s.jogos[2])), const ListaJogos(modelos: true), const ListaJogos(modelos: false)]) {
+        await tela(t, KeyedSubtree(key: UniqueKey(), child: w), tam);
+        expect(t.takeException(), isNull, reason: '$w');
+      }
+    });
+  }
+
+  test('publicar envia o arquivo com o nome da soma, e um limite cheio explica-se', () async {
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    final a = {'cena.json': Uint8List.fromList(utf8.encode('{}'))}, j = ArquivoJogo('x', fazerPacote(a), a);
+    Future<String> vai() => Nuvem.i.publicarJogo(arquivo: j, nome: 'X', descricao: '', capa: null, capaAtual: '${Nuvem.pastaPublica}x.png', orientacao: 'horizontal', publico: true, modelo: false);
+    await vai();
+    expect(s.envios.single.$1, '/storage/v1/object/jogos/${Servidor.eu}/${j.soma}.motor');
+    s.respostaDoEnvio = 409; // ja la estava: e o mesmo conteudo
+    await vai();
+    s.respostaDoEnvio = 403;
+    await expectLater(vai(), throwsA(isA<ErroNuvem>().having((e) => e.msg, 'msg', contains('limite de espaço'))));
+  });
+
+  test('enderecos estranhos vindos do servidor nao passam', () async {
+    for (final x in ['../../x.motor', '${Servidor.eu}/../${'a' * 64}.motor', '${Servidor.eu}/${'a' * 64}.exe']) {
+      await expectLater(Nuvem.i.descarregarJogo(x, (_) {}), throwsA(isA<ErroNuvem>()));
+    }
+    await expectLater(Motor.pastaDoProgresso('../../../x'), throwsA(isA<ErroNuvem>()));
+  });
+
+  test('nomes de pasta que o Windows aceita', () {
+    expect(nomeDePasta('Pão: a <volta>?'), 'Pão a volta');
+    expect(nomeDePasta('con'), 'Jogo con');
+    expect(nomeDePasta('...'), 'Jogo');
+    expect(nomeDePasta(r'..\..\x'), isNot(contains(r'\')));
+  });
+}

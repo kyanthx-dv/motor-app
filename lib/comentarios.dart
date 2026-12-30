@@ -54,7 +54,7 @@ class _ComentariosState extends State<Comentarios> {
       _erro = null;
     });
     try {
-      final l = await Nuvem.i.comentarios('post', widget.p.id);
+      final l = await Nuvem.i.comentarios(widget.p.tipo, widget.p.id);
       final raiz = <String, _Comentario>{};
       _lista.clear();
       for (final r in l) {
@@ -78,7 +78,7 @@ class _ComentariosState extends State<Comentarios> {
     final texto = a != null && a != raiz ? '@${a.autor} $t' : t;
     setState(() => _enviando = true);
     final deu = await tentar(context, () async {
-      final id = await Nuvem.i.comentar('post', widget.p.id, texto, raiz?.id);
+      final id = await Nuvem.i.comentar(widget.p.tipo, widget.p.id, texto, raiz?.id);
       (raiz?.respostas ?? _lista).add(_Comentario(id, Nuvem.i.usuario ?? '?', texto, DateTime.now(), meu: true));
       Posts.i.comentou(widget.p);
     });

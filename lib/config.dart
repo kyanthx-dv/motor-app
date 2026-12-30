@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'entrar.dart';
 import 'icones.dart';
+import 'jogos.dart';
+import 'motor.dart';
 import 'imagem.dart';
 import 'nuvem.dart';
 import 'paisagem.dart';
@@ -29,6 +33,7 @@ Future<void> _abrirFora(BuildContext c, String endereco) async {
 Future<void> sairDaConta(BuildContext context) async {
   await Nuvem.i.sair();
   Posts.i.limpar();
+  unawaited(Jogos.i.carregar());
   if (context.mounted) Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const Entrar()), (_) => false);
 }
 
@@ -52,7 +57,7 @@ class Config extends StatefulWidget {
 
 class _ConfigState extends State<Config> {
   int _parte = 0;
-  int? _bytes;
+  int? _bytes, _dosJogos;
   static const _partes = [('Aparência', Ic.paleta), ('Conta', Ic.pessoa), ('Regras e dados', Ic.escudo), ('Armazenamento', Ic.imagem), ('Ajuda', Ic.ajuda)];
 
   @override
@@ -62,8 +67,11 @@ class _ConfigState extends State<Config> {
   }
 
   Future<void> _medir() async {
-    final b = await ImagemNuvem.tamanho();
-    if (mounted) setState(() => _bytes = b);
+    final b = await ImagemNuvem.tamanho(), j = await Motor.tamanho();
+    if (mounted) setState(() {
+        _bytes = b;
+        _dosJogos = j;
+      });
   }
 
   Widget _titulo(String t) => Padding(padding: const EdgeInsets.fromLTRB(2, 26, 2, 10), child: Semantics(header: true, child: Text(t, style: titulo(telaLarga(context) ? 20 : 17).copyWith(color: telaLarga(context) ? null : Cores.texto2))));
@@ -119,7 +127,7 @@ class _ConfigState extends State<Config> {
       LinhaMenu(Ic.letra, 'Letra, animações e paisagem', margem: 2, aoTocar: () => ver(0)),
       if (logado) LinhaMenu(Ic.pessoa, 'E-mail e senha', margem: 2, aoTocar: () => abrir<void>(context, const _Senha())) else LinhaMenu(Ic.pessoa, 'Entrar ou criar conta', margem: 2, aoTocar: () => abrir<void>(context, const Entrar())),
       LinhaMenu(Ic.escudo, 'Regras e dados', margem: 2, aoTocar: () => ver(2)),
-      LinhaMenu(Ic.imagem, 'Imagens guardadas', valor: _tamanho, margem: 2, aoTocar: () => ver(3)),
+      LinhaMenu(Ic.imagem, 'Guardado no aparelho', valor: _mb(_bytes == null ? null : _bytes! + (_dosJogos ?? 0)), margem: 2, aoTocar: () => ver(3)),
       LinhaMenu(Ic.comunidade, 'Discord da Veyra', margem: 2, fim: _sai, aoTocar: () => _abrirFora(context, discordVeyra)),
       LinhaMenu(Ic.ajuda, 'Ajuda', margem: 2, aoTocar: () => ver(4)),
       if (logado) LinhaMenu(Ic.sair, 'Sair da conta', cor: Cores.erro, margem: 2, fim: const SizedBox.shrink(), aoTocar: () => sairDaConta(context)),
@@ -129,7 +137,7 @@ class _ConfigState extends State<Config> {
   /// O sinal de que a linha abre fora da app.
   Widget get _sai => Padding(padding: const EdgeInsets.only(left: 8), child: Icone(Ic.abrir, tamanho: 18, cor: Cores.texto2));
 
-  String get _tamanho => _bytes == null ? '…' : (_bytes! < 100000 ? '${(_bytes! / 1000).round()} KB' : '${(_bytes! / 1e6).toStringAsFixed(1).replaceAll('.', ',')} MB');
+  static String _mb(int? n) => n == null ? '…' : (n < 100000 ? '${(n / 1000).round()} KB' : '${(n / 1e6).toStringAsFixed(1).replaceAll('.', ',')} MB');
 
   List<Widget> _regras() => [_titulo('Regras e dados'), _caixa(linhasPrivacidade(context))];
 
@@ -195,12 +203,23 @@ class _ConfigState extends State<Config> {
         _caixa([
           LinhaMenu(Ic.imagem, 'Imagens guardadas',
               texto: 'Deixam a app abrir mais depressa',
-              valor: _tamanho,
+              valor: _mb(_bytes),
               fim: _bytes == null || _bytes == 0
                   ? null
                   : TextButton(
                       onPressed: () async {
                         await ImagemNuvem.limpar();
+                        await _medir();
+                      },
+                      child: const Text('Limpar'))),
+          LinhaMenu(Ic.controle, 'Jogos baixados',
+              texto: 'Abrem sem internet. O seu progresso não se apaga',
+              valor: _mb(_dosJogos),
+              fim: _dosJogos == null || _dosJogos == 0
+                  ? null
+                  : TextButton(
+                      onPressed: () async {
+                        await Motor.limpar();
                         await _medir();
                       },
                       child: const Text('Limpar'))),

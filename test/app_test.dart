@@ -63,7 +63,7 @@ void main() {
   for (final (nome, tam) in [('pc', pc), ('celular', cel)]) {
     testWidgets('sem nada publicado, nada e inventado ($nome)', (t) async {
       await tela(t, const Casca(), tam);
-      expect(find.text('Ainda não há nada por aqui'), findsOneWidget);
+      expect(find.text('Ainda não há jogos por aqui'), findsOneWidget);
       expect(find.textContaining('@nia'), findsNothing);
       expect(t.takeException(), isNull);
     });
@@ -73,8 +73,7 @@ void main() {
       Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
       await tela(t, const Casca(), tam);
       expect(find.text('Boa noite, kyan').evaluate().length + find.text('Bom dia, kyan').evaluate().length + find.text('Boa tarde, kyan').evaluate().length, 1);
-      expect(find.text('Em destaque'), findsOneWidget);
-      expect(find.text('Novidades'), findsOneWidget);
+      expect(find.text('Os gatos agora miam'), findsNothing); // no Inicio so ha jogos
       await t.tap(find.text('Comunidade').first);
       await passar(t);
       expect(find.text('Publicar').hitTestable(), findsOneWidget);
@@ -378,13 +377,13 @@ void main() {
 
   testWidgets('sem internet mostra o motivo e deixa tentar de novo', (t) async {
     s.semInternet = true;
-    await tela(t, const Casca(), pc);
+    await tela(t, const Casca(aba: 1), pc);
     expect(find.text('Sem internet.'), findsOneWidget);
     s.semInternet = false;
     s.posts = exemplos();
     await t.tap(find.text('Tentar de novo'));
     await passar(t);
-    expect(find.text('Novidades'), findsOneWidget);
+    expect(find.text('Os gatos agora miam'), findsOneWidget);
   });
 
   testWidgets('curtida recusada volta atras', (t) async {
@@ -402,7 +401,7 @@ void main() {
   testWidgets('abre com os posts guardados, mesmo sem internet', (t) async {
     s.semInternet = true;
     File('${pasta.path}/posts.json').writeAsStringSync(jsonEncode({'de': null, 'posts': exemplos(), 'curti': ['p1'], 'sigo': <String>[], 'fotos': <String, String?>{}}));
-    await tela(t, const Casca(), pc);
+    await tela(t, const Casca(aba: 1), pc);
     expect(find.text('Os gatos agora miam'), findsOneWidget);
     expect(Posts.i.lista.first.curti, isTrue);
     expect(t.takeException(), isNull);
@@ -411,7 +410,7 @@ void main() {
   testWidgets('os posts guardados de outra conta nao aparecem', (t) async {
     s.semInternet = true;
     File('${pasta.path}/posts.json').writeAsStringSync(jsonEncode({'de': Servidor.zed, 'posts': exemplos(), 'curti': <String>[], 'sigo': <String>[], 'fotos': <String, String?>{}}));
-    await tela(t, const Casca(), pc);
+    await tela(t, const Casca(aba: 1), pc);
     expect(find.text('Os gatos agora miam'), findsNothing);
     expect(find.text('Sem internet.'), findsOneWidget);
   });

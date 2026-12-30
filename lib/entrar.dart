@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'casca.dart';
 import 'icones.dart';
+import 'jogos.dart';
 import 'nuvem.dart';
 import 'paisagem.dart';
 import 'pecas.dart';
@@ -45,6 +46,7 @@ class _EntrarState extends State<Entrar> {
 
   void _seguir() {
     Posts.i.limpar();
+    Jogos.i.carregar();
     Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const Casca()), (_) => false);
   }
 

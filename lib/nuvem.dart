@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mime/mime.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'pacote.dart';
 import 'registro.dart';
 
 // Chave PUBLICA (anon): pode ficar no app. A seguranca vem das regras (RLS) no banco, nao do segredo desta chave.
@@ -443,6 +445,129 @@ class Nuvem extends ChangeNotifier {
     await _req('POST', '/rest/v1/publicacoes', corpo: {'autor': usuarioId, 'tipo': tipo, 'titulo': t, 'descricao': descricao.trim(), 'video': video, 'extras': extras}, extra: {'Prefer': 'return=minimal'});
   }
 
+  // ------------------------------------------------------------ jogos
+  /// Onde ficam os arquivos dos jogos. Outro armazenamento, um dia, muda so esta linha e o [enviarJogo].
+  static const pastaDosJogos = '$_url/storage/v1/object/public/jogos/';
+  static final _reArquivo = RegExp(r'^[0-9a-f-]{36}/[0-9a-f]{64}\.motor$');
+
+  Future<List<Map<String, dynamic>>> jogos({String? filtro, String ordem = 'atualizado_em.desc', int limite = 40}) async {
+    final l = await _req('GET', '/rest/v1/jogos_feed?${filtro == null ? 'publico=is.true&retirado=is.false' : filtro}&order=$ordem&limit=$limite', auth: logado) as List;
+    return [for (final e in l) Map<String, dynamic>.from(e as Map)];
+  }
+
+  Future<List<Map<String, dynamic>>> procurarJogos(String texto) => jogos(filtro: 'publico=is.true&retirado=is.false&titulo=ilike.${Uri.encodeQueryComponent('*${_limpo(texto)}*')}', limite: 20);
+
+  static final reCodigo = RegExp(r'^[A-HJ-NP-Z2-9]{8}$');
+
+  /// Abre tambem os que so se jogam com o codigo.
+  Future<Map<String, dynamic>?> jogoPorCodigo(String codigo) async {
+    final r = await _req('POST', '/rest/v1/rpc/jogo_por_codigo', corpo: {'codigo_': codigo.trim().toUpperCase()}, auth: logado);
+    return r is Map ? Map<String, dynamic>.from(r) : null;
+  }
+
+  /// Envia o arquivo e publica (ou atualiza [id]). Devolve o id do jogo.
+  Future<String> publicarJogo({String? id, required ArquivoJogo? arquivo, String? arquivoAtual, required String nome, required String descricao, required File? capa, String? capaAtual, required String orientacao, required bool publico, required bool modelo, String? base}) async {
+    if (!logado) throw ErroNuvem('Entre na sua conta para publicar.');
+    if (nome.trim().isEmpty) throw ErroNuvem('Dê um nome ao jogo.');
+    if (capa == null && capaAtual == null) throw ErroNuvem('Escolha uma capa para o jogo.');
+    var caminho = arquivoAtual;
+    if (arquivo != null) {
+      caminho = '$usuarioId/${arquivo.soma}.motor';
+      if (caminho != arquivoAtual) await _enviarArquivoJogo(caminho, arquivo.bytes);
+    }
+    final url = capa == null ? capaAtual! : await enviarMidia(capa);
+    final r = await _req('POST', '/rest/v1/rpc/publicar_jogo', corpo: {
+      'id_': id, 'titulo_': nome.trim(), 'descricao_': descricao.trim(), 'capa_': url, 'arquivo_': caminho,
+      'orientacao_': orientacao, 'publico_': publico, 'modelo_': modelo, 'base_': base, //
+    }) as Map;
+    // A versao de antes ja nao serve a ninguem.
+    if (arquivoAtual != null && caminho != arquivoAtual) await _apagarArquivo('jogos', arquivoAtual);
+    return r['id'] as String;
+  }
+
+  Future<void> _enviarArquivoJogo(String caminho, List<int> bytes) async {
+    await _renovarSeVencido();
+    final (status, txt) = await enviar('/storage/v1/object/jogos/$caminho', {'apikey': _chave, 'Authorization': 'Bearer $_token', 'Content-Type': 'application/octet-stream', 'Cache-Control': 'max-age=31536000'}, bytes);
+    if (status < 400) return;
+    dynamic j;
+    try {
+      j = jsonDecode(txt);
+    } catch (_) {}
+    // O nome e a soma do conteudo: se ja la esta, e o mesmo arquivo.
+    if (j is Map && ('${j['error']}' == 'Duplicate' || '${j['statusCode']}' == '409')) return;
+    if (status == 413) throw ErroNuvem('O jogo passa de 20 MB.');
+    if (j is Map && '${j['statusCode']}' == '403') throw ErroNuvem('Você chegou ao limite de espaço para jogos. Apague um que já não use.');
+    throw ErroNuvem(_traduzir(j, status));
+  }
+
+  /// Envia bytes. Os testes trocam isto por um servidor de mentira.
+  @visibleForTesting
+  Future<(int, String)> Function(String caminho, Map<String, String> cabecalhos, List<int> bytes) enviar = (caminho, cabecalhos, bytes) async {
+    try {
+      final r = await cliente.postUrl(Uri.parse('$_url$caminho'));
+      cabecalhos.forEach(r.headers.set);
+      r.headers.contentLength = bytes.length;
+      r.add(bytes);
+      final resp = await r.close().timeout(const Duration(minutes: 4));
+      return (resp.statusCode, await resp.transform(utf8.decoder).join());
+    } on SocketException {
+      throw ErroNuvem('Sem internet.');
+    } on HttpException {
+      throw ErroNuvem('A ligação caiu. Tente de novo.');
+    } on TimeoutException {
+      throw ErroNuvem('O envio demorou demais. Tente de novo.');
+    }
+  };
+
+  Future<void> _apagarArquivo(String balde, String caminho) async {
+    try {
+      await _req('DELETE', '/storage/v1/object/$balde/$caminho');
+    } on ErroNuvem catch (e) {
+      Registro.erro('Arquivo não apagado: ${e.msg}');
+    }
+  }
+
+  Future<void> apagarJogo(String id, String arquivo, String? capa) async {
+    await apagarPublicacao(id, capa);
+    await _apagarArquivo('jogos', arquivo);
+  }
+
+  /// Descarrega um jogo e so o aceita se for mesmo o arquivo que o nome diz. [aoAndar]: de 0 a 1.
+  Future<Uint8List> descarregarJogo(String arquivo, void Function(double) aoAndar) async {
+    if (!_reArquivo.hasMatch(arquivo)) throw ErroNuvem('Este jogo tem um endereço estranho e não foi aberto.');
+    final b = BytesBuilder(copy: false);
+    try {
+      final r = await (await cliente.getUrl(Uri.parse('$pastaDosJogos$arquivo'))).close().timeout(const Duration(seconds: 20));
+      if (r.statusCode != 200) {
+        await r.drain<void>();
+        throw ErroNuvem(r.statusCode == 400 || r.statusCode == 404 ? 'O arquivo deste jogo já não existe.' : 'O jogo não chegou (${r.statusCode}). Tente de novo.');
+      }
+      await for (final p in r.timeout(const Duration(seconds: 25))) {
+        b.add(p);
+        if (b.length > limiteJogo) throw ErroNuvem('Este jogo passa do tamanho permitido.');
+        if (r.contentLength > 0) aoAndar(b.length / r.contentLength);
+      }
+    } on SocketException {
+      throw ErroNuvem('Sem internet.');
+    } on HttpException {
+      throw ErroNuvem('A ligação caiu. Tente de novo.');
+    } on TimeoutException {
+      throw ErroNuvem('Demorou demais. Tente de novo.');
+    }
+    final bytes = b.takeBytes();
+    if (sha256.convert(bytes).toString() != arquivo.substring(37, 101)) throw ErroNuvem('O jogo chegou estragado. Tente de novo.');
+    return bytes;
+  }
+
+  Future<void> joguei(String id) async {
+    if (!logado) return;
+    try {
+      await _req('POST', '/rest/v1/rpc/joguei', corpo: {'id_': id});
+    } on ErroNuvem {
+      // so conta quando ha internet
+    }
+  }
+
   // ------------------------------------------------------------ midia (Storage)
   static const _tiposMidia = {'image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/quicktime', 'video/webm'};
   static const limiteMidia = 50 * 1024 * 1024;
@@ -497,9 +622,9 @@ class Nuvem extends ChangeNotifier {
   }
 
   /// Ids dos posts que guardei, do mais novo para o mais antigo.
-  Future<List<String>> guardados() async {
+  Future<List<String>> guardados([String tipo = 'post']) async {
     if (!logado) return [];
-    final l = await _req('GET', '/rest/v1/curtidas?usuario=eq.$usuarioId&alvo_tipo=eq.post&tipo=eq.favorito&select=alvo_id&limit=60') as List;
+    final l = await _req('GET', '/rest/v1/curtidas?usuario=eq.$usuarioId&alvo_tipo=eq.$tipo&tipo=eq.favorito&select=alvo_id&limit=60') as List;
     return [for (final e in l) (e as Map)['alvo_id'] as String];
   }
 
@@ -571,10 +696,10 @@ class Nuvem extends ChangeNotifier {
     return {for (final e in l) (e as Map)['usuario'] as String: e['avatar'] as String?};
   }
 
-  /// Envia o PNG e passa a ser a foto do perfil. [arquivo] null = voltar para a padrao.
-  Future<String?> definirAvatar(File? arquivo) async {
+  /// Envia o PNG e passa a ser a foto do perfil. A foto do comeco (o passaro com ?) nao volta: o servidor recusa.
+  Future<String> definirAvatar(File arquivo) async {
     if (!logado) throw ErroNuvem('Entre na sua conta para trocar a foto.');
-    final url = arquivo == null ? null : await enviarMidia(arquivo);
+    final url = await enviarMidia(arquivo);
     await _req('PATCH', '/rest/v1/perfis?id=eq.$usuarioId', corpo: {'avatar': url}, extra: {'Prefer': 'return=minimal'});
     return url;
   }
@@ -639,6 +764,7 @@ class Nuvem extends ChangeNotifier {
       ler('bloqueios?usuario=eq.$eu'),
       ler('denuncias?autor=eq.$eu&select=alvo_tipo,motivo,texto,estado,criado_em'),
       ler('aceites?usuario=eq.$eu'),
+      ler('jogos?autor=eq.$eu'),
     ]);
     final u = l[0] as Map;
     return {
@@ -651,6 +777,7 @@ class Nuvem extends ChangeNotifier {
       'bloqueados': l[6],
       'denuncias': l[7],
       'regras_aceites': l[8],
+      'jogos': l[9],
     };
   }
 
@@ -674,11 +801,13 @@ class Nuvem extends ChangeNotifier {
   Future<void> apagarConta(String email, String? senha) async {
     if (senha != null) await _conferirSenha(email, senha);
     // Primeiro os arquivos: sem a conta, ja ninguem os podia apagar.
-    for (var volta = 0; volta < 50; volta++) {
-      final l = await _req('POST', '/storage/v1/object/list/midia', corpo: {'prefix': '$usuarioId/', 'limit': 100, 'offset': 0});
-      final nomes = [if (l is List) for (final e in l) '$usuarioId/${(e as Map)['name']}'];
-      if (nomes.isEmpty) break;
-      await _req('DELETE', '/storage/v1/object/midia', corpo: {'prefixes': nomes});
+    for (final balde in const ['midia', 'jogos']) {
+      for (var volta = 0; volta < 50; volta++) {
+        final l = await _req('POST', '/storage/v1/object/list/$balde', corpo: {'prefix': '$usuarioId/', 'limit': 100, 'offset': 0});
+        final nomes = [if (l is List) for (final e in l) '$usuarioId/${(e as Map)['name']}'];
+        if (nomes.isEmpty) break;
+        await _req('DELETE', '/storage/v1/object/$balde', corpo: {'prefixes': nomes});
+      }
     }
     await _req('POST', '/rest/v1/rpc/apagar_conta', corpo: const <String, Object>{});
     _limpar();

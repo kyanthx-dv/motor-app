@@ -11,13 +11,14 @@ import 'desenho_nucleo.dart';
 import 'desenhos.dart';
 import 'icones.dart';
 import 'novo_post.dart';
+import 'publicar.dart';
 import 'pecas.dart';
 import 'posts.dart';
 import 'nuvem.dart';
 import 'registro.dart';
 import 'tema.dart';
 
-/// A secao Criar. Por agora desenhos e posts; os jogos entram com o editor de jogos.
+/// A secao Criar: jogos, desenhos e posts.
 class Criar extends StatefulWidget {
   const Criar({super.key});
 
@@ -62,6 +63,8 @@ class _CriarState extends State<Criar> {
           Row(children: [
             Expanded(child: Semantics(header: true, child: Text('Criar', style: titulo(largo ? 32 : 25)))),
             if (largo) ...[
+              Botao('Os seus jogos', icone: Ic.controle, principal: false, altura: 48, aoTocar: () => meusJogos(context)),
+              const SizedBox(width: 12),
               Botao('Novo post', icone: Ic.comentar, principal: false, altura: 48, aoTocar: () => novoPost(context)),
               const SizedBox(width: 12),
               Botao('Novo desenho', icone: Ic.lapis, altura: 48, aoTocar: novo),
@@ -69,6 +72,7 @@ class _CriarState extends State<Criar> {
           ]),
           const SizedBox(height: 16),
           if (!largo) ...[
+            _opcao(context, Ic.controle, 'Jogos', 'Publicar e cuidar dos seus jogos', () => meusJogos(context)),
             _opcao(context, Ic.lapis, 'Desenho', 'Personagens, objetos e fundos', novo),
             _opcao(context, Ic.comentar, 'Post', 'Mostre o que está fazendo', () => novoPost(context)),
             const SizedBox(height: 12),

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'cartoes.dart';
 import 'config.dart';
 import 'icones.dart';
+import 'jogos.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'posts.dart';
@@ -26,7 +27,7 @@ const _motivos = {
   'outro': 'Outra coisa',
 };
 
-/// [tipo]: post, comentario ou perfil. [oque]: como se diz na frase ("este post").
+/// [tipo]: post, jogo, comentario ou perfil. [oque]: como se diz na frase ("este post").
 Future<void> denunciar(BuildContext context, String tipo, String id, String oque) async {
   if (!comConta(context, 'denunciar')) return;
   final foi = await folha<bool>(context, 'Denunciar $oque', (_) => _Pedido(tipo: tipo, id: id, motivos: _motivos, aviso_: 'Só a equipe da Veyra vê. A outra pessoa não sabe quem denunciou.'));
@@ -111,11 +112,12 @@ class _PedidoState extends State<_Pedido> {
 /// Pergunta e bloqueia. true = ficou bloqueada.
 Future<bool> bloquearPessoa(BuildContext context, String id, String usuario) async {
   if (!comConta(context, 'bloquear')) return false;
-  if (!await confirmar(context, 'Bloquear @$usuario?', 'Você deixa de ver os posts e comentários desta pessoa, e ela não pode comentar, curtir nem seguir você. Ela não é avisada. Pode desfazer em Configurações.', 'Bloquear') || !context.mounted) return false;
+  if (!await confirmar(context, 'Bloquear @$usuario?', 'Você deixa de ver os jogos, posts e comentários desta pessoa, e ela não pode comentar, curtir nem seguir você. Ela não é avisada. Pode desfazer em Configurações.', 'Bloquear') || !context.mounted) return false;
   final deu = await tentar(context, () => Nuvem.i.bloquear(id, true));
   if (deu) {
     Posts.i.sigo.remove(id);
     Posts.i.carregar();
+    Jogos.i.carregar();
     if (context.mounted) aviso(context, '@$usuario foi bloqueada.');
   }
   return deu;
@@ -168,6 +170,7 @@ class _BloqueadosState extends State<Bloqueados> {
                               Botao('Desbloquear', principal: false, altura: 44, aoTocar: () async {
                                 if (!await tentar(context, () => Nuvem.i.bloquear(g['id'] as String, false))) return;
                                 Posts.i.carregar();
+                                Jogos.i.carregar();
                                 _ler();
                               }),
                             ]),
@@ -234,7 +237,7 @@ class _SeusDadosState extends State<SeusDados> {
                     decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)),
                     child: Column(children: [
                       linha('E-mail', '${(d['conta'] as Map)['email'] ?? ''}'),
-                      for (final (n, k) in const [('Posts', 'posts'), ('Comentários', 'comentarios'), ('Curtidas e guardados', 'curtidas_e_guardados'), ('Pessoas que segue', 'quem_sigo'), ('Pessoas bloqueadas', 'bloqueados'), ('Denúncias e pedidos', 'denuncias')]) linha(n, '${(d[k] as List).length}'),
+                      for (final (n, k) in const [('Posts', 'posts'), ('Jogos', 'jogos'), ('Comentários', 'comentarios'), ('Curtidas e guardados', 'curtidas_e_guardados'), ('Pessoas que segue', 'quem_sigo'), ('Pessoas bloqueadas', 'bloqueados'), ('Denúncias e pedidos', 'denuncias')]) linha(n, '${(d[k] as List).length}'),
                     ]),
                   ),
                   const SizedBox(height: 16),
@@ -242,7 +245,7 @@ class _SeusDadosState extends State<SeusDados> {
                   const SizedBox(height: 36),
                   Text('Apagar a conta', style: titulo(20)),
                   const SizedBox(height: 4),
-                  Text('Apaga o perfil, os posts, os comentários e os arquivos que enviou. Não dá para desfazer. Os desenhos ficam no aparelho.', style: apagado.copyWith(height: 1.4)),
+                  Text('Apaga o perfil, os posts, os jogos, os comentários e os arquivos que enviou. Não dá para desfazer. Os desenhos ficam no aparelho.', style: apagado.copyWith(height: 1.4)),
                   const SizedBox(height: 14),
                   Align(alignment: Alignment.centerLeft, child: TextButton.icon(style: TextButton.styleFrom(foregroundColor: Cores.erro, backgroundColor: Cores.cartao, padding: const EdgeInsets.symmetric(horizontal: 18)), onPressed: () => folha<void>(context, 'Apagar a conta', (_) => const _Apagar()), icon: Icone(Ic.lixo, tamanho: 20, cor: Cores.erro), label: const Text('Apagar a minha conta'))),
                 ]),

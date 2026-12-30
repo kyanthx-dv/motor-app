@@ -33,7 +33,6 @@ bool comConta(BuildContext c, String para) {
   return false;
 }
 
-bool comContaParaVer(BuildContext c) => comConta(c, 'ver as notificações');
 void entrarNaConta(BuildContext c) => abrir<void>(c, const Entrar());
 
 void abrirPost(BuildContext c, Post p) => abrir<void>(c, PostTela(p));

@@ -177,7 +177,7 @@ class _BotaoState extends State<Botao> {
   }
 }
 
-/// Foto do perfil, sempre redonda. Sem foto, o passaro numa cor que depende do nome.
+/// Foto do perfil, sempre redonda. Sem foto, o passaro com um ? no lugar da cara, numa cor que depende do nome.
 class Foto extends StatelessWidget {
   const Foto(this.usuario, this.url, {super.key, this.tamanho = 40});
   final String usuario;
@@ -186,7 +186,7 @@ class Foto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final guest = CustomPaint(size: Size.square(tamanho), painter: PintaPassaro(Passaro.fundoDe(usuario)));
+    final guest = CustomPaint(size: Size.square(tamanho), painter: PintaPassaro(Passaro.fundoDe(usuario), semCara: true));
     return ClipOval(
       child: SizedBox.square(
         dimension: tamanho,

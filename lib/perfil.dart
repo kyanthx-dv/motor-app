@@ -12,10 +12,13 @@ import 'casca.dart';
 import 'config.dart';
 import 'desenhos.dart';
 import 'icones.dart';
+import 'jogo.dart';
+import 'jogos.dart';
 import 'novo_post.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'posts.dart';
+import 'publicar.dart';
 import 'privacidade.dart';
 import 'tema.dart';
 
@@ -63,6 +66,7 @@ class _CorpoState extends State<_Corpo> {
   bool _carregando = true;
   String? _erro;
   List<Post>? _visto;
+  List<Jogo> _jogos = [];
 
   @override
   void initState() {
@@ -88,9 +92,10 @@ class _CorpoState extends State<_Corpo> {
   Future<void> _contarGuardados() async {
     if (!widget.meu) return;
     try {
-      final n = (await Nuvem.i.guardados()).length;
+      final (a, b) = await (Nuvem.i.guardados(), Nuvem.i.guardados('jogo')).wait;
+      final n = a.length + b.length;
       if (mounted) setState(() => _guardados = n);
-    } on ErroNuvem {
+    } catch (_) {
       // sem internet fica sem o numero
     }
   }
@@ -108,7 +113,7 @@ class _CorpoState extends State<_Corpo> {
       final p = await Nuvem.i.perfil(widget.usuario);
       if (p == null) throw ErroNuvem('Este perfil não existe mais.');
       final id = p['id'] as String;
-      final ((a, b), l, bloq) = await (Nuvem.i.contarSeguidores(id), Posts.i.buscar('autor=eq.$id'), widget.meu ? Future.value(const <Map<String, dynamic>>[]) : Nuvem.i.bloqueados()).wait;
+      final ((a, b), l, bloq, jogos) = await (Nuvem.i.contarSeguidores(id), Posts.i.buscar('autor=eq.$id'), widget.meu ? Future.value(const <Map<String, dynamic>>[]) : Nuvem.i.bloqueados(), Jogos.i.buscar('autor=eq.$id&publico=is.true&retirado=is.false')).wait;
       if (!mounted) return;
       setState(() {
         _p = p;
@@ -116,12 +121,13 @@ class _CorpoState extends State<_Corpo> {
         _seguindo = b;
         _bloqueado = bloq.any((x) => x['id'] == id);
         _posts = l;
+        _jogos = jogos;
         _erro = null;
         _carregando = false;
       });
       if (Posts.i.fotos[widget.usuario] != p['avatar'] || !Posts.i.fotos.containsKey(widget.usuario)) Posts.i.trocouFoto(widget.usuario, p['avatar'] as String?);
-    } on ParallelWaitError<Object?, (AsyncError?, AsyncError?, AsyncError?)> catch (e) {
-      final x = (e.errors.$1 ?? e.errors.$2 ?? e.errors.$3)?.error;
+    } on ParallelWaitError<Object?, (AsyncError?, AsyncError?, AsyncError?, AsyncError?)> catch (e) {
+      final x = (e.errors.$1 ?? e.errors.$2 ?? e.errors.$3 ?? e.errors.$4)?.error;
       _falhar(x is ErroNuvem ? x.msg : 'Algo deu errado.');
     } on ErroNuvem catch (e) {
       _falhar(e.msg);
@@ -224,7 +230,7 @@ class _CorpoState extends State<_Corpo> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(curto(n), style: titulo(21)), Text(t, style: TextStyle(fontSize: 14, color: Cores.texto2))]),
         );
     final m = largo ? 36.0 : 18.0, foto = largo ? 128.0 : 96.0, capa = largo ? 280.0 : 226.0 + alto;
-    final l = switch (_aba) { 1 => _posts.where((x) => !x.video && x.midia != null).toList(), 2 => _posts.where((x) => x.video).toList(), _ => _posts };
+    final l = switch (_aba) { 1 => const <Post>[], 2 => _posts.where((x) => !x.video && x.midia != null).toList(), 3 => _posts.where((x) => x.video).toList(), _ => _posts };
     final botao = widget.meu
         ? Botao('Editar perfil', icone: Ic.lapis, principal: false, altura: 48, aoTocar: () async {
             if (await abrir<bool>(context, EditarPerfil(p)) == true) _carregar();
@@ -289,15 +295,20 @@ class _CorpoState extends State<_Corpo> {
             ]),
           ),
         ),
-        Abas(const ['Tudo', 'Imagens', 'Vídeos'], _aba, (n) => setState(() => _aba = n), margem: m),
+        Abas(const ['Tudo', 'Jogos', 'Imagens', 'Vídeos'], _aba, (n) => setState(() => _aba = n), margem: m),
         Padding(
           padding: EdgeInsets.fromLTRB(m, 18, m, 0),
           child: _bloqueado
-              ? Vazio(titulo_: 'Você bloqueou esta pessoa', texto: 'Os posts dela não aparecem para você.')
+              ? Vazio(titulo_: 'Você bloqueou esta pessoa', texto: 'O que ela publica não aparece para você.')
+              : _aba <= 1 && _jogos.isNotEmpty
+                  ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      GradeJogos(_jogos),
+                      if (l.isNotEmpty) ...[const SizedBox(height: 26), Text('Posts', style: titulo(20)), const SizedBox(height: 12), Mural(l)],
+                    ])
               : l.isNotEmpty
                   ? Mural(l)
                   : widget.meu
-                      ? Vazio(titulo_: _aba == 0 ? 'Você ainda não publicou' : 'Nada por aqui', texto: 'Mostre o que está criando.', acao: 'Publicar', aoTocar: () => novoPost(context))
+                      ? Vazio(titulo_: _aba == 0 ? 'Você ainda não publicou' : 'Nada por aqui', texto: 'Mostre o que está criando.', acao: _aba == 1 ? 'Publicar um jogo' : 'Publicar', aoTocar: () => _aba == 1 ? meusJogos(context) : novoPost(context))
                       : const Vazio(titulo_: 'Nada por aqui', texto: 'Esta pessoa ainda não publicou nada disto.'),
         ),
       ]),
@@ -323,6 +334,7 @@ class _Guardados extends StatefulWidget {
 
 class _GuardadosState extends State<_Guardados> {
   List<Post>? _l;
+  List<Jogo> _jogos = [];
   String? _erro;
 
   @override
@@ -334,8 +346,11 @@ class _GuardadosState extends State<_Guardados> {
   Future<void> _ler() async {
     setState(() => _erro = null);
     try {
-      final l = await Posts.i.guardados();
-      if (mounted) setState(() => _l = l);
+      final j = await Jogos.i.guardados(), l = await Posts.i.guardados();
+      if (mounted) setState(() {
+          _l = l;
+          _jogos = j;
+        });
     } on ErroNuvem catch (e) {
       if (mounted) setState(() => _erro = e.msg);
     }
@@ -347,9 +362,9 @@ class _GuardadosState extends State<_Guardados> {
         largura: 1100,
         child: _erro != null
             ? Falhou(_erro!, deNovo: _ler)
-            : _l != null && _l!.isEmpty
-                ? const Vazio(titulo_: 'Nada guardado', texto: 'Toque em Guardar num post para o ver aqui. Só você vê esta lista.')
-                : ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 32), children: [_l == null ? const MuralVazio() : Mural(_l!)]),
+            : _l != null && _l!.isEmpty && _jogos.isEmpty
+                ? const Vazio(titulo_: 'Nada guardado', texto: 'Toque em Guardar num post ou num jogo para o ver aqui. Só você vê esta lista.')
+                : ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 32), children: [if (_jogos.isNotEmpty) ...[Text('Jogos', style: titulo(20)), const SizedBox(height: 12), GradeJogos(_jogos), const SizedBox(height: 28), if (_l!.isNotEmpty) ...[Text('Posts', style: titulo(20)), const SizedBox(height: 12)]], _l == null ? const MuralVazio() : Mural(_l!)]),
       );
 }
 
@@ -415,7 +430,7 @@ class _EditarPerfilState extends State<EditarPerfil> {
     if (mounted) setState(() => _ocupado = false);
   }
 
-  Future<void> _guardarFoto(File? f) async {
+  Future<void> _guardarFoto(File f) async {
     if (!mounted) return;
     setState(() => _ocupado = true);
     await tentar(context, () async {

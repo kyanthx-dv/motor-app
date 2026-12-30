@@ -4,6 +4,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/material.dart';
 
 import 'abertura.dart';
+import 'jogos.dart';
 import 'nuvem.dart';
 import 'posts.dart';
 import 'prefs.dart';
@@ -24,6 +25,7 @@ Future<void> main() async {
 Future<void> _preparar() async {
   await Nuvem.i.carregar();
   unawaited(Posts.i.abrir());
+  unawaited(Jogos.i.abrir());
 }
 
 class VeyraApp extends StatefulWidget {

@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'avisos.dart';
-import 'cartoes.dart';
 import 'comunidade.dart';
 import 'config.dart';
 import 'criar.dart';
 import 'entrar.dart';
 import 'icones.dart';
 import 'inicio.dart';
+import 'jogos.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'perfil.dart';
@@ -44,7 +44,10 @@ class _CascaState extends State<Casca> {
     // Depois deste quadro: a lista avisa as telas, e nao pode avisar enquanto elas se montam.
     // Se a abertura ja comecou a carregar, aproveita-se esse pedido.
     WidgetsBinding.instance.addPostFrameCallback((_) => pedirRegras(context));
-    Future<void>.microtask(() => Posts.i.carregando || Posts.i.carregou ? null : Posts.i.abrir());
+    Future<void>.microtask(() {
+      if (!Posts.i.carregando && !Posts.i.carregou) Posts.i.abrir();
+      if (!Jogos.i.carregando && !Jogos.i.carregou) Jogos.i.abrir();
+    });
   }
 
   void _ir(int n) => setState(() {
@@ -148,7 +151,7 @@ class _Lateral extends StatelessWidget {
               conta: n,
               ligado: aba == Casca.avisos,
               aoTocar: () {
-                if (comContaParaVer(context)) ir(Casca.avisos);
+                ir(Casca.avisos);
               },
             ),
           ),

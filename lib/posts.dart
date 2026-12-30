@@ -10,7 +10,8 @@ import 'registro.dart';
 
 class Post {
   Post(Map<String, dynamic> r)
-      : id = r['id'] as String,
+      : tipo = r['tipo'] == 'jogo' ? 'jogo' : 'post',
+        id = r['id'] as String,
         autorId = r['autor'] as String,
         autor = (r['autor_usuario'] as String?) ?? '?',
         titulo = r['titulo'] as String,
@@ -22,6 +23,8 @@ class Post {
         curtidas = (r['curtidas'] as num?)?.toInt() ?? 0,
         comentarios = (r['comentarios'] as num?)?.toInt() ?? 0;
 
+  /// post ou jogo: e com ele que se curte, comenta e denuncia.
+  final String tipo;
   final String id, autorId, autor, titulo, texto;
   final bool video;
   final String? midia;
@@ -139,15 +142,21 @@ class Posts extends ChangeNotifier {
 
   Future<List<Post>> _completar(List<Map<String, dynamic>> linhas) async {
     final l = [for (final r in linhas) Post(r)];
+    await completar(l);
+    return l;
+  }
+
+  /// As minhas curtidas e as fotos dos autores. [l]: todos do mesmo tipo.
+  Future<void> completar(List<Post> l) async {
+    if (l.isEmpty) return;
     final fotos = buscarFotos({for (final p in l) p.autor}).then<Object?>((_) => null, onError: (Object e) => e);
-    final minhas = await Nuvem.i.minhasMarcas('post', [for (final p in l) p.id]);
+    final minhas = await Nuvem.i.minhasMarcas(l.first.tipo, [for (final p in l) p.id]);
     for (final p in l) {
       p.curti = minhas['curtida']!.contains(p.id);
       p.guardei = minhas['favorito']!.contains(p.id);
     }
     final falha = await fotos;
-    if (falha != null) Registro.erro('Fotos dos autores: $falha'); // sem foto aparece a letra; os posts valem mais
-    return l;
+    if (falha != null) Registro.erro('Fotos dos autores: $falha'); // sem foto aparece o passaro; os posts valem mais
   }
 
   Future<void> buscarFotos(Set<String> nomes) async {
@@ -167,7 +176,7 @@ class Posts extends ChangeNotifier {
 
     virar();
     try {
-      await Nuvem.i.marcar('post', p.id, 'curtida', p.curti);
+      await Nuvem.i.marcar(p.tipo, p.id, 'curtida', p.curti);
     } on ErroNuvem {
       virar();
       rethrow;
@@ -182,7 +191,7 @@ class Posts extends ChangeNotifier {
 
     virar();
     try {
-      await Nuvem.i.marcar('post', p.id, 'favorito', p.guardei);
+      await Nuvem.i.marcar(p.tipo, p.id, 'favorito', p.guardei);
     } on ErroNuvem {
       virar();
       rethrow;

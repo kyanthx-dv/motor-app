@@ -87,6 +87,11 @@ class Ic {
   static const aviso = 'M12 4L21 20L3 20L12 4ZM12 10L12 14M12 17L12.01 17';
   static const abrir = 'M14 5L19 5L19 10M19 5L11 13M17 14L17 19L5 19L5 7L10 7';
   static const pausa = 'M8 5L8 19M16 5L16 19';
+  static const controle = 'M7 8L17 8C19.2 8 21 9.8 21 12L21 14C21 15.66 19.66 17 18 17C16.9 17 16 16.5 15.5 15.7L14.5 14L9.5 14L8.5 15.7C8 16.5 7.1 17 6 17C4.34 17 3 15.66 3 14L3 12C3 9.8 4.8 8 7 8ZM8 10L8 13M6.5 11.5L9.5 11.5M16 11.5L16.01 11.5';
+  static const cubo = 'M4 7L12 3L20 7L20 17L12 21L4 17L4 7ZM4 7L12 11L20 7M12 11L12 21';
+  static const globo = 'M12 20C16.42 20 20 16.42 20 12C20 7.58 16.42 4 12 4C7.58 4 4 7.58 4 12C4 16.42 7.58 20 12 20ZM4 12L20 12M12 4C15 7 15 17 12 20C9 17 9 7 12 4Z';
+  static const elo = 'M9.5 14.5L14.5 9.5M11 7L13.5 4.5C15.16 2.84 17.84 2.84 19.5 4.5C21.16 6.16 21.16 8.84 19.5 10.5L17 13M13 17L10.5 19.5C8.84 21.16 6.16 21.16 4.5 19.5C2.84 17.84 2.84 15.16 4.5 13.5L7 11';
+  static const compartilhar = 'M12 15L12 4M8 7.5L12 4L16 7.5M5 12L5 20L19 20L19 12';
   static const copiar = 'M9 9L20 9L20 20L9 20L9 9ZM15 9L15 4L4 4L4 15L9 15';
 }
 
@@ -142,12 +147,19 @@ class Passaro {
     ('M76 42C84 42 91 46 93 52C86 57 79 58 72 56C75 51 76 47 76 42Z', 0xFF6BE8BB),
   ].map((x) => (caminhoSvg(x.$1), Color(x.$2))).toList();
 
-  static void pintar(Canvas c, double lado, Color fundo) {
+  static final _pergunta = caminhoSvg('M51 53.1Q49.3 53.1 48.6 52.6Q47.8 52.1 47.7 51.4Q47.5 50.6 47.5 49.8L47.5 48Q47.5 46.6 48 45.8Q48.6 45 49.4 44.4Q50.3 43.9 51.2 43.5Q52.2 43.1 53 42.6Q53.9 42.1 54.4 41.4Q55 40.6 55 39.3Q55 37.5 53.9 36.5Q52.9 35.6 50.7 35.6Q49.7 35.6 49 35.9Q48.2 36.2 47.8 36.6Q47.3 37.1 47.1 37.6Q46.7 38.8 46.2 39.5Q45.6 40.2 44.8 40.4Q44 40.5 42.7 40Q41.3 39.5 40.7 38.9Q40 38.4 40 37.6Q39.9 36.9 40.3 35.7Q40.4 35.3 40.8 34.5Q41.2 33.6 41.9 32.7Q42.6 31.7 43.8 30.8Q45 29.9 46.7 29.2Q48.4 28.6 50.7 28.6Q54 28.6 56.5 30Q59 31.4 60.4 33.8Q61.8 36.1 61.8 39.2Q61.8 41.2 61.2 42.8Q60.6 44.3 59.7 45.4Q58.7 46.5 57.7 47.2Q56.6 47.8 55.7 48.2Q54.8 48.6 54.2 48.8L54.6 48.1L54.6 50.1Q54.6 50.9 54.4 51.6Q54.2 52.3 53.4 52.7Q52.7 53.1 51 53.1ZM50.9 64.5Q48.4 64.5 47.6 63.5Q46.8 62.6 46.8 60.4Q46.8 59.5 47 58.5Q47.2 57.5 48 57Q48.9 56.4 50.9 56.4Q53.5 56.4 54.2 57.3Q55 58.2 55 60.5Q55 61.4 54.9 62.3Q54.7 63.2 53.8 63.9Q52.9 64.5 50.9 64.5Z');
+
+  /// [semCara]: a foto de quem ainda nao escolheu a sua, com um ? no lugar da cara.
+  static void pintar(Canvas c, double lado, Color fundo, {bool semCara = false}) {
     c.save();
     c.scale(lado / 96);
     c.drawRect(const Rect.fromLTWH(0, 0, 96, 96), Paint()..color = fundo);
-    for (final (p, cor) in _pecas) {
+    for (final (p, cor) in _pecas.take(semCara ? 4 : 5)) {
       c.drawPath(p, Paint()..color = cor);
+    }
+    if (semCara) {
+      c.drawPath(_pergunta, Paint()..color = Colors.white);
+      return c.restore();
     }
     c.drawOval(Rect.fromCenter(center: const Offset(60, 44), width: 14.4, height: 20), Paint()..color = Colors.white);
     c.drawOval(Rect.fromCenter(center: const Offset(62.2, 45.5), width: 7.2, height: 11.2), Paint()..color = const Color(0xFF0E1B36));
@@ -157,12 +169,13 @@ class Passaro {
 }
 
 class PintaPassaro extends CustomPainter {
-  const PintaPassaro(this.fundo);
+  const PintaPassaro(this.fundo, {this.semCara = false});
   final Color fundo;
+  final bool semCara;
 
   @override
-  void paint(Canvas c, Size s) => Passaro.pintar(c, s.width, fundo);
+  void paint(Canvas c, Size s) => Passaro.pintar(c, s.width, fundo, semCara: semCara);
 
   @override
-  bool shouldRepaint(PintaPassaro o) => o.fundo != fundo;
+  bool shouldRepaint(PintaPassaro o) => o.fundo != fundo || o.semCara != semCara;
 }
