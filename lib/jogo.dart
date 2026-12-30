@@ -50,7 +50,7 @@ class _BotaoJogarState extends State<BotaoJogar> {
       if (!mounted) return; // saiu da tela enquanto descarregava: o jogo nao salta para a frente
       setState(() => _aberto = true);
       unawaited(Jogos.i.joguei(j));
-      unawaited(Nuvem.i.joguei(j.id));
+      unawaited(Nuvem.i.contar('joguei', j.id));
       await Motor.abrir(arquivo: f, nome: j.titulo, id: j.id, vertical: j.vertical, convite: j.convite);
     });
     if (mounted) {
@@ -94,6 +94,7 @@ class _JogoTelaState extends State<JogoTela> {
   void initState() {
     super.initState();
     _atualizar();
+    if (!_meu) unawaited(Nuvem.i.contar('visitei', _j.id));
   }
 
   /// Quem abriu pode ter uma versao antiga guardada. Sem internet fica essa mesma.
@@ -145,6 +146,14 @@ class _JogoTelaState extends State<JogoTela> {
     }
   }
 
+  Future<void> _noAr(bool liga) async {
+    if (!liga && !await confirmar(context, 'Tirar do ar?', 'Ninguém consegue abrir nem baixar o jogo. As curtidas, os comentários e o código ficam, e você pode voltar a pôr no ar quando quiser.', 'Tirar do ar')) return;
+    if (!mounted || !await tentar(context, () => Nuvem.i.mudarJogo(_j.id, noAr: liga))) return;
+    unawaited(Jogos.i.carregar());
+    await _atualizar();
+    if (mounted) aviso(context, liga ? 'O jogo está no ar outra vez.' : 'O jogo saiu do ar.');
+  }
+
   void _opcoes() {
     folha<void>(context, _j.titulo, (d) {
       Widget o(String icone, String nome, VoidCallback f, {String? valor, bool perigo = false}) => LinhaMenu(icone, nome, valor: valor, margem: 2, cor: perigo ? Cores.erro : null, aoTocar: () {
@@ -160,9 +169,10 @@ class _JogoTelaState extends State<JogoTela> {
         o(Ic.baixar, 'Jogar sem internet', _semInternet, valor: _j.megas),
         if (_j.modelo) o(Ic.cubo, 'Usar como modelo', () => usarModelo(context, _j)),
         o(Ic.lixo, 'Apagar dados salvos', _apagarDados),
-        if (_meu)
-          o(Ic.fechar, 'Apagar o jogo', _tirar, perigo: true)
-        else ...[
+        if (_meu) ...[
+          if (!_j.retirado) o(_j.noAr ? Ic.olhoFechado : Ic.olho, _j.noAr ? 'Tirar do ar' : 'Pôr no ar outra vez', () => _noAr(!_j.noAr)),
+          o(Ic.fechar, 'Apagar o jogo', _tirar, perigo: true),
+        ] else ...[
           o(Ic.bloquear, 'Bloquear @${_j.autor}', () async {
             if (await bloquearPessoa(context, _j.autorId, _j.autor) && mounted) {
               unawaited(Jogos.i.carregar());
@@ -203,7 +213,7 @@ class _JogoTelaState extends State<JogoTela> {
           Text(_j.titulo, style: titulo(30)),
           const SizedBox(height: 8),
           Row(children: [
-            Flexible(
+            Expanded(
               child: Toque(
                 aoTocar: () => abrirPerfil(context, _j.autor),
                 nome: 'Perfil de @${_j.autor}',
@@ -211,8 +221,10 @@ class _JogoTelaState extends State<JogoTela> {
               ),
             ),
             const SizedBox(width: 12),
-            Text(_j.jogadas == 1 ? '1 pessoa jogou' : '${curto(_j.jogadas)} jogaram', style: apagado),
+            BotaoSeguir(id: _j.autorId, usuario: _j.autor, altura: 40),
           ]),
+          const SizedBox(height: 10),
+          Text('${_j.jogadas == 1 ? '1 pessoa jogou' : '${curto(_j.jogadas)} jogaram'}, ${_j.visitas == 1 ? '1 visita' : '${curto(_j.visitas)} visitas'}', style: apagado),
           const SizedBox(height: 18),
           if (_saiu || _j.retirado)
             Container(
@@ -221,6 +233,7 @@ class _JogoTelaState extends State<JogoTela> {
               child: Row(children: [const Icone(Ic.aviso, cor: Cores.ambar), const SizedBox(width: 12), Expanded(child: Text(_j.retirado ? 'Este jogo foi retirado pela moderação.' : 'Este jogo já não está na Veyra.'))]),
             )
           else ...[
+            if (!_j.noAr) Padding(padding: const EdgeInsets.only(bottom: 14), child: Row(children: [const Icone(Ic.olhoFechado, cor: Cores.ambar), const SizedBox(width: 12), const Expanded(child: Text('Fora do ar. Só você consegue abrir.'))])),
             BotaoJogar(_j, key: ValueKey(_j.arquivo)),
             if (_j.modelo) ...[const SizedBox(height: 12), Botao('Usar este modelo', icone: Ic.cubo, principal: false, aoTocar: () => usarModelo(context, _j))],
           ],
@@ -235,6 +248,18 @@ class _JogoTelaState extends State<JogoTela> {
             ]),
           ),
           if (_j.texto.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: SelectableText(_j.texto, style: const TextStyle(fontSize: 16, height: 1.5))),
+          if (_j.novidades.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(top: 18),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(14)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('O que há de novo', style: titulo(17)),
+                Text('Versão ${_j.versao}, ${haQuanto(_j.atualizado)}', style: TextStyle(fontSize: 14, color: Cores.texto2)),
+                const SizedBox(height: 8),
+                SelectableText(_j.novidades, style: const TextStyle(height: 1.45)),
+              ]),
+            ),
           if (_j.base != null) ...[const SizedBox(height: 18), _Origem(_j)],
           const SizedBox(height: 20),
           _dado('Funciona em', 'PC e celular, ${_j.vertical ? 'em pé' : 'deitado'}'),
@@ -461,7 +486,7 @@ class _ListaJogosState extends State<ListaJogos> {
       _erro = null;
     });
     try {
-      final l = widget.modelos ? await Jogos.i.osModelos(usados: _aba == 0) : await Jogos.i.buscar('publico=is.true&retirado=is.false', ordem: _aba == 0 ? 'atualizado_em.desc' : 'jogadas.desc');
+      final l = widget.modelos ? await Jogos.i.osModelos(usados: _aba == 0) : await Jogos.i.buscar('publico=is.true&no_ar=is.true&retirado=is.false', ordem: _aba == 0 ? 'atualizado_em.desc' : 'jogadas.desc');
       if (mounted && vez == _vez) setState(() => _l = l);
     } on ErroNuvem catch (e) {
       if (mounted && vez == _vez) setState(() => _erro = e.msg);

@@ -57,6 +57,9 @@ class Servidor {
         'orientacao': 'horizontal',
         'versao': 3,
         'jogadas': jogadas,
+        'visitas': jogadas * 2,
+        'no_ar': true,
+        'novidades': jogadas > 100 ? 'A lanterna agora falha quando chove.\nHá um lobo novo na fase 3.' : '',
         'usos': usos,
         'atualizado_em': DateTime.now().subtract(Duration(hours: horas)).toIso8601String(),
       };

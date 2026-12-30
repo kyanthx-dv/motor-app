@@ -105,7 +105,14 @@ class _ComentariosState extends State<Comentarios> {
           const SizedBox(width: 11),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text.rich(TextSpan(text: '@${c.autor}  ', style: forte, children: [TextSpan(text: haQuanto(c.quando), style: TextStyle(fontWeight: FontWeight.w400, fontSize: 13, color: Cores.texto2))])),
+              Text.rich(TextSpan(text: '@${c.autor}  ', style: forte, children: [
+                if (c.autor == widget.p.autor)
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Container(margin: const EdgeInsets.only(right: 8), padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1), decoration: BoxDecoration(color: Cores.mentaFundo, borderRadius: BorderRadius.circular(6)), child: Text('Autor', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Cores.menta))),
+                  ),
+                TextSpan(text: haQuanto(c.quando), style: TextStyle(fontWeight: FontWeight.w400, fontSize: 13, color: Cores.texto2)),
+              ])),
               Text(c.texto, style: const TextStyle(height: 1.4)),
               Row(children: [
                 _acao('Responder', 'Responder a @${c.autor}', () {

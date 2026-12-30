@@ -451,11 +451,11 @@ class Nuvem extends ChangeNotifier {
   static final _reArquivo = RegExp(r'^[0-9a-f-]{36}/[0-9a-f]{64}\.motor$');
 
   Future<List<Map<String, dynamic>>> jogos({String? filtro, String ordem = 'atualizado_em.desc', int limite = 40}) async {
-    final l = await _req('GET', '/rest/v1/jogos_feed?${filtro == null ? 'publico=is.true&retirado=is.false' : filtro}&order=$ordem&limit=$limite', auth: logado) as List;
+    final l = await _req('GET', '/rest/v1/jogos_feed?${filtro == null ? 'publico=is.true&no_ar=is.true&retirado=is.false' : filtro}&order=$ordem&limit=$limite', auth: logado) as List;
     return [for (final e in l) Map<String, dynamic>.from(e as Map)];
   }
 
-  Future<List<Map<String, dynamic>>> procurarJogos(String texto) => jogos(filtro: 'publico=is.true&retirado=is.false&titulo=ilike.${Uri.encodeQueryComponent('*${_limpo(texto)}*')}', limite: 20);
+  Future<List<Map<String, dynamic>>> procurarJogos(String texto) => jogos(filtro: 'publico=is.true&no_ar=is.true&retirado=is.false&titulo=ilike.${Uri.encodeQueryComponent('*${_limpo(texto)}*')}', limite: 20);
 
   static final reCodigo = RegExp(r'^[A-HJ-NP-Z2-9]{8}$');
 
@@ -466,7 +466,7 @@ class Nuvem extends ChangeNotifier {
   }
 
   /// Envia o arquivo e publica (ou atualiza [id]). Devolve o id do jogo.
-  Future<String> publicarJogo({String? id, required ArquivoJogo? arquivo, String? arquivoAtual, required String nome, required String descricao, required File? capa, String? capaAtual, required String orientacao, required bool publico, required bool modelo, String? base}) async {
+  Future<String> publicarJogo({String? id, required ArquivoJogo? arquivo, String? arquivoAtual, required String nome, required String descricao, required File? capa, String? capaAtual, required String orientacao, required bool publico, required bool modelo, String? base, String? novidades}) async {
     if (!logado) throw ErroNuvem('Entre na sua conta para publicar.');
     if (nome.trim().isEmpty) throw ErroNuvem('Dê um nome ao jogo.');
     if (capa == null && capaAtual == null) throw ErroNuvem('Escolha uma capa para o jogo.');
@@ -482,8 +482,12 @@ class Nuvem extends ChangeNotifier {
     }) as Map;
     // A versao de antes ja nao serve a ninguem.
     if (arquivoAtual != null && caminho != arquivoAtual) await _apagarArquivo('jogos', arquivoAtual);
+    if (novidades != null) await mudarJogo(r['id'] as String, novidades: novidades);
     return r['id'] as String;
   }
+
+  /// Tira do ar ou volta a por, e escreve o que ha de novo. O que for null fica como esta.
+  Future<void> mudarJogo(String id, {bool? noAr, String? novidades}) => _req('POST', '/rest/v1/rpc/mudar_jogo', corpo: {'id_': id, 'no_ar_': noAr, 'novidades_': novidades});
 
   Future<void> _enviarArquivoJogo(String caminho, List<int> bytes) async {
     await _renovarSeVencido();
@@ -559,10 +563,11 @@ class Nuvem extends ChangeNotifier {
     return bytes;
   }
 
-  Future<void> joguei(String id) async {
+  /// [oque]: joguei (uma vez por pessoa) ou visitei (uma vez por dia).
+  Future<void> contar(String oque, String id) async {
     if (!logado) return;
     try {
-      await _req('POST', '/rest/v1/rpc/joguei', corpo: {'id_': id});
+      await _req('POST', '/rest/v1/rpc/$oque', corpo: {'id_': id});
     } on ErroNuvem {
       // so conta quando ha internet
     }

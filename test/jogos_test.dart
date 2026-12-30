@@ -39,7 +39,7 @@ void main() {
     s.jogos = [
       Servidor.jogo(id1, Servidor.nia, 'nia', 'Vila dos gatos', texto: 'Ache os gatos perdidos.\nHá doze.', curtidas: 12, jogadas: 40),
       Servidor.jogo(id2, Servidor.zed, 'zed', 'Labirinto', texto: 'Um labirinto com chaves.', codigo: 'BBBB2222', modelo: true, usos: 74, horas: 90),
-      Servidor.jogo(id3, Servidor.eu, 'kyan', 'Segredo', codigo: 'CCCC3333', publico: false, base: id2, baseTitulo: 'Labirinto', baseAutor: 'zed'),
+      Servidor.jogo(id3, Servidor.eu, 'kyan', 'Segredo', m: '${Nuvem.pastaPublica}x.png', codigo: 'CCCC3333', publico: false, base: id2, baseTitulo: 'Labirinto', baseAutor: 'zed'),
     ];
   });
   tearDown(() async => Nuvem.i.sair());
@@ -175,6 +175,8 @@ void main() {
       Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
       await tela(t, Avisos(key: UniqueKey()), tam);
       expect(find.textContaining('curtiu o seu jogo', findRichText: true), findsOneWidget);
+      await t.ensureVisible(find.text('Seguidores'));
+      await passar(t, 2);
       await t.tap(find.text('Seguidores'));
       await passar(t);
       expect(find.textContaining('curtiu o seu jogo', findRichText: true), findsNothing);
@@ -192,6 +194,40 @@ void main() {
       }
     });
   }
+
+  testWidgets('tirar do ar e escrever o que ha de novo', (t) async {
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    await tela(t, JogoTela(Jogo(s.jogos[2])), cel);
+    await t.tap(find.byTooltip('Mais opções'));
+    await passar(t);
+    await t.tap(find.text('Tirar do ar'));
+    await passar(t);
+    s.jogos[2]['no_ar'] = false;
+    await t.tap(find.text('Tirar do ar').last);
+    await passar(t);
+    expect(s.pedidos.singleWhere((x) => x.$2.endsWith('rpc/mudar_jogo')).$3, {'id_': id3, 'no_ar_': false, 'novidades_': null});
+    expect(find.text('Fora do ar. Só você consegue abrir.'), findsOneWidget);
+    expect(s.pedidos.where((x) => x.$2.endsWith('rpc/visitei')), isEmpty); // o dono nao conta
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('os jogos exportados pelo editor aparecem para escolher', (t) async {
+    final a = {'cena.json': Uint8List.fromList(utf8.encode('{}'))};
+    File('${pasta.path}/prontos/Gruta.motor')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(fazerPacote(a));
+    Prontos.pastaNoTeste = Directory('${pasta.path}/prontos');
+    addTearDown(() => Prontos.pastaNoTeste = null);
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    await tela(t, const Publicar(), pc);
+    await t.tap(find.text('Escolher o jogo'));
+    await passar(t);
+    await t.tap(find.text('Gruta'));
+    await passar(t);
+    expect(find.text('Gruta.motor'), findsOneWidget);
+    expect(find.text('O jogo abre'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
 
   test('publicar envia o arquivo com o nome da soma, e um limite cheio explica-se', () async {
     Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');

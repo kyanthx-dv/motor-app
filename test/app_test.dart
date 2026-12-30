@@ -123,6 +123,7 @@ void main() {
       final x = s.pedidos.lastWhere((x) => x.$1 == 'POST' && x.$2.contains('comentarios'));
       expect(x.$3, containsPair('pai', 'c1'));
       expect(find.text('Obrigado'), findsOneWidget);
+      expect(find.text('Autor'), findsNothing); // o post e da nia: so ela leva a etiqueta
       expect(t.takeException(), isNull);
     });
   }
@@ -216,6 +217,7 @@ void main() {
       Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
       await tela(t, const SeusDados(), tam);
       expect(find.text('kyan@exemplo.cv'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('Apagar a minha conta'), 200, scrollable: find.byType(Scrollable).first);
       await t.ensureVisible(find.text('Apagar a minha conta'));
       await passar(t);
       await t.tap(find.text('Apagar a minha conta'));

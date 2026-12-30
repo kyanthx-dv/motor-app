@@ -24,6 +24,9 @@ class Jogo extends Post {
         tamanho = _n(linha['tamanho']),
         versao = _n(linha['versao']),
         jogadas = _n(linha['jogadas']),
+        visitas = _n(linha['visitas']),
+        noAr = linha['no_ar'] != false,
+        novidades = '${linha['novidades'] ?? ''}',
         usos = _n(linha['usos']),
         jogado = DateTime.tryParse('${linha['jogado_em']}'),
         atualizado = DateTime.tryParse('${linha['atualizado_em']}') ?? DateTime.now(),
@@ -34,9 +37,10 @@ class Jogo extends Post {
   /// Como veio do servidor: e assim que fica guardado no aparelho.
   final Map<String, dynamic> linha;
   final String codigo, arquivo;
-  final bool publico, modelo, retirado, vertical;
+  final bool publico, modelo, retirado, vertical, noAr;
+  final String novidades;
   final String? base, baseTitulo, baseAutor;
-  final int tamanho, versao, jogadas, usos;
+  final int tamanho, versao, jogadas, visitas, usos;
   final DateTime atualizado;
 
   /// Quando o joguei neste aparelho.
@@ -73,7 +77,7 @@ class Jogos extends ChangeNotifier {
 
   Future<Jogo?> porId(String id) async => (await buscar('id=eq.$id')).firstOrNull;
 
-  Future<List<Jogo>> osModelos({bool usados = false}) => buscar('publico=is.true&retirado=is.false&modelo=is.true', ordem: usados ? 'usos.desc' : 'atualizado_em.desc');
+  Future<List<Jogo>> osModelos({bool usados = false}) => buscar('publico=is.true&no_ar=is.true&retirado=is.false&modelo=is.true', ordem: usados ? 'usos.desc' : 'atualizado_em.desc');
 
   Future<List<Jogo>> guardados() async {
     final ids = await Nuvem.i.guardados('jogo');

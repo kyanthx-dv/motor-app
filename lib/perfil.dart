@@ -113,7 +113,7 @@ class _CorpoState extends State<_Corpo> {
       final p = await Nuvem.i.perfil(widget.usuario);
       if (p == null) throw ErroNuvem('Este perfil não existe mais.');
       final id = p['id'] as String;
-      final ((a, b), l, bloq, jogos) = await (Nuvem.i.contarSeguidores(id), Posts.i.buscar('autor=eq.$id'), widget.meu ? Future.value(const <Map<String, dynamic>>[]) : Nuvem.i.bloqueados(), Jogos.i.buscar('autor=eq.$id&publico=is.true&retirado=is.false')).wait;
+      final ((a, b), l, bloq, jogos) = await (Nuvem.i.contarSeguidores(id), Posts.i.buscar('autor=eq.$id'), widget.meu ? Future.value(const <Map<String, dynamic>>[]) : Nuvem.i.bloqueados(), Jogos.i.buscar('autor=eq.$id&publico=is.true&no_ar=is.true&retirado=is.false')).wait;
       if (!mounted) return;
       setState(() {
         _p = p;
