@@ -100,7 +100,8 @@ class Inicio extends StatelessWidget {
       builder: (context, _) {
         final g = Jogos.i;
         final destaque = g.novos.isEmpty ? null : g.novos.reduce((a, b) => _peso(b) > _peso(a) ? b : a);
-        final novos = g.novos.where((x) => x != destaque).take(largo ? 8 : 6).toList();
+        // Com poucos jogos o do topo aparece tambem na lista: sem isso o Inicio ficava vazio por baixo.
+        final novos = (g.novos.length > 4 ? g.novos.where((x) => x != destaque) : g.novos).take(largo ? 8 : 6).toList();
         final modelos = g.modelos.take(largo ? 3 : 4).toList();
         Widget tit(String t, {Widget? tudo}) => Padding(
               padding: EdgeInsets.fromLTRB(m, 0, m - 8, 6),
@@ -149,6 +150,21 @@ class Inicio extends StatelessWidget {
                       Padding(padding: EdgeInsets.symmetric(horizontal: m), child: GradeJogos(novos)),
                       const SizedBox(height: 26),
                     ],
+                    if (g.novos.length <= 4)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(m, 0, m, 26),
+                        child: Container(
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)),
+                          child: Row(children: [
+                            Image.asset('assets/voo.png', width: 64, excludeFromSemantics: true),
+                            const SizedBox(width: 16),
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('O próximo pode ser o seu', style: titulo(18)), Text('Exporte no editor e publique aqui.', style: apagado)])),
+                            const SizedBox(width: 10),
+                            BotaoIcone(Ic.mais, 'Publicar um jogo', aoTocar: () => meusJogos(context)),
+                          ]),
+                        ),
+                      ),
                     if (modelos.isNotEmpty) ...[
                       tit('Comece de um modelo', tudo: const ListaJogos(modelos: true)),
                       Padding(

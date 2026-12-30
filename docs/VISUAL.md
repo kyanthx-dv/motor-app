@@ -60,3 +60,10 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - Motor na app: `MOTOR_RUNTIME_REF` em `.github/workflows/apk.yml`. Etiqueta `emulador` no PR: abre um jogo a sério num Android de teste.
 - Servidor: `servidor/0.6.0.sql` e `servidor/0.6.0-b.sql`. O endereço dos arquivos está num só lugar, `Nuvem.pastaDosJogos`: mudar de armazenamento é mudar aí e em `_enviarArquivoJogo`.
 - Convite: ainda não há site, por isso partilha-se um código de 8 letras, que a busca abre.
+
+## 0.6.1
+- Windows: o jogo é desenhado dentro da janela da app (`janela.dart` acha o HWND, o player recebe `--dentro`). A tela de carregamento (`carregar_jogo.dart`) fica por trás até ao primeiro quadro.
+- Avisos na hora: `AoVivo`, em `nuvem.dart` (Supabase Realtime), com sondagem de 30 s por trás. Com a app fechada não chega nada: isso pede notificações do Android (Firebase), ainda por fazer.
+- As listas renovam-se ao voltar à app, ao mudar de aba e a cada 45 s, só com a tela no topo.
+- Folhas que sobem de baixo: usar `baseTapada`, senão a barra do Android tapa o fundo. Há um teste.
+- Servidor: `servidor/0.6.1.sql`.

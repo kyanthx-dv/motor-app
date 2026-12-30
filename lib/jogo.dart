@@ -5,6 +5,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'carregar_jogo.dart';
 import 'cartoes.dart';
 import 'comentarios.dart';
 import 'icones.dart';
@@ -24,52 +25,31 @@ void abrirJogo(BuildContext c, Jogo j) => abrir<void>(c, JogoTela(j));
 /// Um post ou um jogo, cada um na sua tela.
 void abrirPublicacao(BuildContext c, Post p) => p is Jogo ? abrirJogo(c, p) : abrirPost(c, p);
 
-/// Botao Jogar: descarrega o que faltar, com a percentagem, e abre o jogo.
+/// Botao Jogar: abre o jogo, com a tela de carregamento a frente.
 class BotaoJogar extends StatefulWidget {
-  const BotaoJogar(this.j, {super.key, this.altura = 54, this.principal = true, this.sobreImagem = false});
+  const BotaoJogar(this.j, {super.key, this.altura = 54, this.sobreImagem = false, this.aoVoltar});
   final Jogo j;
   final double altura;
-  final bool principal, sobreImagem;
+  final bool sobreImagem;
+  final VoidCallback? aoVoltar;
 
   @override
   State<BotaoJogar> createState() => _BotaoJogarState();
 }
 
 class _BotaoJogarState extends State<BotaoJogar> {
-  int? _por;
   bool _aberto = false;
 
   Future<void> _jogar() async {
-    final j = widget.j;
-    setState(() => _por = 0);
-    await tentar(context, () async {
-      final f = await Motor.obter(j.arquivo, (x) {
-        final p = (x * 100).floor().clamp(0, 100);
-        if (mounted && p != _por) setState(() => _por = p);
-      });
-      if (!mounted) return; // saiu da tela enquanto descarregava: o jogo nao salta para a frente
-      setState(() => _aberto = true);
-      unawaited(Jogos.i.joguei(j));
-      unawaited(Nuvem.i.contar('joguei', j.id));
-      await Motor.abrir(arquivo: f, nome: j.titulo, id: j.id, vertical: j.vertical, convite: j.convite);
-    });
-    if (mounted) {
-      setState(() {
-        _por = null;
-        _aberto = false;
-      });
-    }
+    if (_aberto) return; // dois toques seguidos abrem um jogo so
+    _aberto = true;
+    await jogar(context, widget.j);
+    _aberto = false;
+    if (mounted) widget.aoVoltar?.call();
   }
 
   @override
-  Widget build(BuildContext context) => Botao(
-        _aberto ? 'Aberto' : (_por == null ? 'Jogar' : 'Baixando $_por%'),
-        icone: Ic.tocar,
-        altura: widget.altura,
-        principal: widget.principal,
-        sobreImagem: widget.sobreImagem,
-        aoTocar: _por == null ? _jogar : null,
-      );
+  Widget build(BuildContext context) => Botao('Jogar', icone: Ic.tocar, altura: widget.altura, sobreImagem: widget.sobreImagem, aoTocar: _jogar);
 }
 
 Future<void> enviarConvite(BuildContext c, Jogo j) async {
@@ -234,7 +214,7 @@ class _JogoTelaState extends State<JogoTela> {
             )
           else ...[
             if (!_j.noAr) Padding(padding: const EdgeInsets.only(bottom: 14), child: Row(children: [const Icone(Ic.olhoFechado, cor: Cores.ambar), const SizedBox(width: 12), const Expanded(child: Text('Fora do ar. Só você consegue abrir.'))])),
-            BotaoJogar(_j, key: ValueKey(_j.arquivo)),
+            BotaoJogar(_j, key: ValueKey(_j.arquivo), aoVoltar: _atualizar),
             if (_j.modelo) ...[const SizedBox(height: 12), Botao('Usar este modelo', icone: Ic.cubo, principal: false, aoTocar: () => usarModelo(context, _j))],
           ],
           const SizedBox(height: 12),

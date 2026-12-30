@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -7,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:veyra/avisos.dart';
 import 'package:veyra/busca.dart';
+import 'package:veyra/carregar_jogo.dart';
 import 'package:veyra/casca.dart';
 import 'package:veyra/jogo.dart';
 import 'package:veyra/jogos.dart';
@@ -228,6 +230,38 @@ void main() {
     expect(find.text('O jogo abre'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('com um so jogo o Inicio nao fica vazio', (t) async {
+    s.jogos = [s.jogos.first];
+    await tela(t, const Casca(), cel);
+    expect(find.text('Novos'), findsOneWidget);
+    expect(find.byType(CartaoJogo), findsOneWidget);
+    expect(find.text('O próximo pode ser o seu'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  for (final (nome, tam) in [('pc', pc), ('celular', cel)]) {
+    testWidgets('tela de carregamento: percentagem, cancelar e erro ($nome)', (t) async {
+      final chega = Completer<File>();
+      late void Function(double) andar;
+      var abriu = false;
+      Widget w(Completer<File> c) => CarregarJogo(nome: 'Gruta', capa: const ColoredBox(color: Colors.teal), megas: '4,2 MB', obter: (a) { andar = a; return c.future; }, abrir: (_) async => abriu = true);
+      await tela(t, Builder(builder: (c) => TextButton(onPressed: () => abrir<void>(c, w(chega)), child: const Text('ir'))), tam);
+      await t.tap(find.text('ir'));
+      await passar(t);
+      expect(find.text('Carregando'), findsOneWidget);
+      andar(0.4);
+      await passar(t, 3);
+      expect(find.text('Carregando 40% de 4,2 MB'), findsOneWidget);
+      await t.tap(find.byTooltip('Cancelar'));
+      await passar(t);
+      expect(find.byType(CarregarJogo), findsNothing);
+      chega.complete(File('x'));
+      await passar(t);
+      expect(abriu, isFalse); // cancelado: o jogo nao salta para a frente
+      expect(t.takeException(), isNull);
+    });
+  }
 
   test('publicar envia o arquivo com o nome da soma, e um limite cheio explica-se', () async {
     Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');

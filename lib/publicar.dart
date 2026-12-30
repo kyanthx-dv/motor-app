@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'carregar_jogo.dart';
 import 'cartoes.dart';
 import 'icones.dart';
 import 'jogo.dart';
@@ -343,12 +344,19 @@ class _PublicarState extends State<Publicar> {
   Future<void> _testar() async {
     final a = _arquivo;
     if (a == null) return;
-    await tentar(context, () async {
-      final f = File('${(await getTemporaryDirectory()).path}/teste.motor');
-      await f.writeAsBytes(a.bytes, flush: true);
-      await Motor.apagarProgresso(_teste);
-      await Motor.abrir(arquivo: f, nome: _nome.text.trim().isEmpty ? 'Teste' : _nome.text.trim(), id: _teste, vertical: _conferido?.vertical ?? false, convite: 'Teste de um jogo por publicar');
-    });
+    final nome = _nome.text.trim().isEmpty ? 'Teste' : _nome.text.trim();
+    await testarJogo(
+      context,
+      nome: nome,
+      capa: _capa != null ? Image.file(_capa!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => ColoredBox(color: Cores.cartao)) : (_j != null ? CapaPost(_j, largura: 900) : ColoredBox(color: Cores.cartao, child: Center(child: Icone(Ic.controle, tamanho: 40, cor: Cores.texto2)))),
+      obter: () async {
+        final f = File('${(await getTemporaryDirectory()).path}/teste.motor');
+        await f.writeAsBytes(a.bytes, flush: true);
+        await Motor.apagarProgresso(_teste);
+        return f;
+      },
+      abrir: (f) => Motor.abrir(arquivo: f, nome: nome, id: _teste, vertical: _conferido?.vertical ?? false, convite: 'Teste de um jogo por publicar'),
+    );
   }
 
   Future<void> _publicar() async {

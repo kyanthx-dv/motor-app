@@ -15,6 +15,7 @@ import 'package:veyra/nuvem.dart';
 import 'package:veyra/paisagem.dart';
 import 'package:veyra/pecas.dart';
 import 'package:veyra/perfil.dart';
+import 'package:veyra/post.dart';
 import 'package:veyra/posts.dart';
 import 'package:veyra/prefs.dart';
 import 'package:veyra/privacidade.dart';
@@ -127,6 +128,62 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('apagar comentario: quem o escreveu e o dono do post', (t) async {
+    s.posts = exemplos();
+    s.comentarios = [
+      {'id': 'c1', 'pai': null, 'autor': Servidor.zed, 'texto': 'Ficou ótimo!', 'criado_em': DateTime.now().toIso8601String(), 'perfis': {'usuario': 'zed'}},
+      {'id': 'c2', 'pai': 'c1', 'autor': Servidor.eu, 'texto': 'Também acho', 'criado_em': DateTime.now().toIso8601String(), 'perfis': {'usuario': 'kyan'}},
+    ];
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    // O post e da nia: so apago o meu.
+    await tela(t, PostTela(Post(s.posts[0])), cel);
+    expect(find.text('Apagar'), findsOneWidget);
+    // O post e meu: apago os dois.
+    await tela(t, PostTela(Post(s.posts[2]), key: UniqueKey()), cel);
+    expect(find.text('Apagar'), findsNWidgets(2));
+    await t.tap(find.text('Apagar').first);
+    await passar(t);
+    expect(find.textContaining('As respostas a ele (1)'), findsOneWidget);
+    await t.tap(find.text('Apagar').last);
+    await passar(t);
+    expect(s.pedidos.where((x) => x.$1 == 'DELETE').single.$2, contains('id=eq.c1'));
+    expect(find.text('Ficou ótimo!'), findsNothing);
+    expect(find.text('Também acho'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a barra do Android nao tapa o fundo das folhas', (t) async {
+    t.view.padding = const FakeViewPadding(top: 30, bottom: 48);
+    t.view.viewPadding = const FakeViewPadding(top: 30, bottom: 48);
+    s.posts = [Servidor.post('p2', Servidor.zed, 'zed', 'Vídeo', video: true, m: '${Nuvem.pastaPublica}z/v.mp4')];
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    await tela(t, const Casca(aba: Casca.videos), cel);
+    await t.tap(find.bySemanticsLabel(RegExp('comentário', caseSensitive: false)).hitTestable().first);
+    await passar(t);
+    expect(t.getBottomLeft(find.bySemanticsLabel('Enviar comentário')).dy, lessThanOrEqualTo(cel.height - 48));
+    // Uma folha comum.
+    await tela(t, Builder(builder: (c) => TextButton(onPressed: () => folha<void>(c, 'Folha', (_) => const SizedBox(key: ValueKey('fundo'), height: 900)), child: const Text('abrir'))), cel);
+    await t.tap(find.text('abrir'));
+    await passar(t);
+    await t.drag(find.byKey(const ValueKey('fundo')), const Offset(0, -900));
+    await passar(t);
+    expect(t.getBottomLeft(find.byKey(const ValueKey('fundo'))).dy, lessThanOrEqualTo(cel.height - 48));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('as listas renovam-se sozinhas, mas nao a meio da leitura', (t) async {
+    s.posts = exemplos();
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    await tela(t, const Casca(aba: 1), cel);
+    int pedidos() => s.pedidos.where((x) => x.$2.contains('publicacoes_feed')).length;
+    final antes = pedidos();
+    Posts.i.lidoEm = DateTime.now().subtract(const Duration(minutes: 5));
+    await t.pump(const Duration(seconds: 46));
+    await passar(t);
+    expect(pedidos(), greaterThan(antes));
+    expect(t.takeException(), isNull);
+  });
 
   for (final (nome, tam) in [('pc', pc), ('celular', cel)]) {
     testWidgets('trocar o tema muda tudo e fica guardado ($nome)', (t) async {

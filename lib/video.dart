@@ -290,6 +290,6 @@ class _Folha extends StatelessWidget {
         useSafeArea: true,
         backgroundColor: Cores.fundo,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-        builder: (c) => Padding(padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom), child: SizedBox(height: MediaQuery.sizeOf(c).height * 0.66, child: Comentarios(p))),
+        builder: (c) => Padding(padding: EdgeInsets.only(bottom: baseTapada(c)), child: SizedBox(height: MediaQuery.sizeOf(c).height * 0.66, child: Comentarios(p))),
       );
 }

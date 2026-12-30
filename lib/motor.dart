@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'janela.dart';
 import 'nuvem.dart';
 import 'registro.dart';
 
@@ -93,17 +94,21 @@ class Motor {
       return;
     }
     if (_aberto != null) throw ErroNuvem('Já há um jogo aberto. Feche-o primeiro.');
+    // O jogo desenha-se dentro da janela da app e fecha com ela.
+    final janela = JanelaApp.achar();
     try {
-      final p = _aberto = await Process.start(_exe, ['--jogo', arquivo.path, '--app', nome, '--convite', convite, '--id-jogo', id, '--pasta-save', saves.path]);
+      final p = _aberto = await Process.start(_exe, ['--jogo', arquivo.path, '--app', nome, '--convite', convite, '--id-jogo', id, '--pasta-save', saves.path, if (janela != null) ...['--dentro', '$janela']]);
       unawaited(p.stdout.drain<void>());
       unawaited(p.stderr.drain<void>());
       final c = await p.exitCode;
       if (c == 3) throw ErroNuvem('O jogo travou e foi fechado.');
+      if (c != 0) throw ErroNuvem('O jogo falhou e foi fechado.');
     } on ProcessException catch (e) {
       Registro.erro('Abrir jogo: $e');
       throw ErroNuvem('O motor da Veyra não abriu. Reinstale a app.');
     } finally {
       _aberto = null;
+      if (janela != null) JanelaApp.retomar(janela);
     }
   }
 

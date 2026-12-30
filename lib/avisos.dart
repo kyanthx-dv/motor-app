@@ -28,6 +28,18 @@ class _AvisosState extends State<Avisos> {
   void initState() {
     super.initState();
     _carregar();
+    Nuvem.i.naoLidas.addListener(_chegou);
+  }
+
+  @override
+  void dispose() {
+    Nuvem.i.naoLidas.removeListener(_chegou);
+    super.dispose();
+  }
+
+  /// Chegou um aviso com a pagina aberta: aparece sem ter de sair e voltar.
+  void _chegou() {
+    if (Nuvem.i.naoLidas.value > 0) _carregar();
   }
 
   int _aba = 0;

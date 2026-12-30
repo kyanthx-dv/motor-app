@@ -998,7 +998,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
         builder: (c) => StatefulBuilder(
           builder: (c, refaz) => Padding(
-            padding: EdgeInsets.fromLTRB(18, 14, 18, 18 + MediaQuery.viewInsetsOf(c).bottom),
+            padding: EdgeInsets.fromLTRB(18, 14, 18, 18 + baseTapada(c)),
             child: SingleChildScrollView(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
                 Row(children: [Expanded(child: Text(nome, style: titulo(20))), BotaoIcone(Ic.fechar, 'Fechar', aoTocar: () => Navigator.pop(c))]),

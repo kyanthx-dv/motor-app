@@ -364,10 +364,13 @@ Future<bool> confirmar(BuildContext c, String pergunta, String texto, String sim
     ) ??
     false;
 
+/// O que o teclado ou a barra do Android tapam em baixo. Toda a folha que sobe de baixo tem de deixar este espaco livre.
+double baseTapada(BuildContext c) => MediaQuery.viewInsetsOf(c).bottom + MediaQuery.paddingOf(c).bottom;
+
 /// Folha que sobe de baixo no celular e, no PC, uma janela ao centro.
 Future<T?> folha<T>(BuildContext c, String nome, Widget Function(BuildContext) corpo) {
   Widget dentro(BuildContext d) => SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(18, 14, 18, 20 + MediaQuery.viewInsetsOf(d).bottom),
+        padding: EdgeInsets.fromLTRB(18, 14, 18, 20 + baseTapada(d)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           Row(children: [Expanded(child: Text(nome, style: titulo(21))), BotaoIcone(Ic.fechar, 'Fechar', aoTocar: () => Navigator.pop(d))]),
           const SizedBox(height: 8),

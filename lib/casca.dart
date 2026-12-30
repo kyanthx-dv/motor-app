@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -31,7 +33,7 @@ class Casca extends StatefulWidget {
   State<Casca> createState() => _CascaState();
 }
 
-class _CascaState extends State<Casca> {
+class _CascaState extends State<Casca> with WidgetsBindingObserver {
   late int _aba = widget.aba;
   late final Set<int> _abertas = {_aba};
 
@@ -48,13 +50,48 @@ class _CascaState extends State<Casca> {
       if (!Posts.i.carregando && !Posts.i.carregou) Posts.i.abrir();
       if (!Jogos.i.carregando && !Jogos.i.carregou) Jogos.i.abrir();
     });
+    WidgetsBinding.instance.addObserver(this);
+    _relogio = Timer.periodic(const Duration(seconds: 45), (_) {
+      if (_aVista && _noTopo.contains(_aba)) _renovar(40);
+    });
   }
 
-  void _ir(int n) => setState(() {
-        if (n == Casca.avisos) _abertas.remove(n); // abre sempre com a lista nova
-        _aba = n;
-        _abertas.add(n);
-      });
+  late final Timer _relogio;
+  bool _aVista = true;
+
+  /// As telas que estao no topo: so essas mudam sozinhas, para nada saltar a meio da leitura.
+  final _noTopo = {0, 1, 2, 3, 4, 5, 6};
+
+  @override
+  void dispose() {
+    _relogio.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    _aVista = s == AppLifecycleState.resumed;
+    if (!_aVista) return;
+    Nuvem.i.aoVivo.acordar();
+    _renovar(20);
+  }
+
+  /// Pede de novo as listas que tem mais de [segundos]. A tela mostra as antigas ate chegarem as novas.
+  void _renovar(int segundos) {
+    bool velha(DateTime? t) => t == null || DateTime.now().difference(t).inSeconds >= segundos;
+    if (!Posts.i.carregando && velha(Posts.i.lidoEm)) Posts.i.carregar();
+    if (!Jogos.i.carregando && velha(Jogos.i.lidoEm)) Jogos.i.carregar();
+  }
+
+  void _ir(int n) {
+    setState(() {
+      if (n == Casca.avisos) _abertas.remove(n); // abre sempre com a lista nova
+      _aba = n;
+      _abertas.add(n);
+    });
+    _renovar(10);
+  }
 
   Widget _tela(int i) => switch (i) { 0 => const Inicio(), 1 => const Comunidade(), 2 => const Videos(), 3 => const MeuPerfil(), 4 => const Avisos(naCasca: true), 6 => const Criar(), _ => const Config(naCasca: true) };
 
@@ -63,7 +100,16 @@ class _CascaState extends State<Casca> {
     final largo = telaLarga(context);
     // Cada secao so e montada quando se abre, e depois guarda o lugar onde estava.
     final corpo = IndexedStack(index: _aba, sizing: StackFit.expand, children: [
-      for (var i = 0; i < 7; i++) _abertas.contains(i) ? TickerMode(enabled: i == _aba, child: _tela(i)) : const SizedBox.shrink(),
+      for (var i = 0; i < 7; i++) _abertas.contains(i) ? TickerMode(
+              enabled: i == _aba,
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (r) {
+                  if (r.metrics.axis == Axis.vertical && r.depth == 0) r.metrics.pixels < 160 ? _noTopo.add(i) : _noTopo.remove(i);
+                  return false;
+                },
+                child: _tela(i),
+              ),
+            ) : const SizedBox.shrink(),
     ]);
     // Por cima das paisagens e dos videos, as horas do celular ficam brancas em todos os temas.
     final claras = !Cores.claro || _aba == 0 || _aba == 2 || (_aba == 3 && Nuvem.i.logado);

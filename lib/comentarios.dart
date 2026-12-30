@@ -92,6 +92,21 @@ class _ComentariosState extends State<Comentarios> {
     });
   }
 
+  /// Apaga quem escreveu ou o dono do post ou do jogo.
+  Future<void> _apagar(_Comentario c) async {
+    final leva = c.respostas.length;
+    if (!await confirmar(context, 'Apagar este comentário?', leva == 0 ? 'Não dá para desfazer.' : 'As respostas a ele ($leva) também somem. Não dá para desfazer.', 'Apagar') || !mounted) return;
+    if (!await tentar(context, () => Nuvem.i.apagarComentario(c.id)) || !mounted) return;
+    setState(() {
+      _lista.remove(c);
+      for (final x in _lista) {
+        x.respostas.remove(c);
+      }
+      if (_alvo == c || c.respostas.contains(_alvo)) _alvo = null;
+    });
+    Posts.i.comentou(widget.p, -1 - leva);
+  }
+
   Widget _acao(String texto, String nome, VoidCallback f) => Toque(
         aoTocar: f,
         nome: nome,
@@ -114,11 +129,12 @@ class _ComentariosState extends State<Comentarios> {
                 TextSpan(text: haQuanto(c.quando), style: TextStyle(fontWeight: FontWeight.w400, fontSize: 13, color: Cores.texto2)),
               ])),
               Text(c.texto, style: const TextStyle(height: 1.4)),
-              Row(children: [
+              Wrap(children: [
                 _acao('Responder', 'Responder a @${c.autor}', () {
                   setState(() => _alvo = c);
                   _foco.requestFocus();
                 }),
+                if (c.meu || widget.p.autorId == Nuvem.i.usuarioId) _acao('Apagar', 'Apagar o comentário de @${c.autor}', () => _apagar(c)),
                 if (!c.meu) _acao('Denunciar', 'Denunciar o comentário de @${c.autor}', () => denunciar(context, 'comentario', c.id, 'este comentário')),
               ]),
             ]),

@@ -61,6 +61,9 @@ class Jogos extends ChangeNotifier {
   String? erro;
   int _vez = 0;
 
+  /// Quando a lista chegou do servidor.
+  DateTime? lidoEm;
+
   static Future<List<Jogo>> _completar(List<Map<String, dynamic>> linhas) async {
     final l = [for (final r in linhas) Jogo(r)];
     await Posts.i.completar(l);
@@ -94,6 +97,7 @@ class Jogos extends ChangeNotifier {
       final m = l.where((j) => j.modelo).length >= 3 ? l.where((j) => j.modelo).toList() : await osModelos();
       if (vez != _vez) return;
       novos = l;
+      lidoEm = DateTime.now();
       modelos = m;
       carregou = true;
     } on ErroNuvem catch (e) {
@@ -153,6 +157,7 @@ class Jogos extends ChangeNotifier {
   @visibleForTesting
   void limpar() {
     _vez++;
+    lidoEm = null;
     novos = modelos = continuar = [];
     carregou = carregando = false;
     erro = null;

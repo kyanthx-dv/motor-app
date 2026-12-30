@@ -104,8 +104,11 @@ class Nuvem extends ChangeNotifier {
     _sondagem?.cancel();
     if (!logado) return;
     atualizarNaoLidas();
-    _sondagem = Timer.periodic(const Duration(seconds: 60), (_) => atualizarNaoLidas());
+    _sondagem = Timer.periodic(const Duration(seconds: 30), (_) => atualizarNaoLidas());
+    aoVivo.ligar();
   }
+
+  late final aoVivo = AoVivo(this);
 
   Future<void> _guardar() async {
     try {
@@ -124,6 +127,7 @@ class Nuvem extends ChangeNotifier {
 
   void _limpar() {
     _sondagem?.cancel();
+    aoVivo.desligar();
     naoLidas.value = 0;
     _token = _refresh = usuarioId = usuario = _aceitou = null;
     _expira = null;
@@ -150,6 +154,7 @@ class Nuvem extends ChangeNotifier {
     try {
       final j = await _req('POST', '/auth/v1/token?grant_type=refresh_token', corpo: {'refresh_token': _refresh}, auth: false) as Map<String, dynamic>;
       _aplicar(j);
+      aoVivo.renovou(_token);
       await _guardar();
     } on ErroNuvem catch (e) {
       if (e.msg == 'Sem internet.' || e.msg.startsWith('Demorou')) return; // offline: mantem a sessao para tentar depois
@@ -563,6 +568,12 @@ class Nuvem extends ChangeNotifier {
     return bytes;
   }
 
+  /// Quem escreveu ou o dono do post ou do jogo. As respostas vao com ele.
+  Future<void> apagarComentario(String id) async {
+    final l = await _req('DELETE', '/rest/v1/comentarios?id=eq.$id&select=id', extra: {'Prefer': 'return=representation'});
+    if (l is List && l.isEmpty) throw ErroNuvem('Este comentário já não existe, ou não é seu para apagar.');
+  }
+
   /// [oque]: joguei (uma vez por pessoa) ou visitei (uma vez por dia).
   Future<void> contar(String oque, String id) async {
     if (!logado) return;
@@ -858,5 +869,105 @@ class Nuvem extends ChangeNotifier {
     _limpar();
     await _guardar();
     notifyListeners();
+  }
+}
+
+/// Ligacao sempre aberta ao servidor (Supabase Realtime): um aviso novo chega em um ou dois segundos.
+/// Se cair, volta sozinha, e entretanto a sondagem de meio em meio minuto continua.
+class AoVivo {
+  AoVivo(this._n);
+  final Nuvem _n;
+  WebSocket? _ws;
+  Timer? _bate, _volta;
+  int _falhas = 0, _ref = 0, _vez = 0;
+  bool _quer = false;
+
+  static const _canal = 'realtime:avisos';
+
+  /// Os testes nao abrem ligacoes.
+  @visibleForTesting
+  static bool permitido = true;
+
+  void ligar() {
+    if (!permitido) return;
+    _quer = true;
+    if (_ws == null) unawaited(_abrir());
+  }
+
+  void desligar() {
+    _quer = false;
+    _vez++;
+    _fechar();
+  }
+
+  /// Ao voltar a app: o celular pode ter cortado a ligacao sem avisar.
+  void acordar() {
+    if (!_quer) return;
+    _vez++;
+    _fechar();
+    _falhas = 0;
+    unawaited(_abrir());
+  }
+
+  void renovou(String? token) => _mandar(_canal, 'access_token', {'access_token': token});
+
+  void _mandar(String topico, String evento, Object dados) => _ws?.add(jsonEncode({'topic': topico, 'event': evento, 'payload': dados, 'ref': '${++_ref}'}));
+
+  void _fechar() {
+    _bate?.cancel();
+    _volta?.cancel();
+    final w = _ws;
+    _ws = null;
+    if (w != null) unawaited(w.close().then<void>((_) {}, onError: (Object _) {}));
+  }
+
+  Future<void> _abrir() async {
+    final vez = _vez;
+    try {
+      await _n._renovarSeVencido();
+      if (vez != _vez || !_n.logado) return;
+      final w = await WebSocket.connect('${_url.replaceFirst('https', 'wss')}/realtime/v1/websocket?apikey=$_chave&vsn=1.0.0').timeout(const Duration(seconds: 15));
+      if (vez != _vez) return unawaited(w.close());
+      _ws = w;
+      w.listen((m) => _recebeu(m), onDone: () => _caiu(vez), onError: (Object _) {}, cancelOnError: false);
+      _mandar(_canal, 'phx_join', {
+        'config': {
+          'postgres_changes': [
+            {'event': 'INSERT', 'schema': 'public', 'table': 'notificacoes', 'filter': 'destino=eq.${_n.usuarioId}'},
+          ],
+        },
+        'access_token': _n._token,
+      });
+      _bate = Timer.periodic(const Duration(seconds: 25), (_) {
+        _mandar('phoenix', 'heartbeat', const {});
+        unawaited(_n._renovarSeVencido());
+      });
+    } catch (_) {
+      _caiu(vez);
+    }
+  }
+
+  void _recebeu(Object? m) {
+    if (m is! String) return;
+    try {
+      final j = jsonDecode(m) as Map;
+      if (j['event'] == 'postgres_changes') unawaited(_n.atualizarNaoLidas());
+      // O que chegou enquanto a ligacao esteve em baixo.
+      if (j['event'] == 'phx_reply' && j['topic'] == _canal) {
+        _falhas = 0;
+        unawaited(_n.atualizarNaoLidas());
+      }
+    } on FormatException {
+      // nao e para nos
+    }
+  }
+
+  void _caiu(int vez) {
+    if (vez != _vez || !_quer) return;
+    _fechar();
+    _falhas++;
+    _volta = Timer(Duration(seconds: min(120, 3 << min(_falhas, 5))), () {
+      if (_quer) unawaited(_abrir());
+    });
   }
 }

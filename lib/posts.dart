@@ -61,6 +61,9 @@ class Posts extends ChangeNotifier {
   String? erro;
   int _vez = 0;
 
+  /// Quando a lista chegou do servidor.
+  DateTime? lidoEm;
+
   Future<void> carregar() async {
     final vez = ++_vez;
     carregando = true;
@@ -72,6 +75,7 @@ class Posts extends ChangeNotifier {
       final l = await _completar(linhas);
       if (vez != _vez) return;
       lista = l;
+      lidoEm = DateTime.now();
       sigo = s;
       carregou = true;
       unawaited(_guardar(linhas));
@@ -203,8 +207,8 @@ class Posts extends ChangeNotifier {
     return ids.isEmpty ? [] : buscar('id=in.(${ids.join(',')})');
   }
 
-  void comentou(Post p) {
-    p.comentarios++;
+  void comentou(Post p, [int mais = 1]) {
+    p.comentarios = (p.comentarios + mais).clamp(0, 1 << 30);
     notifyListeners();
   }
 
@@ -221,6 +225,7 @@ class Posts extends ChangeNotifier {
 
   void limpar() {
     _vez++;
+    lidoEm = null;
     lista = [];
     sigo = {};
     _provisorias = const {};

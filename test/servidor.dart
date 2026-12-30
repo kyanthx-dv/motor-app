@@ -65,6 +65,7 @@ class Servidor {
       };
 
   void ligar() {
+    AoVivo.permitido = false;
     Nuvem.i.pedir = _responder;
     Nuvem.i.enviar = (caminho, _, bytes) async {
       envios.add((caminho, bytes.length));
@@ -88,6 +89,7 @@ class Servidor {
       return (200, jsonEncode(jogos.where((j) => j['codigo'] == c).firstOrNull));
     }
     if (caminho == '/rest/v1/rpc/publicar_jogo') return (200, jsonEncode({'id': eu, 'codigo': 'NVNVNVNV', 'versao': 1}));
+    if (metodo == 'DELETE' && caminho.startsWith('/rest/v1/comentarios')) return (200, '[{"id":"x"}]');
     if (metodo != 'GET') return (201, caminho.startsWith('/rest/v1/comentarios') ? jsonEncode([{'id': 'novo'}]) : '');
     final q = Uri.parse('https://x$caminho').queryParameters;
     final tabela = caminho.split('?').first.split('/').last;

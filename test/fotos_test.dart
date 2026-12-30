@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -8,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:veyra/abertura.dart';
 import 'package:veyra/busca.dart';
+import 'package:veyra/carregar_jogo.dart';
+import 'package:veyra/cartoes.dart';
 import 'package:veyra/casca.dart';
 import 'package:veyra/config.dart';
 import 'package:veyra/criar.dart';
@@ -149,6 +152,16 @@ void main() {
     Jogos.i.continuar = [Jogo({...s.jogos[2], 'jogado_em': DateTime.now().subtract(const Duration(days: 1)).toIso8601String()}), Jogo(s.jogos[1])];
     await foto(t, 'jogos', const Casca(), hora: Prefs.i.paisagem);
     await foto(t, 'jogo', JogoTela(Jogo(s.jogos.first)));
+    final todos = s.jogos;
+    s.jogos = [todos.first];
+    Jogos.i.limpar();
+    await foto(t, 'um_jogo', const Casca(), hora: Prefs.i.paisagem);
+    s.jogos = todos;
+    Jogos.i.limpar();
+    await foto(t, 'carregar', CarregarJogo(nome: 'Guarda-Noturno', capa: CapaPost(Jogo(todos.first), largura: 900), megas: '4,2 MB', obter: (a) async {
+      a(0.62);
+      return Completer<File>().future;
+    }, abrir: (_) async {}));
     await foto(t, 'jogo_opcoes', JogoTela(Jogo(s.jogos[2])), tocar: 'Mais opções');
     await foto(t, 'modelos', const ListaJogos(modelos: true));
     Motor.conferirNoTeste = (_) async => Conferido({'ok': true, 'orientacao': 'horizontal', 'imagem_pesada': {'arquivo': 'assets/fundo.png', 'largura': 4096, 'altura': 2048}});
