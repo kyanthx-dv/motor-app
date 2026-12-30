@@ -13,8 +13,11 @@ import 'package:veyra/nuvem.dart';
 
 import 'package:veyra/paisagem.dart';
 import 'package:veyra/pecas.dart';
+import 'package:veyra/perfil.dart';
 import 'package:veyra/posts.dart';
 import 'package:veyra/prefs.dart';
+import 'package:veyra/privacidade.dart';
+import 'package:veyra/regras.dart';
 import 'package:veyra/tema.dart';
 
 import 'servidor.dart';
@@ -139,7 +142,7 @@ void main() {
       final fundo = t.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor ?? Theme.of(t.element(find.byType(Casca))).scaffoldBackgroundColor;
       expect(fundo, Cores.fundo);
       expect(jsonDecode(File('${pasta.path}/preferencias.json').readAsStringSync()), containsPair('tema', 'claro'));
-      expect(find.text('Menos animações'), findsOneWidget);
+      expect(find.text(tam == pc ? 'Menos animações' : 'Letra, animações e paisagem'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
 
@@ -154,6 +157,133 @@ void main() {
       }
     });
   }
+
+  for (final (nome, tam) in [('pc', pc), ('celular', cel)]) {
+    testWidgets('as regras tapam tudo ate aceitar ($nome)', (t) async {
+      s.aceitou = false;
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      await tela(t, const Casca(), tam);
+      expect(find.byType(Regras), findsOneWidget);
+      await t.tap(find.text('Aceitar e continuar'), warnIfMissed: false);
+      await passar(t);
+      expect(find.byType(Regras), findsOneWidget);
+      await t.tap(find.byType(CheckboxListTile));
+      await passar(t);
+      // Guardar a sessao escreve num arquivo de verdade.
+      await t.runAsync(() async {
+        await t.tap(find.text('Aceitar e continuar'));
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+      await passar(t);
+      expect(find.byType(Regras), findsNothing);
+      expect(s.pedidos.lastWhere((x) => x.$1 == 'POST' && x.$2.contains('aceites')).$3, {'usuario': Servidor.eu, 'versao': versaoRegras});
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('denunciar um post e bloquear a pessoa ($nome)', (t) async {
+      s.posts = exemplos();
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      await tela(t, const Casca(aba: 1), tam);
+      await t.tap(find.text('Os gatos agora miam').hitTestable().first);
+      await passar(t);
+      await t.tap(find.byTooltip('Mais opções').hitTestable());
+      await passar(t);
+      await t.tap(find.text('Denunciar post'));
+      await passar(t);
+      await t.ensureVisible(find.text('Enviar'));
+      await t.tap(find.text('Enviar'));
+      await passar(t);
+      expect(find.text('Escolha um motivo.'), findsOneWidget);
+      await t.ensureVisible(find.text('Copiou o meu trabalho'));
+      await t.tap(find.text('Copiou o meu trabalho'));
+      await t.ensureVisible(find.text('Enviar'));
+      await t.tap(find.text('Enviar'));
+      await passar(t);
+      final x = s.pedidos.lastWhere((x) => x.$1 == 'POST' && x.$2.contains('denuncias')).$3! as Map;
+      expect([x['alvo_tipo'], x['alvo_id'], x['motivo']], ['post', 'p1', 'direitos']);
+      await t.tap(find.byTooltip('Mais opções').hitTestable());
+      await passar(t);
+      await t.tap(find.text('Bloquear @nia'));
+      await passar(t);
+      await t.tap(find.text('Bloquear'));
+      await passar(t);
+      expect(s.pedidos.lastWhere((x) => x.$1 == 'POST' && x.$2.contains('bloqueios')).$3, {'usuario': Servidor.eu, 'bloqueado': Servidor.nia});
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('apagar a conta pede nome e senha e leva os arquivos ($nome)', (t) async {
+      s.arquivos.addAll(['1.png', '2.png']);
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      await tela(t, const SeusDados(), tam);
+      expect(find.text('kyan@exemplo.cv'), findsOneWidget);
+      await t.ensureVisible(find.text('Apagar a minha conta'));
+      await t.tap(find.text('Apagar a minha conta'));
+      await passar(t);
+      await t.tap(find.text('Apagar para sempre'));
+      await passar(t);
+      expect(find.text('O nome não é igual ao da conta.'), findsOneWidget);
+      await t.enterText(find.byType(TextField).at(0), 'kyan');
+      await t.enterText(find.byType(TextField).at(1), 'segredo123');
+      await t.runAsync(() async {
+        await t.tap(find.text('Apagar para sempre'));
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      });
+      await passar(t);
+      final feitos = [for (final x in s.pedidos) if (x.$1 != 'GET') x.$2.split('?').first];
+      expect(feitos.where((x) => x == '/storage/v1/object/midia'), hasLength(2));
+      expect(feitos.last, '/rest/v1/rpc/apagar_conta');
+      expect(Nuvem.i.logado, isFalse);
+      expect(find.byType(Entrar), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('perfil dos outros, bloqueado e com redes ($nome)', (t) async {
+      s.posts = exemplos();
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      await tela(t, const PerfilTela('kyan'), tam);
+      expect(find.text('YouTube'), findsOneWidget);
+      expect(find.text('kyan.dev'), findsOneWidget);
+      s.bloqueados = [Servidor.pessoas.first];
+      await tela(t, const PerfilTela('nia', key: ValueKey('nia')), tam);
+      expect(find.text('Você bloqueou esta pessoa'), findsOneWidget);
+      expect(find.text('Desbloquear'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('no celular as configuracoes so abrem no perfil', (t) async {
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    for (final a in [0, 1, 2, Casca.criar]) {
+      await tela(t, Casca(key: ValueKey(a), aba: a), cel);
+      expect(find.byTooltip('Configurações'), findsNothing, reason: 'secao $a');
+    }
+    await tela(t, const Casca(key: ValueKey('p'), aba: Casca.perfil), cel);
+    await t.tap(find.byTooltip('Configurações'));
+    await passar(t);
+    await t.tap(find.text('Regras e dados'));
+    await passar(t);
+    expect(find.text('Pessoas bloqueadas'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  test('o nome na rede aceita @ e o endereco da propria rede, e mais nada', () {
+    expect(nomeNaRede('youtube', '@kyan'), 'kyan');
+    expect(nomeNaRede('youtube', 'https://www.youtube.com/@kyan?si=abc'), 'kyan');
+    expect(nomeNaRede('tiktok', 'tiktok.com/@kyan.dev'), 'kyan.dev');
+    expect(nomeNaRede('instagram', 'https://instagram.com/kyan/'), 'kyan');
+    expect(nomeNaRede('youtube', 'https://golpe.site/@kyan'), isNull);
+    expect(nomeNaRede('youtube', 'https://www.youtube.com/channel/UC1'), isNull);
+    expect(nomeNaRede('x', 'dois nomes'), isNull);
+  });
+
+  test('a bio nao aceita links, mas aceita pontos', () {
+    for (final x in ['vai em site.com', 'https://a', 'WWW.x', 'discord.gg/abc']) {
+      expect(temLink(x), isTrue, reason: x);
+    }
+    for (final x in ['Faço jogos. Gosto de gatos', 'versão 2.5D', 'fim...', 'Dr.Comédia']) {
+      expect(temLink(x), isFalse, reason: x);
+    }
+  });
 
   testWidgets('guardar um post e ver em Guardados', (t) async {
     s.posts = exemplos();

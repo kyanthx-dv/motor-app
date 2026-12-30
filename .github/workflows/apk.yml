@@ -50,6 +50,20 @@ jobs:
           printf "allprojects { tasks.configureEach { t -> if (t.name.startsWith('lintVital')) t.enabled = false } }\n" > ~/.gradle/init.d/sem-lint.gradle
       - run: flutter pub get
       - run: flutter build apk --release --target-platform android-arm64,android-arm
+      - name: Assinar com a assinatura da Veyra
+        # O segredo VEYRA_ASSINATURA e o texto de um arquivo .pem do editor (chave e certificado). Sem ele fica a de teste,
+        # que muda a cada pacote e obriga a desinstalar a versao anterior.
+        env: { ASSINATURA: "${{ secrets.VEYRA_ASSINATURA }}" }
+        run: |
+          set -euo pipefail
+          if [ -z "$ASSINATURA" ]; then echo "::warning::Sem VEYRA_ASSINATURA: este APK nao atualiza por cima do anterior."; exit 0; fi
+          umask 077; D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
+          printf '%s\n' "$ASSINATURA" | tr -d '\r' > "$D/a.pem"
+          openssl pkcs8 -topk8 -nocrypt -in "$D/a.pem" -outform DER -out "$D/a.pk8"
+          openssl x509 -in "$D/a.pem" -out "$D/a.crt"
+          S=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "$S/apksigner" sign --key "$D/a.pk8" --cert "$D/a.crt" build/app/outputs/flutter-apk/app-release.apk
+          "$S/apksigner" verify build/app/outputs/flutter-apk/app-release.apk
       - uses: actions/upload-artifact@v4
         with: { name: veyra-android, path: build/app/outputs/flutter-apk/app-release.apk }
 

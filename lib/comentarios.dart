@@ -5,11 +5,13 @@ import 'icones.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'posts.dart';
+import 'privacidade.dart';
 import 'tema.dart';
 
 class _Comentario {
-  _Comentario(this.id, this.autor, this.texto, this.quando);
+  _Comentario(this.id, this.autor, this.texto, this.quando, {this.meu = false});
   final String id, autor, texto;
+  final bool meu;
   final DateTime quando;
   final respostas = <_Comentario>[];
 }
@@ -56,7 +58,7 @@ class _ComentariosState extends State<Comentarios> {
       final raiz = <String, _Comentario>{};
       _lista.clear();
       for (final r in l) {
-        final c = _Comentario(r['id'] as String, ((r['perfis'] as Map?)?['usuario'] as String?) ?? '?', r['texto'] as String, DateTime.tryParse('${r['criado_em']}') ?? DateTime.now());
+        final c = _Comentario(r['id'] as String, ((r['perfis'] as Map?)?['usuario'] as String?) ?? '?', r['texto'] as String, DateTime.tryParse('${r['criado_em']}') ?? DateTime.now(), meu: r['autor'] == Nuvem.i.usuarioId);
         final pai = raiz[r['pai']];
         pai == null ? _lista.add(c) : pai.respostas.add(c);
         raiz[c.id] = pai ?? c; // so um nivel: responder a uma resposta fica na mesma conversa
@@ -77,7 +79,7 @@ class _ComentariosState extends State<Comentarios> {
     setState(() => _enviando = true);
     final deu = await tentar(context, () async {
       final id = await Nuvem.i.comentar('post', widget.p.id, texto, raiz?.id);
-      (raiz?.respostas ?? _lista).add(_Comentario(id, Nuvem.i.usuario ?? '?', texto, DateTime.now()));
+      (raiz?.respostas ?? _lista).add(_Comentario(id, Nuvem.i.usuario ?? '?', texto, DateTime.now(), meu: true));
       Posts.i.comentou(widget.p);
     });
     if (!mounted) return;
@@ -90,6 +92,12 @@ class _ComentariosState extends State<Comentarios> {
     });
   }
 
+  Widget _acao(String texto, String nome, VoidCallback f) => Toque(
+        aoTocar: f,
+        nome: nome,
+        child: Padding(padding: const EdgeInsets.fromLTRB(0, 7, 16, 7), child: Text(texto, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Cores.texto2))),
+      );
+
   Widget _linha(_Comentario c, {bool resposta = false}) => Padding(
         padding: EdgeInsets.fromLTRB(widget.margem + (resposta ? 46 : 0), 14, widget.margem, 0),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -99,14 +107,13 @@ class _ComentariosState extends State<Comentarios> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text.rich(TextSpan(text: '@${c.autor}  ', style: forte, children: [TextSpan(text: haQuanto(c.quando), style: TextStyle(fontWeight: FontWeight.w400, fontSize: 13, color: Cores.texto2))])),
               Text(c.texto, style: const TextStyle(height: 1.4)),
-              Toque(
-                aoTocar: () {
+              Row(children: [
+                _acao('Responder', 'Responder a @${c.autor}', () {
                   setState(() => _alvo = c);
                   _foco.requestFocus();
-                },
-                nome: 'Responder a @${c.autor}',
-                child: Padding(padding: const EdgeInsets.fromLTRB(0, 7, 14, 7), child: Text('Responder', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Cores.texto2))),
-              ),
+                }),
+                if (!c.meu) _acao('Denunciar', 'Denunciar o comentário de @${c.autor}', () => denunciar(context, 'comentario', c.id, 'este comentário')),
+              ]),
             ]),
           ),
         ]),

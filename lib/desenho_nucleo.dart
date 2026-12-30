@@ -500,6 +500,32 @@ class Documento {
     return r;
   }
 
+  /// As [n] cores que mais aparecem nas camadas visiveis, da mais usada para a menos.
+  List<int> coresUsadas(int n) {
+    final conta = <int, int>{};
+    for (final c in camadas) {
+      if (!c.visivel || c.opacidade <= 0) continue;
+      // Pixels iguais seguidos contam-se de uma vez: e o caso normal, e poupa quase todo o trabalho.
+      var antes = 0, seguidos = 0;
+      void juntar() {
+        if (antes >>> 24 != 0) conta[antes | 0xFF000000] = (conta[antes | 0xFF000000] ?? 0) + seguidos;
+      }
+
+      for (final v in c.px) {
+        if (v == antes) {
+          seguidos++;
+        } else {
+          juntar();
+          antes = v;
+          seguidos = 1;
+        }
+      }
+      juntar();
+    }
+    final l = conta.keys.toList()..sort((a, b) => conta[b]!.compareTo(conta[a]!));
+    return l.take(n).toList();
+  }
+
   /// Quantas vezes aumentar para o lado maior chegar perto de [lado], sem borrar.
   int vezesPara(int lado) => max(1, lado ~/ max(l, a));
 }

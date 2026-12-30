@@ -226,6 +226,17 @@ void main() {
     expect(Documento.ponta(32).length, inInclusiveRange(700, 860));
   });
 
+  test('as cores mais usadas, sem as camadas escondidas', () {
+    final d = doc();
+    traco(d, () => d.forma(0, 0, 7, 3, v, elipse: false, cheia: true));
+    d.novaCamada();
+    traco(d, () => d.forma(0, 7, 2, 7, z, elipse: false, cheia: true));
+    expect(d.coresUsadas(6), [v, z]);
+    expect(d.coresUsadas(1), [v]);
+    d.mudarCamada(1, visivel: false);
+    expect(d.coresUsadas(6), [v]);
+  });
+
   test('rapidez no maior tamanho', () {
     final d = Documento('T', 256, 256);
     while (d.camadas.length < 6) {

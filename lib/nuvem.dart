@@ -23,6 +23,38 @@ class ErroNuvem implements Exception {
 
 final _reUsuario = RegExp(r'^[a-z0-9_]{3,20}$');
 
+/// As redes que cabem no perfil. So se guarda o nome; o endereco e sempre montado aqui.
+const redes = {
+  'youtube': ('YouTube', 'https://www.youtube.com/@'),
+  'tiktok': ('TikTok', 'https://www.tiktok.com/@'),
+  'instagram': ('Instagram', 'https://www.instagram.com/'),
+  'x': ('X', 'https://x.com/'),
+  'twitch': ('Twitch', 'https://www.twitch.tv/'),
+  'github': ('GitHub', 'https://github.com/'),
+};
+final _reRede = RegExp(r'^[A-Za-z0-9._-]{1,40}$');
+final _reLink = RegExp(r'(https?:|www\.|[a-z0-9-]+\.(com|net|org|io|gg|tv|br|pt|cv|me|app|link|ly|xyz|site|be|co|dev|store|shop|online)(?![\p{L}\p{N}_]))', caseSensitive: false, unicode: true);
+
+/// Aceita "@nome", "nome" ou o endereco copiado da rede. null = nao serve.
+String? nomeNaRede(String rede, String texto) {
+  var t = texto.trim();
+  if (t.contains('/')) {
+    final u = Uri.tryParse(t.contains('://') ? t : 'https://$t');
+    final certo = Uri.parse(redes[rede]!.$2).host.replaceFirst('www.', '');
+    if (u == null || u.host.replaceFirst(RegExp(r'^(www|m)\.'), '') != certo) return null;
+    final p = u.pathSegments.where((x) => x.isNotEmpty).toList();
+    if (p.length != 1 || (redes[rede]!.$2.endsWith('@') && !p.first.startsWith('@'))) return null;
+    t = p.first;
+  }
+  if (t.startsWith('@')) t = t.substring(1);
+  return _reRede.hasMatch(t) ? t : null;
+}
+
+bool temLink(String t) => _reLink.hasMatch(t);
+
+/// A data das regras em vigor. Ao mudar as regras muda-se isto, e todos voltam a aceitar.
+const versaoRegras = '2026-12-30';
+
 /// Cliente do Supabase (REST puro, sem pacotes): login, sessao guardada no aparelho e perfil.
 class Nuvem extends ChangeNotifier {
   Nuvem._();
@@ -33,6 +65,7 @@ class Nuvem extends ChangeNotifier {
   DateTime? _expira;
   String? usuarioId;
   String? usuario; // @nome (da tabela perfis)
+  String? _aceitou; // a versao das regras que esta conta aceitou
 
   bool get logado => _token != null && usuarioId != null;
 
@@ -53,6 +86,7 @@ class Nuvem extends ChangeNotifier {
         _expira = DateTime.tryParse((j['e'] as String?) ?? '');
         usuarioId = j['id'] as String?;
         usuario = j['u'] as String?;
+        _aceitou = j['a'] as String?;
         // Sem esperar pela rede: a app abre logo e cada pedido renova a sessao se for preciso.
         unawaited(_renovarSeVencido());
       }
@@ -79,7 +113,7 @@ class Nuvem extends ChangeNotifier {
         return;
       }
       final tmp = File('${f.path}.tmp');
-      await tmp.writeAsString(jsonEncode({'t': _token, 'r': _refresh, 'e': _expira?.toIso8601String(), 'id': usuarioId, 'u': usuario}));
+      await tmp.writeAsString(jsonEncode({'t': _token, 'r': _refresh, 'e': _expira?.toIso8601String(), 'id': usuarioId, 'u': usuario, 'a': _aceitou}));
       await tmp.rename(f.path);
     } catch (e) {
       Registro.erro('Sessão não salva: $e');
@@ -89,7 +123,7 @@ class Nuvem extends ChangeNotifier {
   void _limpar() {
     _sondagem?.cancel();
     naoLidas.value = 0;
-    _token = _refresh = usuarioId = usuario = null;
+    _token = _refresh = usuarioId = usuario = _aceitou = null;
     _expira = null;
   }
 
@@ -99,7 +133,9 @@ class Nuvem extends ChangeNotifier {
     final seg = (j['expires_in'] as num?)?.toInt() ?? 3600;
     _expira = DateTime.now().add(Duration(seconds: seg));
     final u = j['user'] as Map<String, dynamic>?;
-    usuarioId = u?['id'] as String?;
+    final id = u?['id'] as String?;
+    if (id != usuarioId) _aceitou = null;
+    usuarioId = id;
   }
 
   // Pedidos ao mesmo tempo partilham a mesma renovacao: usar duas vezes a mesma chave encerra a sessao.
@@ -200,6 +236,7 @@ class Nuvem extends ChangeNotifier {
     if (baixo.contains('valid email') || baixo.contains('invalid email') || cod == 'validation_failed') return 'E-mail inválido.';
     if (cod == 'same_password') return 'A senha nova tem de ser diferente da atual.';
     if (cod == '23505') return 'Esse nome de usuário já existe.';
+    if (cod == '42501') return 'Você não pode fazer isto aqui.';
     if (status == 401 || status == 403) return 'Sem permissão. Entre de novo.';
     return m.isEmpty ? 'Algo deu errado ($status).' : m;
   }
@@ -321,17 +358,10 @@ class Nuvem extends ChangeNotifier {
   }
 
   // ------------------------------------------------------------ conta
-  Future<String> meuEmail() async => ((await _req('GET', '/auth/v1/user')) as Map)['email'] as String? ?? '';
-
   /// Confere a senha atual antes de trocar: um aparelho emprestado nao basta para mudar a conta.
   Future<void> trocarSenha(String email, String atual, String nova) async {
     if (nova.length < 8) throw ErroNuvem('Senha fraca: use 8 caracteres ou mais.');
-    try {
-      _aplicar(await _req('POST', '/auth/v1/token?grant_type=password', corpo: {'email': email, 'password': atual}, auth: false) as Map<String, dynamic>);
-    } on ErroNuvem catch (e) {
-      throw e.msg.startsWith('E-mail ou senha') ? ErroNuvem('A senha atual não está certa.') : e;
-    }
-    await _guardar();
+    await _conferirSenha(email, atual);
     await _req('PUT', '/auth/v1/user', corpo: {'password': nova});
   }
 
@@ -346,12 +376,13 @@ class Nuvem extends ChangeNotifier {
     usuario = meta;
   }
 
-  Future<void> atualizarPerfil(String nome, String bio, String? banner) async {
+  Future<void> atualizarPerfil(String nome, String bio, String? banner, Map<String, String> asRedes) async {
     if (!logado) throw ErroNuvem('Entre na sua conta para editar o perfil.');
     final n = nome.trim(), b = bio.trim();
     if (n.length > 40) throw ErroNuvem('Nome: no máximo 40 caracteres.');
     if (b.length > 280) throw ErroNuvem('Bio: no máximo 280 caracteres.');
-    await _req('PATCH', '/rest/v1/perfis?id=eq.$usuarioId', corpo: {'nome': n.isEmpty ? null : n, 'bio': b.isEmpty ? null : b, 'banner': banner}, extra: {'Prefer': 'return=minimal'});
+    if (temLink('$n $b')) throw ErroNuvem('O nome e o texto não podem ter links. Use as redes sociais, mais abaixo.');
+    await _req('PATCH', '/rest/v1/perfis?id=eq.$usuarioId', corpo: {'nome': n.isEmpty ? null : n, 'bio': b.isEmpty ? null : b, 'banner': banner, 'redes': asRedes}, extra: {'Prefer': 'return=minimal'});
   }
 
   // ------------------------------------------------------------ publicacoes
@@ -374,8 +405,9 @@ class Nuvem extends ChangeNotifier {
   static String _limpo(String t) => t.replaceAll(RegExp(r'[^\p{L}\p{N} _]', unicode: true), ' ').trim();
 
   Future<List<Map<String, dynamic>>> pessoasNovas() async {
-    final l = await _req('GET', '/rest/v1/perfis?select=id,usuario,nome,avatar&order=criado_em.desc&limit=6', auth: logado) as List;
-    return [for (final e in l) Map<String, dynamic>.from(e as Map)];
+    final fora = {for (final b in await bloqueados()) b['id']};
+    final l = await _req('GET', '/rest/v1/perfis?select=id,usuario,nome,avatar&order=criado_em.desc&limit=12', auth: logado) as List;
+    return [for (final e in l.where((e) => !fora.contains((e as Map)['id'])).take(6)) Map<String, dynamic>.from(e as Map)];
   }
 
   /// Apaga um post meu (o servidor recusa os dos outros) e, se der, o arquivo dele.
@@ -390,7 +422,7 @@ class Nuvem extends ChangeNotifier {
   }
 
   Future<Map<String, dynamic>?> perfil(String nome) async {
-    final l = await _req('GET', '/rest/v1/perfis?usuario=eq.${Uri.encodeQueryComponent(nome)}&select=id,usuario,nome,bio,avatar,banner', auth: logado) as List;
+    final l = await _req('GET', '/rest/v1/perfis?usuario=eq.${Uri.encodeQueryComponent(nome)}&select=id,usuario,nome,bio,avatar,banner,redes', auth: logado) as List;
     return l.isEmpty ? null : Map<String, dynamic>.from(l.first as Map);
   }
 
@@ -482,7 +514,7 @@ class Nuvem extends ChangeNotifier {
 
   // ------------------------------------------------------------ comentarios
   Future<List<Map<String, dynamic>>> comentarios(String tipo, String id) async {
-    final l = await _req('GET', '/rest/v1/comentarios?alvo_tipo=eq.$tipo&alvo_id=eq.$id&select=id,pai,texto,criado_em,perfis(usuario)&order=criado_em.asc&limit=300', auth: logado) as List;
+    final l = await _req('GET', '/rest/v1/comentarios?alvo_tipo=eq.$tipo&alvo_id=eq.$id&select=id,autor,pai,texto,criado_em,perfis(usuario)&order=criado_em.asc&limit=300', auth: logado) as List;
     return [for (final e in l) Map<String, dynamic>.from(e as Map)];
   }
 
@@ -545,6 +577,113 @@ class Nuvem extends ChangeNotifier {
     final url = arquivo == null ? null : await enviarMidia(arquivo);
     await _req('PATCH', '/rest/v1/perfis?id=eq.$usuarioId', corpo: {'avatar': url}, extra: {'Prefer': 'return=minimal'});
     return url;
+  }
+
+  // ------------------------------------------------------------ regras
+  /// true so quando o servidor confirma que falta: sem internet a app abre na mesma e volta a perguntar depois.
+  Future<bool> faltaAceitar() async {
+    if (!logado || _aceitou == versaoRegras) return false;
+    try {
+      final l = await _req('GET', '/rest/v1/aceites?usuario=eq.$usuarioId&versao=eq.$versaoRegras&select=versao') as List;
+      if (l.isEmpty) return logado;
+    } on ErroNuvem {
+      return false;
+    }
+    _aceitou = versaoRegras;
+    await _guardar();
+    return false;
+  }
+
+  Future<void> aceitarRegras() async {
+    await _req('POST', '/rest/v1/aceites', corpo: {'usuario': usuarioId, 'versao': versaoRegras}, extra: {'Prefer': 'resolution=ignore-duplicates,return=minimal'});
+    _aceitou = versaoRegras;
+    await _guardar();
+  }
+
+  // ------------------------------------------------------------ denunciar e bloquear
+  /// [tipo]: post, comentario, perfil, ou ajuda (um pedido a quem cuida da Veyra).
+  Future<void> denunciar(String tipo, String id, String motivo, String texto) async {
+    if (!logado) throw ErroNuvem('Entre na sua conta para denunciar.');
+    if (texto.length > 1000) throw ErroNuvem('No máximo 1000 caracteres.');
+    await _req('POST', '/rest/v1/denuncias', corpo: {'autor': usuarioId, 'alvo_tipo': tipo, 'alvo_id': id, 'motivo': motivo, 'texto': texto.trim()}, extra: {'Prefer': 'return=minimal'});
+  }
+
+  Future<List<Map<String, dynamic>>> bloqueados() async {
+    if (!logado) return [];
+    final l = await _req('GET', '/rest/v1/bloqueios?usuario=eq.$usuarioId&select=perfis!bloqueado(id,usuario,nome,avatar)&order=criado_em.desc') as List;
+    return [for (final e in l) if ((e as Map)['perfis'] is Map) Map<String, dynamic>.from(e['perfis'] as Map)];
+  }
+
+  Future<void> bloquear(String id, bool ligar) async {
+    if (!logado) throw ErroNuvem('Entre na sua conta para bloquear.');
+    if (ligar) {
+      await _req('POST', '/rest/v1/bloqueios', corpo: {'usuario': usuarioId, 'bloqueado': id}, extra: {'Prefer': 'resolution=ignore-duplicates,return=minimal'});
+    } else {
+      await _req('DELETE', '/rest/v1/bloqueios?usuario=eq.$usuarioId&bloqueado=eq.$id', extra: {'Prefer': 'return=minimal'});
+    }
+  }
+
+  // ------------------------------------------------------------ os meus dados
+  /// Tudo o que o servidor guarda desta conta, para a pessoa ver e copiar.
+  Future<Map<String, dynamic>> meusDados() async {
+    final eu = usuarioId;
+    if (!logado) throw ErroNuvem('Entre na sua conta.');
+    Future<dynamic> ler(String c) => _req('GET', '/rest/v1/$c');
+    final l = await Future.wait([
+      _req('GET', '/auth/v1/user'),
+      ler('perfis?id=eq.$eu'),
+      ler('publicacoes?autor=eq.$eu&order=criado_em.desc'),
+      ler('comentarios?autor=eq.$eu&order=criado_em.desc'),
+      ler('curtidas?usuario=eq.$eu'),
+      ler('seguidores?seguidor=eq.$eu'),
+      ler('bloqueios?usuario=eq.$eu'),
+      ler('denuncias?autor=eq.$eu&select=alvo_tipo,motivo,texto,estado,criado_em'),
+      ler('aceites?usuario=eq.$eu'),
+    ]);
+    final u = l[0] as Map;
+    return {
+      'conta': {'email': u['email'], 'criada_em': u['created_at'], 'ultima_entrada': u['last_sign_in_at']},
+      'perfil': (l[1] as List).firstOrNull,
+      'posts': l[2],
+      'comentarios': l[3],
+      'curtidas_e_guardados': l[4],
+      'quem_sigo': l[5],
+      'bloqueados': l[6],
+      'denuncias': l[7],
+      'regras_aceites': l[8],
+    };
+  }
+
+  /// O e-mail e se a conta tem senha (quem entra pelo Google, por exemplo, nao tem).
+  Future<(String, bool)> minhaConta() async {
+    final u = await _req('GET', '/auth/v1/user') as Map, m = u['app_metadata'];
+    final p = m is Map ? m['providers'] : null;
+    return (u['email'] as String? ?? '', p is! List || p.contains('email'));
+  }
+
+  Future<void> _conferirSenha(String email, String senha) async {
+    try {
+      _aplicar(await _req('POST', '/auth/v1/token?grant_type=password', corpo: {'email': email, 'password': senha}, auth: false) as Map<String, dynamic>);
+    } on ErroNuvem catch (e) {
+      throw e.msg.startsWith('E-mail ou senha') ? ErroNuvem('A senha não está certa.') : e;
+    }
+    await _guardar();
+  }
+
+  /// Apaga os arquivos e depois a conta, com tudo o que e dela. [senha] so nas contas que tem senha.
+  Future<void> apagarConta(String email, String? senha) async {
+    if (senha != null) await _conferirSenha(email, senha);
+    // Primeiro os arquivos: sem a conta, ja ninguem os podia apagar.
+    for (var volta = 0; volta < 50; volta++) {
+      final l = await _req('POST', '/storage/v1/object/list/midia', corpo: {'prefix': '$usuarioId/', 'limit': 100, 'offset': 0});
+      final nomes = [if (l is List) for (final e in l) '$usuarioId/${(e as Map)['name']}'];
+      if (nomes.isEmpty) break;
+      await _req('DELETE', '/storage/v1/object/midia', corpo: {'prefixes': nomes});
+    }
+    await _req('POST', '/rest/v1/rpc/apagar_conta', corpo: const <String, Object>{});
+    _limpar();
+    await _guardar();
+    notifyListeners();
   }
 
   // ------------------------------------------------------------ notificacoes

@@ -7,6 +7,7 @@ import 'nuvem.dart';
 import 'paisagem.dart';
 import 'pecas.dart';
 import 'posts.dart';
+import 'regras.dart';
 import 'tema.dart';
 
 class Entrar extends StatefulWidget {
@@ -181,6 +182,7 @@ class _EntrarState extends State<Entrar> {
         ),
         const SizedBox(height: 8),
         TextButton(style: TextButton.styleFrom(foregroundColor: Cores.texto2), onPressed: _ocupado ? null : _seguir, child: const Text('Entrar sem conta')),
+        const LerTextos(),
       ]),
     );
     final centrado = ConstrainedBox(constraints: const BoxConstraints(maxWidth: 400), child: form);

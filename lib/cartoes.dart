@@ -315,7 +315,8 @@ class LinhaPessoa extends StatelessWidget {
 }
 
 class BotaoSeguir extends StatelessWidget {
-  const BotaoSeguir({super.key, required this.id, required this.usuario, this.aoMudar, this.principal = false});
+  const BotaoSeguir({super.key, required this.id, required this.usuario, this.aoMudar, this.principal = false, this.altura = 44});
+  final double altura;
   final String id, usuario;
   final void Function(bool)? aoMudar;
   final bool principal;
@@ -329,7 +330,7 @@ class BotaoSeguir extends StatelessWidget {
           return Botao(
             sigo ? 'Seguindo' : 'Seguir',
             principal: principal && !sigo,
-            altura: 44,
+            altura: altura,
             icone: sigo ? Ic.certo : null,
             aoTocar: () async {
               if (!comConta(context, 'seguir pessoas')) return;

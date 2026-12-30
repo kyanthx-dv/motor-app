@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'cartoes.dart';
 import 'entrar.dart';
 import 'icones.dart';
 import 'imagem.dart';
@@ -10,10 +9,12 @@ import 'paisagem.dart';
 import 'pecas.dart';
 import 'posts.dart';
 import 'prefs.dart';
+import 'privacidade.dart';
 import 'registro.dart';
+import 'regras.dart';
 import 'tema.dart';
 
-const versaoApp = '0.4.0';
+const versaoApp = '0.5.0';
 
 Future<void> sairDaConta(BuildContext context) async {
   await Nuvem.i.sair();
@@ -21,10 +22,19 @@ Future<void> sairDaConta(BuildContext context) async {
   if (context.mounted) Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const Entrar()), (_) => false);
 }
 
+/// No celular as configuracoes abrem so no Perfil, numa folha que sobe de baixo.
+void abrirConfig(BuildContext c) => folha<void>(c, 'Configurações', (_) => const Config(naFolha: true));
+
 /// Configuracoes. So tem o que funciona. No PC fica dentro da moldura, com o indice ao lado.
 class Config extends StatefulWidget {
-  const Config({super.key, this.naCasca = false});
+  const Config({super.key, this.naCasca = false, this.parte, this.naFolha = false});
   final bool naCasca;
+
+  /// So uma parte, numa tela dela.
+  final int? parte;
+
+  /// O menu curto que sobe por cima do perfil, no celular.
+  final bool naFolha;
 
   @override
   State<Config> createState() => _ConfigState();
@@ -33,7 +43,7 @@ class Config extends StatefulWidget {
 class _ConfigState extends State<Config> {
   int _parte = 0;
   int? _bytes;
-  static const _partes = [('Aparência', Ic.paleta), ('Conta', Ic.pessoa), ('Armazenamento', Ic.imagem), ('Ajuda', Ic.ajuda)];
+  static const _partes = [('Aparência', Ic.paleta), ('Conta', Ic.pessoa), ('Regras e dados', Ic.escudo), ('Armazenamento', Ic.imagem), ('Ajuda', Ic.ajuda)];
 
   @override
   void initState() {
@@ -49,26 +59,6 @@ class _ConfigState extends State<Config> {
   Widget _titulo(String t) => Padding(padding: const EdgeInsets.fromLTRB(2, 26, 2, 10), child: Semantics(header: true, child: Text(t, style: titulo(telaLarga(context) ? 20 : 17).copyWith(color: telaLarga(context) ? null : Cores.texto2))));
 
   Widget _caixa(List<Widget> l) => Container(clipBehavior: Clip.antiAlias, decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)), child: Column(children: l));
-
-  Widget _linha(String icone, String nome, {String? texto, String? valor, Widget? fim, VoidCallback? aoTocar, Color? cor}) {
-    final corpo = Container(
-      constraints: const BoxConstraints(minHeight: 56),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(children: [
-        Icone(icone, cor: cor),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(nome, style: TextStyle(fontWeight: FontWeight.w700, color: cor)),
-            if (texto != null) Text(texto, style: TextStyle(fontSize: 14, color: Cores.texto2)),
-          ]),
-        ),
-        if (valor != null) Padding(padding: const EdgeInsets.only(left: 10), child: Text(valor, style: TextStyle(fontSize: 14, color: Cores.texto2))),
-        if (fim != null) fim else if (aoTocar != null) Padding(padding: const EdgeInsets.only(left: 8), child: Icone(Ic.seta, tamanho: 20, cor: Cores.texto2)),
-      ]),
-    );
-    return aoTocar == null ? corpo : Toque(aoTocar: aoTocar, child: corpo);
-  }
 
   Widget _escolha({required bool ligada, required String nome, required Widget child, required VoidCallback aoTocar}) => Expanded(
         child: Semantics(
@@ -102,23 +92,44 @@ class _ConfigState extends State<Config> {
     );
   }
 
+  Widget _temas() => Row(children: [
+        for (final (i, t) in Tema.values.indexed) ...[
+          if (i > 0) const SizedBox(width: 12),
+          _escolha(ligada: Prefs.i.tema == t, nome: const ['Noite', 'Escuro', 'Claro'][i], child: _amostra(Paleta.de[t]!), aoTocar: () => Prefs.i.mudar(() => Prefs.i.tema = t)),
+        ],
+      ]);
+
+  /// O menu curto: o tema a mao e o resto a um toque.
+  List<Widget> _menu() {
+    void ver(int n) => abrir<void>(context, Config(parte: n));
+    final logado = Nuvem.i.logado;
+    return [
+      _temas(),
+      const SizedBox(height: 14),
+      LinhaMenu(Ic.letra, 'Letra, animações e paisagem', margem: 2, aoTocar: () => ver(0)),
+      if (logado) LinhaMenu(Ic.pessoa, 'E-mail e senha', margem: 2, aoTocar: () => abrir<void>(context, const _Senha())) else LinhaMenu(Ic.pessoa, 'Entrar ou criar conta', margem: 2, aoTocar: () => abrir<void>(context, const Entrar())),
+      LinhaMenu(Ic.escudo, 'Regras e dados', margem: 2, aoTocar: () => ver(2)),
+      LinhaMenu(Ic.imagem, 'Imagens guardadas', valor: _tamanho, margem: 2, aoTocar: () => ver(3)),
+      LinhaMenu(Ic.ajuda, 'Ajuda', margem: 2, aoTocar: () => ver(4)),
+      if (logado) LinhaMenu(Ic.sair, 'Sair da conta', cor: Cores.erro, margem: 2, fim: const SizedBox.shrink(), aoTocar: () => sairDaConta(context)),
+    ];
+  }
+
+  String get _tamanho => _bytes == null ? '…' : (_bytes! < 100000 ? '${(_bytes! / 1000).round()} KB' : '${(_bytes! / 1e6).toStringAsFixed(1).replaceAll('.', ',')} MB');
+
+  List<Widget> _regras() => [_titulo('Regras e dados'), _caixa(linhasPrivacidade(context))];
+
   List<Widget> _aparencia() {
     final p = Prefs.i;
     return [
-      _titulo('Tema'),
-      Row(children: [
-        for (final (i, t) in Tema.values.indexed) ...[
-          if (i > 0) const SizedBox(width: 12),
-          _escolha(ligada: p.tema == t, nome: const ['Noite', 'Escuro', 'Claro'][i], child: _amostra(Paleta.de[t]!), aoTocar: () => p.mudar(() => p.tema = t)),
-        ],
-      ]),
+      if (telaLarga(context)) ...[_titulo('Tema'), _temas()],
       _titulo('Leitura e movimento'),
       _caixa([
-        _linha(Ic.animar, 'Menos animações',
+        LinhaMenu(Ic.animar, 'Menos animações',
             texto: 'Para a paisagem e poupa bateria',
             aoTocar: () => p.mudar(() => p.menosAnimacoes = !p.menosAnimacoes),
             fim: ExcludeSemantics(child: IgnorePointer(child: Switch(value: p.menosAnimacoes, onChanged: (_) {})))),
-        _linha(Ic.letra, 'Tamanho da letra', valor: Prefs.letras[p.letra], aoTocar: () async {
+        LinhaMenu(Ic.letra, 'Tamanho da letra', valor: Prefs.letras[p.letra], aoTocar: () async {
           final v = await showDialog<double>(
             context: context,
             builder: (d) => SimpleDialog(title: Text('Tamanho da letra', style: titulo(20)), children: [
@@ -153,14 +164,14 @@ class _ConfigState extends State<Config> {
     if (!Nuvem.i.logado || u == null) {
       return [
         _titulo('Conta'),
-        _caixa([_linha(Ic.pessoa, 'Entrar ou criar conta', texto: 'A mesma conta serve no PC e no celular', aoTocar: () => abrir<void>(context, const Entrar()))]),
+        _caixa([LinhaMenu(Ic.pessoa, 'Entrar ou criar conta', texto: 'A mesma conta serve no PC e no celular', aoTocar: () => abrir<void>(context, const Entrar()))]),
       ];
     }
     return [
       _titulo('Conta'),
       _caixa([
-        _linha(Ic.cadeado, 'E-mail e senha', aoTocar: () => abrir<void>(context, const _Senha())),
-        _linha(Ic.sair, 'Sair da conta', cor: Cores.erro, fim: const SizedBox.shrink(), aoTocar: () => sairDaConta(context)),
+        LinhaMenu(Ic.cadeado, 'E-mail e senha', aoTocar: () => abrir<void>(context, const _Senha())),
+        LinhaMenu(Ic.sair, 'Sair da conta', cor: Cores.erro, fim: const SizedBox.shrink(), aoTocar: () => sairDaConta(context)),
       ]),
     ];
   }
@@ -168,9 +179,9 @@ class _ConfigState extends State<Config> {
   List<Widget> _armazenamento() => [
         _titulo('Armazenamento'),
         _caixa([
-          _linha(Ic.imagem, 'Imagens guardadas',
+          LinhaMenu(Ic.imagem, 'Imagens guardadas',
               texto: 'Deixam a app abrir mais depressa',
-              valor: _bytes == null ? '…' : (_bytes! < 100000 ? '${(_bytes! / 1000).round()} KB' : '${(_bytes! / 1e6).toStringAsFixed(1).replaceAll('.', ',')} MB'),
+              valor: _tamanho,
               fim: _bytes == null || _bytes == 0
                   ? null
                   : TextButton(
@@ -184,7 +195,7 @@ class _ConfigState extends State<Config> {
 
   List<Widget> _ajuda() => [
         _titulo('Ajuda'),
-        _caixa([_linha(Ic.aviso, 'Erros da app', texto: 'O que falhou desde que abriu', aoTocar: () => abrir<void>(context, const _Erros()))]),
+        _caixa([LinhaMenu(Ic.comentar, 'Pedir ajuda', texto: 'Falar com quem cuida da Veyra', aoTocar: () => pedirAjuda(context)), LinhaMenu(Ic.aviso, 'Erros da app', texto: 'O que falhou desde que abriu', aoTocar: () => abrir<void>(context, const _Erros()))]),
         const SizedBox(height: 14),
         Center(child: Text('Veyra $versaoApp', style: TextStyle(fontSize: 14, color: Cores.texto2))),
       ];
@@ -193,7 +204,9 @@ class _ConfigState extends State<Config> {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: Listenable.merge([Prefs.i, Nuvem.i, Posts.i]),
         builder: (context, _) {
-          final partes = [_aparencia, _conta, _armazenamento, _ajuda];
+          final partes = [_aparencia, _conta, _regras, _armazenamento, _ajuda];
+          if (widget.naFolha) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _menu());
+          if (widget.parte != null) return Pagina(nome: _partes[widget.parte!].$1, largura: 680, child: ListView(padding: const EdgeInsets.fromLTRB(18, 0, 18, 40), children: partes[widget.parte!]()));
           if (widget.naCasca && telaLarga(context)) {
             return Padding(
               padding: const EdgeInsets.fromLTRB(36, 30, 36, 0),
@@ -232,22 +245,8 @@ class _ConfigState extends State<Config> {
               ]),
             );
           }
-          final u = Nuvem.i.usuario;
-          final lista = ListView(padding: const EdgeInsets.fromLTRB(18, 6, 18, 40), children: [
-            if (widget.naCasca) Padding(padding: const EdgeInsets.only(top: 6, bottom: 12), child: Text('Configurações', style: titulo(25))),
-            if (u != null)
-              Toque(
-                aoTocar: () => abrirPerfil(context, u),
-                nome: 'Ver o seu perfil',
-                child: Row(children: [
-                  Foto(u, Posts.i.fotoDe(u), tamanho: 56),
-                  const SizedBox(width: 14),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('@$u', style: forte.copyWith(fontSize: 17)), Text('Ver perfil', style: apagado)])),
-                ]),
-              ),
-            for (final f in partes) ...f(),
-          ]);
-          return widget.naCasca ? SafeArea(child: lista) : Pagina(nome: 'Configurações', largura: 680, child: lista);
+          // Uma janela de PC que ficou estreita: o mesmo menu do celular.
+          return SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 40), children: [Text('Configurações', style: titulo(25)), const SizedBox(height: 16), ..._menu()]));
         },
       );
 }
@@ -272,7 +271,7 @@ class _SenhaState extends State<_Senha> {
 
   Future<void> _ler() async {
     try {
-      final e = await Nuvem.i.meuEmail();
+      final (e, _) = await Nuvem.i.minhaConta();
       if (mounted) setState(() => _email = e);
     } on ErroNuvem catch (e) {
       if (mounted) setState(() => _erro = e.msg);

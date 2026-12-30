@@ -4,7 +4,6 @@ import 'avisos.dart';
 import 'busca.dart';
 import 'cartoes.dart';
 import 'casca.dart';
-import 'config.dart';
 import 'icones.dart';
 import 'novo_post.dart';
 import 'nuvem.dart';
@@ -66,7 +65,6 @@ class Inicio extends StatelessWidget {
                   if (comContaParaVer(context)) abrir<void>(context, const Avisos());
                 }),
               ),
-              BotaoIcone(Ic.config, 'Configurações', cor: Colors.white, aoTocar: () => abrir<void>(context, const Config())),
             ]),
           ),
         Positioned(

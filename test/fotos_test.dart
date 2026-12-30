@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:veyra/abertura.dart';
 import 'package:veyra/busca.dart';
 import 'package:veyra/casca.dart';
+import 'package:veyra/config.dart';
 import 'package:veyra/criar.dart';
 import 'package:veyra/desenho.dart';
 import 'package:veyra/desenho_nucleo.dart';
@@ -22,6 +23,8 @@ import 'package:veyra/perfil.dart';
 import 'package:veyra/post.dart';
 import 'package:veyra/posts.dart';
 import 'package:veyra/prefs.dart';
+import 'package:veyra/privacidade.dart';
+import 'package:veyra/regras.dart';
 import 'package:veyra/tema.dart';
 
 import 'servidor.dart';
@@ -127,6 +130,10 @@ void main() {
     await foto(t, 'novo', const NovoPost());
     await foto(t, 'editar', EditarPerfil(const {'usuario': 'kyan', 'nome': 'Kyan', 'bio': 'Faço jogos de aventura.', 'banner': 'dia', 'avatar': null}));
     await foto(t, 'busca', const Busca());
+    await foto(t, 'regras', const Regras(aceitar: true));
+    await foto(t, 'dados', const SeusDados());
+    await foto(t, 'outro', const PerfilTela('nia'));
+    await foto(t, 'ajustes', const _Folha());
     await foto(t, 'nome', const EscolherNome());
     Documento monstro() {
       final d = Documento('Monstrinho', 24, 24, tipo: 'Personagens');
@@ -168,4 +175,23 @@ void main() {
     await foto(t, 'vazio', const Casca());
     Nuvem.i.entrarNoTeste('', 'x');
   });
+}
+
+/// A folha de configuracoes ja aberta por cima do perfil.
+class _Folha extends StatefulWidget {
+  const _Folha();
+
+  @override
+  State<_Folha> createState() => _FolhaState();
+}
+
+class _FolhaState extends State<_Folha> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => abrirConfig(context));
+  }
+
+  @override
+  Widget build(BuildContext context) => const Casca(aba: Casca.perfil);
 }

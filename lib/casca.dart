@@ -13,6 +13,7 @@ import 'nuvem.dart';
 import 'pecas.dart';
 import 'perfil.dart';
 import 'posts.dart';
+import 'regras.dart';
 import 'tema.dart';
 import 'video.dart';
 
@@ -42,6 +43,7 @@ class _CascaState extends State<Casca> {
     super.initState();
     // Depois deste quadro: a lista avisa as telas, e nao pode avisar enquanto elas se montam.
     // Se a abertura ja comecou a carregar, aproveita-se esse pedido.
+    WidgetsBinding.instance.addPostFrameCallback((_) => pedirRegras(context));
     Future<void>.microtask(() => Posts.i.carregando || Posts.i.carregou ? null : Posts.i.abrir());
   }
 

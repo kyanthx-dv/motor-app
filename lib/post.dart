@@ -7,6 +7,7 @@ import 'imagem.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'posts.dart';
+import 'privacidade.dart';
 import 'tema.dart';
 import 'video.dart';
 
@@ -16,18 +17,7 @@ class PostTela extends StatelessWidget {
   final Post p;
 
   Future<void> _apagar(BuildContext context) async {
-    final sim = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title: Text('Apagar este post?', style: titulo(20)),
-        content: const Text('Ele some para todos, com os comentários. Não dá para desfazer.'),
-        actions: [
-          TextButton(style: TextButton.styleFrom(foregroundColor: Cores.texto2), onPressed: () => Navigator.pop(d, false), child: const Text('Cancelar')),
-          TextButton(style: TextButton.styleFrom(foregroundColor: Cores.erro), onPressed: () => Navigator.pop(d, true), child: const Text('Apagar')),
-        ],
-      ),
-    );
-    if (sim != true || !context.mounted) return;
+    if (!await confirmar(context, 'Apagar este post?', 'Ele some para todos, com os comentários. Não dá para desfazer.', 'Apagar') || !context.mounted) return;
     if (await tentar(context, () => Nuvem.i.apagarPublicacao(p.id, p.midia)) && context.mounted) {
       Navigator.of(context).pop();
       Posts.i.carregar();
@@ -46,7 +36,16 @@ class PostTela extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final meu = p.autorId == Nuvem.i.usuarioId, tem = p.midia != null, largo = telaLarga(context);
-    Widget mais(bool sobre) => BotaoIcone(Ic.lixo, 'Apagar post', sobreImagem: sobre, aoTocar: () => _apagar(context));
+    Widget mais(bool sobre) => BotaoOpcoes(sobreImagem: sobre, [
+          if (meu)
+            (Ic.lixo, 'Apagar post', () => _apagar(context), true)
+          else ...[
+            (Ic.bandeira, 'Denunciar post', () => denunciar(context, 'post', p.id, 'este post'), false),
+            (Ic.bloquear, 'Bloquear @${p.autor}', () async {
+              if (await bloquearPessoa(context, p.autorId, p.autor) && context.mounted) Navigator.of(context).pop();
+            }, true),
+          ],
+        ]);
     final cabeca = Padding(
       padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -58,7 +57,7 @@ class PostTela extends StatelessWidget {
         DecoratedBox(decoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: Cores.linha))), child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: AcoesPost(p, texto: true))),
       ]),
     );
-    if (!tem) return Pagina(nome: 'Post', largura: 680, acao: meu ? mais(false) : null, child: Comentarios(p, cabeca: cabeca, topo: 8));
+    if (!tem) return Pagina(nome: 'Post', largura: 680, acao: mais(false), child: Comentarios(p, cabeca: cabeca, topo: 8));
     if (largo) {
       return Scaffold(
         body: Row(children: [
@@ -68,7 +67,7 @@ class PostTela extends StatelessWidget {
               child: Stack(fit: StackFit.expand, children: [
                 Padding(padding: p.video ? EdgeInsets.zero : const EdgeInsets.all(24), child: _midia(context, largo: true)),
                 Positioned(left: 18, top: 18, child: BotaoIcone(Ic.voltar, 'Voltar', sobreImagem: true, aoTocar: () => Navigator.of(context).maybePop())),
-                if (meu) Positioned(right: 18, top: 18, child: mais(true)),
+                Positioned(right: 18, top: 18, child: mais(true)),
               ]),
             ),
           ),
@@ -98,7 +97,7 @@ class PostTela extends StatelessWidget {
             ]),
           ),
           Positioned(left: 12, top: alto + 10, child: BotaoIcone(Ic.voltar, 'Voltar', sobreImagem: true, aoTocar: () => Navigator.of(context).maybePop())),
-          if (meu) Positioned(right: 12, top: alto + 10, child: mais(true)),
+          Positioned(right: 12, top: alto + 10, child: mais(true)),
         ]),
       ),
     );

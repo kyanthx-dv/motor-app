@@ -177,7 +177,7 @@ class _BotaoState extends State<Botao> {
   }
 }
 
-/// Foto do perfil. Sem foto, o passaro numa cor que depende do nome.
+/// Foto do perfil, sempre redonda. Sem foto, o passaro numa cor que depende do nome.
 class Foto extends StatelessWidget {
   const Foto(this.usuario, this.url, {super.key, this.tamanho = 40});
   final String usuario;
@@ -187,8 +187,7 @@ class Foto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final guest = CustomPaint(size: Size.square(tamanho), painter: PintaPassaro(Passaro.fundoDe(usuario)));
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(tamanho * 0.28),
+    return ClipOval(
       child: SizedBox.square(
         dimension: tamanho,
         child: url == null ? guest : Image(image: ResizeImage(ImagemNuvem(url!), width: (tamanho * 3).round()), fit: BoxFit.cover, errorBuilder: (_, __, ___) => guest),
@@ -321,6 +320,69 @@ class Carregando extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Padding(padding: EdgeInsets.all(48), child: Center(child: SizedBox(width: 30, height: 30, child: CircularProgressIndicator(strokeWidth: 3))));
+}
+
+typedef Opcao = (String icone, String nome, VoidCallback fazer, bool perigo);
+
+/// Os tres pontinhos, com as opcoes de um post ou de uma pessoa.
+class BotaoOpcoes extends StatelessWidget {
+  const BotaoOpcoes(this.opcoes, {super.key, this.sobreImagem = false});
+  final List<Opcao> opcoes;
+  final bool sobreImagem;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<VoidCallback>(
+        tooltip: 'Mais opções',
+        icon: Icone(Ic.pontos, cor: sobreImagem ? Colors.white : Cores.texto),
+        style: IconButton.styleFrom(backgroundColor: sobreImagem ? Cores.vidro : null),
+        color: Cores.cartao,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        onSelected: (f) => f(),
+        itemBuilder: (_) => [
+          for (final (ic, n, f, mal) in opcoes)
+            PopupMenuItem(
+              value: f,
+              height: 48,
+              child: Row(children: [Icone(ic, tamanho: 21, cor: mal ? Cores.erro : Cores.texto), const SizedBox(width: 13), Expanded(child: Text(n, style: TextStyle(fontWeight: FontWeight.w700, color: mal ? Cores.erro : Cores.texto)))]),
+            ),
+        ],
+      );
+}
+
+/// Pergunta antes de algo serio. true = sim.
+Future<bool> confirmar(BuildContext c, String pergunta, String texto, String sim) async =>
+    await showDialog<bool>(
+      context: c,
+      builder: (d) => AlertDialog(
+        title: Text(pergunta, style: titulo(20)),
+        content: Text(texto),
+        actions: [
+          TextButton(style: TextButton.styleFrom(foregroundColor: Cores.texto2), onPressed: () => Navigator.pop(d, false), child: const Text('Cancelar')),
+          TextButton(style: TextButton.styleFrom(foregroundColor: Cores.erro), onPressed: () => Navigator.pop(d, true), child: Text(sim)),
+        ],
+      ),
+    ) ??
+    false;
+
+/// Folha que sobe de baixo no celular e, no PC, uma janela ao centro.
+Future<T?> folha<T>(BuildContext c, String nome, Widget Function(BuildContext) corpo) {
+  Widget dentro(BuildContext d) => SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(18, 14, 18, 20 + MediaQuery.viewInsetsOf(d).bottom),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [Expanded(child: Text(nome, style: titulo(21))), BotaoIcone(Ic.fechar, 'Fechar', aoTocar: () => Navigator.pop(d))]),
+          const SizedBox(height: 8),
+          corpo(d),
+        ]),
+      );
+  if (telaLarga(c)) return showDialog<T>(context: c, builder: (d) => Dialog(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: dentro(d))));
+  return showModalBottomSheet<T>(
+    context: c,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Cores.cartao,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: dentro,
+  );
 }
 
 void aviso(BuildContext c, String texto) => ScaffoldMessenger.of(c)

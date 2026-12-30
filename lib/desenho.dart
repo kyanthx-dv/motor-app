@@ -15,6 +15,7 @@ import 'criar.dart';
 import 'desenho_nucleo.dart';
 import 'desenhos.dart';
 import 'icones.dart';
+import 'paletas.dart';
 import 'pecas.dart';
 import 'registro.dart';
 import 'tema.dart';
@@ -32,11 +33,6 @@ enum Ferramenta {
 }
 
 enum _Forma { linha, retangulo, elipse }
-
-const _paleta = [
-  0xFF1B1230, 0xFF5B2C83, 0xFF8E4EC6, 0xFFB57BEA, 0xFFF1F4F9, 0xFF6BE8BB, 0xFFFFC857, 0xFFE2655C, 0xFF4C7FE0, 0xFF6B4A32, 0xFF6CC46F, 0xFFA9B6CC, //
-  0xFF000000, 0xFF5A6478, 0xFFFFFFFF, 0xFFF2BBCB, 0xFFE8965A, 0xFFF6C9A8, 0xFF9C2F3F, 0xFF23406F, 0xFFA9D8F5, 0xFF1E5B3E, 0xFFBFE8C9, 0xFF2A1A12,
-];
 
 /// O editor de imagens. Guarda sozinho: voltar nunca perde o desenho.
 class EditorDesenho extends StatefulWidget {
@@ -65,7 +61,8 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
   bool _macio = false;
   double _forca = 1;
   int _cor = 0xFF8E4EC6;
-  final _recentes = <int>[];
+  bool _misturar = false;
+  List<int> _nele = const []; // as cores mais usadas neste desenho
   static Pedaco? _copiado; // vale entre desenhos
 
   int get _tamanho => _tamanhos[_f] ?? 1;
@@ -75,6 +72,10 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _sujo = widget.mudou;
+    _verCores();
+    MinhasCores.i.ler().then((_) {
+      if (mounted) setState(() {});
+    });
     _compor();
   }
 
@@ -199,6 +200,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
     _sujo = true;
     _contornar();
     _compor();
+    if (_painel) _verCores();
     _feito.value++;
     _espera?.cancel();
     _espera = Timer(const Duration(seconds: 3), _guardar);
@@ -404,13 +406,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
         if (_f == Ferramenta.borracha || _f == Ferramenta.gotas || _f == Ferramenta.selecionar) _f = Ferramenta.pincel;
       });
 
-  void _lembrarCor() {
-    if (_recentes.isNotEmpty && _recentes.first == _cor) return;
-    _recentes
-      ..remove(_cor)
-      ..insert(0, _cor);
-    if (_recentes.length > 8) _recentes.removeLast();
-  }
+  void _lembrarCor() => MinhasCores.i.usou(_cor);
 
   void _comecar((int, int) p, Offset o) {
     final (x, y) = p;
@@ -905,30 +901,90 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
     };
   }
 
-  Widget _quadrado(int c, double t) => Semantics(
+  Widget _quadrado(int c, double altura, {double? largura, VoidCallback? depois}) => Semantics(
         selected: c == _cor,
         child: Toque(
-          aoTocar: () => _usarCor(c),
+          aoTocar: () {
+            _usarCor(c);
+            depois?.call();
+          },
           raio: 10,
           nome: 'Cor ${_hex(c)}',
           child: Container(
-            width: t,
-            height: t,
-            decoration: BoxDecoration(color: Color(c), borderRadius: BorderRadius.circular(10), border: Border.all(width: c == _cor ? 3 : 1, color: c == _cor ? Cores.menta : Cores.linha)),
+            width: largura,
+            height: altura,
+            padding: const EdgeInsets.all(3),
+            decoration: c == _cor ? BoxDecoration(borderRadius: BorderRadius.circular(11), border: Border.all(width: 2.5, color: Cores.texto)) : null,
+            child: DecoratedBox(decoration: BoxDecoration(color: Color(c), borderRadius: BorderRadius.circular(8), border: Border.all(color: Cores.linha))),
           ),
         ),
       );
 
   static String _hex(int c) => '#${(c & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
 
-  List<int> get _cores => [..._recentes, for (final c in _paleta) if (!_recentes.contains(c)) c];
+  /// A fila por baixo da tela: as ultimas usadas e depois os tons medios e claros da paleta.
+  List<int> get _cores {
+    final p = MinhasCores.i.cores, r = MinhasCores.i.recentes;
+    final l = MinhasCores.i.paleta == MinhasCores.aba ? p : [...p.sublist(16, 24), ...p.sublist(24, 32), ...p.sublist(8, 16)];
+    return [...r, for (final c in l) if (!r.contains(c)) c];
+  }
 
-  Widget _escolheCor(void Function(void Function()) mudar, {required bool forca}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        EscolheCor(_cor, (c) => mudar(() => _cor = c)),
-        const SizedBox(height: 14),
-        if (forca) ...[_desliza('Força', _forca, 0.05, 1, '${(_forca * 100).round()}', (v) => mudar(() => _forca = v)), const SizedBox(height: 14)],
-        Wrap(spacing: 9, runSpacing: 9, children: [for (final c in _cores.take(24)) _quadrado(c, 35)]),
+  void _verCores() => _nele = d.suave ? const [] : d.coresUsadas(6);
+
+  Widget _escolheCor(void Function(void Function()) mudar, {required bool forca}) {
+    final m = MinhasCores.i, minhas = m.paleta == MinhasCores.aba, guardada = m.guardadas.contains(_cor);
+    Widget seis(String nome, List<int> l) => Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(nome, style: TextStyle(fontSize: 14, color: Cores.texto2)),
+            const SizedBox(height: 4),
+            Row(children: [for (var i = 0; i < 6; i++) Expanded(child: i < l.length ? _quadrado(l[i], 36, depois: () => mudar(() {})) : const SizedBox.shrink())]),
+          ]),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          Container(width: 44, height: 44, decoration: BoxDecoration(color: Color(_cor), borderRadius: BorderRadius.circular(13), border: Border.all(width: 2, color: Cores.linha))),
+          const SizedBox(width: 12),
+          Expanded(child: Text(_hex(_cor), maxLines: 1, overflow: TextOverflow.ellipsis, style: forte)),
+          BotaoIcone(guardada ? Ic.lixo : Ic.guardar, guardada ? 'Tirar das minhas cores' : 'Guardar nas minhas cores', aoTocar: () {
+            if (!m.alternar(_cor)) return aviso(context, 'Já tem ${MinhasCores.maximo} cores guardadas.');
+            mudar(() {});
+          }),
+          TextButton(style: TextButton.styleFrom(backgroundColor: _misturar ? Cores.mentaFundo : null), onPressed: () => mudar(() => _misturar = !_misturar), child: const Text('Misturar')),
+        ]),
+        const SizedBox(height: 12),
+        if (_misturar) ...[EscolheCor(_cor, (c) => mudar(() => _cor = c)), const SizedBox(height: 14)],
+        if (forca) ...[_desliza('Força', _forca, 0.05, 1, '${(_forca * 100).round()}', (v) => mudar(() => _forca = v)), const SizedBox(height: 12)],
+        if (_nele.isNotEmpty) seis('Neste desenho', _nele),
+        if (m.recentes.isNotEmpty) seis('Usadas há pouco', m.recentes),
+        const SizedBox(height: 4),
+        Wrap(spacing: 7, runSpacing: 7, children: [
+          for (final n in [...paletas.keys, MinhasCores.aba])
+            Semantics(
+              selected: n == m.paleta,
+              child: Toque(
+                aoTocar: () => mudar(() {
+                  m.paleta = n;
+                  m.guardar();
+                }),
+                raio: 11,
+                child: Container(
+                  height: 38,
+                  padding: const EdgeInsets.symmetric(horizontal: 13),
+                  decoration: BoxDecoration(color: n == m.paleta ? Cores.mentaFundo : Cores.cartao2, borderRadius: BorderRadius.circular(11)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [Text(n, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: n == m.paleta ? Cores.menta : Cores.texto))]),
+                ),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 10),
+        if (minhas && m.guardadas.isEmpty)
+          Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text('Escolha uma cor e toque em guardar, ao lado do código, para a ter aqui em todos os desenhos.', style: apagado))
+        else
+          for (var i = 0; i < m.cores.length; i += 8)
+            Row(children: [for (var k = i; k < i + 8; k++) Expanded(child: k < m.cores.length ? _quadrado(m.cores[k], forca ? 42 : 34, depois: () => mudar(() {})) : const SizedBox.shrink())]),
       ]);
+  }
 
   Future<void> _folha(String nome, Widget Function(void Function(void Function())) corpo) => showModalBottomSheet<void>(
         context: context,
@@ -1015,6 +1071,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
   @override
   Widget build(BuildContext context) {
     final largo = telaLarga(context);
+    _painel = largo;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (saiu, _) {
@@ -1070,13 +1127,16 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
               height: 52,
               child: Row(children: [
                 Toque(
-                  aoTocar: () => _folha('Cor', (mudar) => _escolheCor(mudar, forca: true)),
+                  aoTocar: () {
+                    _verCores();
+                    _folha('Cores', (mudar) => _escolheCor(mudar, forca: true));
+                  },
                   raio: 15,
                   nome: 'Escolher outra cor',
                   child: Container(width: 52, height: 52, decoration: BoxDecoration(color: Color(_cor), borderRadius: BorderRadius.circular(15), border: Border.all(width: 3, color: Cores.texto2))),
                 ),
                 const SizedBox(width: 12),
-                Expanded(child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: _cores.length, separatorBuilder: (_, __) => const SizedBox(width: 10), itemBuilder: (_, i) => Center(child: _quadrado(_cores[i], 40)))),
+                Expanded(child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: _cores.length, separatorBuilder: (_, __) => const SizedBox(width: 10), itemBuilder: (_, i) => Center(child: _quadrado(_cores[i], 42, largura: 42)))),
               ]),
             ),
             const SizedBox(height: 10),
@@ -1086,6 +1146,8 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
           ]),
         ),
       ]);
+
+  bool _painel = false; // no PC as cores estao sempre a vista
 
   Widget _pc() => Column(children: [
         Container(
@@ -1139,9 +1201,9 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
               width: 292,
               decoration: BoxDecoration(border: Border(left: BorderSide(color: Cores.linha))),
               child: ListView(padding: const EdgeInsets.all(16), children: [
-                Text('Cor', style: titulo(18)),
+                Text('Cores', style: titulo(18)),
                 const SizedBox(height: 10),
-                _escolheCor(setState, forca: false),
+                ValueListenableBuilder(valueListenable: _feito, builder: (_, __, ___) => _escolheCor(setState, forca: false)),
                 const SizedBox(height: 20),
                 _camadas(titulado: true),
               ]),

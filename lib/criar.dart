@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'config.dart';
 import 'desenho.dart';
 import 'desenho_nucleo.dart';
 import 'desenhos.dart';
@@ -66,8 +65,7 @@ class _CriarState extends State<Criar> {
               Botao('Novo post', icone: Ic.comentar, principal: false, altura: 48, aoTocar: () => novoPost(context)),
               const SizedBox(width: 12),
               Botao('Novo desenho', icone: Ic.lapis, altura: 48, aoTocar: novo),
-            ] else
-              Transform.translate(offset: const Offset(10, 0), child: BotaoIcone(Ic.config, 'Configurações', aoTocar: () => abrir<void>(context, const Config()))),
+            ],
           ]),
           const SizedBox(height: 16),
           if (!largo) ...[

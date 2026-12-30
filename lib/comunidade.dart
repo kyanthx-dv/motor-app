@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'busca.dart';
 import 'cartoes.dart';
-import 'config.dart';
 import 'icones.dart';
 import 'novo_post.dart';
 import 'pecas.dart';
@@ -51,10 +50,8 @@ class _ComunidadeState extends State<Comunidade> {
           padding: EdgeInsets.fromLTRB(m, (largo ? 24 : 8) + MediaQuery.paddingOf(context).top, largo ? m : 8, largo ? 8 : 2),
           child: Row(children: [
             Expanded(child: Semantics(header: true, child: Text('Comunidade', style: titulo(largo ? 32 : 25)))),
-            if (largo) ...[BotaoIcone(Ic.buscar, 'Buscar', aoTocar: () => abrir<void>(context, const Busca())), const SizedBox(width: 12), publicar] else ...[
+            if (largo) ...[BotaoIcone(Ic.buscar, 'Buscar', aoTocar: () => abrir<void>(context, const Busca())), const SizedBox(width: 12), publicar] else
               BotaoIcone(Ic.buscar, 'Buscar', aoTocar: () => abrir<void>(context, const Busca())),
-              BotaoIcone(Ic.config, 'Configurações', aoTocar: () => abrir<void>(context, const Config())),
-            ],
           ]),
         ),
         SizedBox(width: double.infinity, child: Abas(const ['Para você', 'Seguindo', 'Vídeos', 'Imagens'], _filtro, (n) => setState(() => _filtro = n), margem: m)),
