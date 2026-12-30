@@ -318,7 +318,7 @@ void main() {
       await tela(t, Casca(key: ValueKey(a), aba: a), cel);
       expect(find.byTooltip('Menu'), findsNothing, reason: 'secao $a');
     }
-    for (final (nome, abre) in [('Os seus jogos', 'Publicar um jogo'), ('Guardados', 'Nada guardado'), ('Desenhos', 'Seus desenhos'), ('Notificações', 'Nada novo'), ('Ajuda', 'Pedir ajuda'), ('Regras e dados', 'Pessoas bloqueadas'), ('Configurações', 'E-mail e senha')]) {
+    for (final (nome, abre) in [('Os seus jogos', 'Publicar um jogo'), ('Guardados', 'Nada guardado'), ('Desenhos', 'Meus desenhos'), ('Notificações', 'Nada novo'), ('Ajuda', 'Pedir ajuda'), ('Regras e dados', 'Pessoas bloqueadas'), ('Configurações', 'E-mail e senha')]) {
       await t.pumpWidget(const SizedBox());
       await tela(t, const Casca(aba: Casca.perfil), cel);
       await t.tap(find.byTooltip('Menu'));
