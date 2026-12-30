@@ -261,6 +261,7 @@ void main() {
     await tela(t, const Casca(key: ValueKey('p'), aba: Casca.perfil), cel);
     await t.tap(find.byTooltip('Configurações'));
     await passar(t);
+    expect(find.text('Discord da Veyra'), findsOneWidget);
     await t.tap(find.text('Regras e dados'));
     await passar(t);
     expect(find.text('Pessoas bloqueadas'), findsOneWidget);

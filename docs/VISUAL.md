@@ -50,3 +50,4 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - Paleta do editor: `lib/paletas.dart`, 8 cores em 5 tons por paleta. "Minhas" e as usadas há pouco ficam no aparelho e servem em todos os desenhos.
 - Assinatura do APK: segredo `VEYRA_ASSINATURA` no GitHub (texto de um `.pem` do editor). Sem ele, cada pacote obriga a desinstalar o anterior.
 - Servidor: `servidor/0.5.0.sql`.
+- Discord da Veyra (0.5.1): `discordVeyra` em `lib/config.dart`, nas Configurações e na Ajuda. As outras redes entram quando as contas existirem.
