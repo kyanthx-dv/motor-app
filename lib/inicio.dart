@@ -65,13 +65,14 @@ class Inicio extends StatelessWidget {
           Positioned(
             top: alto + 10,
             left: 18,
-            right: 8,
+            right: 14,
             child: Row(children: [
               Expanded(child: Text('veyra', style: titulo(26).copyWith(color: Colors.white, shadows: _sombra))),
-              BotaoIcone(Ic.buscar, 'Buscar', cor: Colors.white, aoTocar: buscar),
+              BotaoIcone(Ic.buscar, 'Buscar', sobreImagem: true, aoTocar: buscar),
+              const SizedBox(width: 8),
               ValueListenableBuilder<int>(
                 valueListenable: Nuvem.i.naoLidas,
-                builder: (_, n, __) => BotaoIcone(Ic.sino, n == 0 ? 'Notificações' : 'Notificações, $n por ler', cor: Colors.white, ponto: n > 0, aoTocar: () {
+                builder: (_, n, __) => BotaoIcone(Ic.sino, n == 0 ? 'Notificações' : 'Notificações, $n por ler', sobreImagem: true, ponto: n > 0, aoTocar: () {
                   abrir<void>(context, const Avisos());
                 }),
               ),
