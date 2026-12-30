@@ -9,7 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'cartoes.dart';
 import 'casca.dart';
-import 'config.dart';
+import 'menu_app.dart';
 import 'desenhos.dart';
 import 'icones.dart';
 import 'jogo.dart';
@@ -33,7 +33,7 @@ class MeuPerfil extends StatelessWidget {
             ? _Corpo(Nuvem.i.usuario!, key: ValueKey(Nuvem.i.usuario), meu: true)
             : Stack(children: [
                 Vazio(titulo_: 'Você está sem conta', texto: 'Entre para ter um perfil, publicar, comentar e seguir pessoas.', acao: 'Entrar ou criar conta', aoTocar: () => entrarNaConta(context)),
-                if (!telaLarga(context)) Positioned(right: 8, top: MediaQuery.paddingOf(context).top + 8, child: BotaoIcone(Ic.config, 'Configurações', aoTocar: () => abrirConfig(context))),
+                if (!telaLarga(context)) Positioned(right: 8, top: MediaQuery.paddingOf(context).top + 8, child: BotaoIcone(Ic.pontos, 'Menu', aoTocar: () => abrirMenu(context))),
               ]),
       );
 }
@@ -163,7 +163,7 @@ class _CorpoState extends State<_Corpo> {
       if (widget.solto) BotaoIcone(Ic.voltar, 'Voltar', sobreImagem: true, aoTocar: () => Navigator.of(context).maybePop()),
       const Spacer(),
       if (widget.meu)
-        if (telaLarga(context)) const SizedBox.shrink() else BotaoIcone(Ic.config, 'Configurações', sobreImagem: true, aoTocar: () => abrirConfig(context))
+        if (telaLarga(context)) const SizedBox.shrink() else BotaoIcone(Ic.pontos, 'Menu', sobreImagem: true, aoTocar: () => abrirMenu(context))
       else if (id != null)
         BotaoOpcoes(sobreImagem: true, [
           (Ic.bandeira, 'Denunciar perfil', () => denunciar(context, 'perfil', id, 'este perfil'), false),
@@ -281,12 +281,13 @@ class _CorpoState extends State<_Corpo> {
               FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: numeros),
               const SizedBox(height: 16),
               if (!largo) ...[SizedBox(width: double.infinity, child: botao), const SizedBox(height: 12)],
-              if (widget.meu)
+              // No celular isto esta no menu dos tres pontinhos.
+              if (widget.meu && telaLarga(context))
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 620),
                   child: Row(children: [
                     _atalho(Ic.guardar, 'Guardados', _guardados == null ? 'Só você vê' : (_guardados == 1 ? '1 guardado' : '$_guardados guardados'), () async {
-                      await abrir<void>(context, const _Guardados());
+                      await abrir<void>(context, const Guardados());
                       _contarGuardados();
                     }),
                     if (!widget.solto) ...[const SizedBox(width: 12), _atalho(Ic.lapis, 'Desenhos', desenhos == 1 ? '1 desenho' : '$desenhos desenhos', () => Casca.irPara(context, Casca.criar))],
@@ -325,14 +326,14 @@ Map<String, String> redesDe(Map<String, dynamic> p) {
   };
 }
 
-class _Guardados extends StatefulWidget {
-  const _Guardados();
+class Guardados extends StatefulWidget {
+  const Guardados({super.key});
 
   @override
-  State<_Guardados> createState() => _GuardadosState();
+  State<Guardados> createState() => _GuardadosState();
 }
 
-class _GuardadosState extends State<_Guardados> {
+class _GuardadosState extends State<Guardados> {
   List<Post>? _l;
   List<Jogo> _jogos = [];
   String? _erro;

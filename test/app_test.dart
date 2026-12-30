@@ -312,19 +312,34 @@ void main() {
     });
   }
 
-  testWidgets('no celular as configuracoes so abrem no perfil', (t) async {
+  testWidgets('o menu do perfil no celular leva a tudo, e as configuracoes tem tela propria', (t) async {
     Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
     for (final a in [0, 1, 2, Casca.criar]) {
       await tela(t, Casca(key: ValueKey(a), aba: a), cel);
-      expect(find.byTooltip('Configurações'), findsNothing, reason: 'secao $a');
+      expect(find.byTooltip('Menu'), findsNothing, reason: 'secao $a');
     }
-    await tela(t, const Casca(key: ValueKey('p'), aba: Casca.perfil), cel);
-    await t.tap(find.byTooltip('Configurações'));
+    for (final (nome, abre) in [('Os seus jogos', 'Publicar um jogo'), ('Guardados', 'Nada guardado'), ('Desenhos', 'Seus desenhos'), ('Notificações', 'Nada novo'), ('Ajuda', 'Pedir ajuda'), ('Regras e dados', 'Pessoas bloqueadas'), ('Configurações', 'E-mail e senha')]) {
+      await t.pumpWidget(const SizedBox());
+      await tela(t, const Casca(aba: Casca.perfil), cel);
+      await t.tap(find.byTooltip('Menu'));
+      await passar(t);
+      expect(find.text('Sair da conta'), findsOneWidget);
+      await t.tap(find.text(nome).hitTestable().last);
+      await passar(t);
+      expect(find.byTooltip('Fechar o menu'), findsNothing, reason: nome);
+      expect(find.text(abre), findsWidgets, reason: nome);
+      expect(t.takeException(), isNull, reason: nome);
+    }
+  });
+
+  testWidgets('sem conta, o menu convida a entrar', (t) async {
+    await tela(t, const Casca(aba: Casca.perfil), cel);
+    await t.tap(find.byTooltip('Menu'));
     await passar(t);
-    expect(find.text('Discord da Veyra'), findsOneWidget);
-    await t.tap(find.text('Regras e dados'));
+    expect(find.text('Sair da conta'), findsNothing);
+    await t.tap(find.text('Entrar ou criar conta').last);
     await passar(t);
-    expect(find.text('Pessoas bloqueadas'), findsOneWidget);
+    expect(find.byType(Entrar), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 

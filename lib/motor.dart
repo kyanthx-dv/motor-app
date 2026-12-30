@@ -80,8 +80,8 @@ class Motor {
 
   static Process? _aberto;
 
-  /// Abre o jogo. No PC o futuro acaba quando ele fecha; no celular, logo que a tela do jogo abre.
-  static Future<void> abrir({required File arquivo, required String nome, required String id, required bool vertical, required String convite}) async {
+  /// [aoVer]: o jogo ja se ve (so no PC). Abre o jogo. No PC o futuro acaba quando ele fecha; no celular, logo que a tela do jogo abre.
+  static Future<void> abrir({required File arquivo, required String nome, required String id, required bool vertical, required String convite, void Function()? aoVer}) async {
     if (abrirNoTeste != null) return abrirNoTeste!(arquivo.path, nome, id);
     final saves = await pastaDoProgresso(id);
     if (Platform.isAndroid) {
@@ -98,7 +98,9 @@ class Motor {
     final janela = JanelaApp.achar();
     try {
       final p = _aberto = await Process.start(_exe, ['--jogo', arquivo.path, '--app', nome, '--convite', convite, '--id-jogo', id, '--pasta-save', saves.path, if (janela != null) ...['--dentro', '$janela']]);
-      unawaited(p.stdout.drain<void>());
+      p.stdout.transform(const Utf8Decoder(allowMalformed: true)).transform(const LineSplitter()).listen((l) {
+        if (l == 'player: à vista') aoVer?.call();
+      });
       unawaited(p.stderr.drain<void>());
       final c = await p.exitCode;
       if (c == 3) throw ErroNuvem('O jogo travou e foi fechado.');

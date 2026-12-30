@@ -28,6 +28,15 @@ class JanelaApp {
     }
   }
 
+  static final _vizinha = _user32.lookupFunction<IntPtr Function(IntPtr, Uint32), int Function(int, int)>('GetWindow');
+  static final _mostrar = _user32.lookupFunction<Int32 Function(IntPtr, Int32), int Function(int, int)>('ShowWindow');
+
   /// Devolve o teclado a app depois de o jogo fechar: WM_ACTIVATE, como se a pessoa tivesse voltado a janela.
-  static void retomar(int janela) => _mandar(janela, 0x0006, 1, 0);
+  /// O jogo esconde a tela da app enquanto esta a frente; se ele falhar, e aqui que ela volta.
+  static void retomar(int janela) {
+    for (var f = _vizinha(janela, 5); f != 0; f = _vizinha(f, 2)) {
+      _mostrar(f, 5);
+    }
+    _mandar(janela, 0x0006, 1, 0);
+  }
 }

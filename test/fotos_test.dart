@@ -21,6 +21,7 @@ import 'package:veyra/entrar.dart';
 import 'package:veyra/jogo.dart';
 import 'package:veyra/jogos.dart';
 import 'package:veyra/main.dart';
+import 'package:veyra/menu_app.dart';
 import 'package:veyra/motor.dart';
 import 'package:veyra/novo_post.dart';
 import 'package:veyra/nuvem.dart';
@@ -161,7 +162,7 @@ void main() {
     await foto(t, 'carregar', CarregarJogo(nome: 'Guarda-Noturno', capa: CapaPost(Jogo(todos.first), largura: 900), megas: '4,2 MB', obter: (a) async {
       a(0.62);
       return Completer<File>().future;
-    }, abrir: (_) async {}));
+    }, abrir: (_, __) async {}));
     await foto(t, 'jogo_opcoes', JogoTela(Jogo(s.jogos[2])), tocar: 'Mais opções');
     await foto(t, 'modelos', const ListaJogos(modelos: true));
     Motor.conferirNoTeste = (_) async => Conferido({'ok': true, 'orientacao': 'horizontal', 'imagem_pesada': {'arquivo': 'assets/fundo.png', 'largura': 4096, 'altura': 2048}});
@@ -182,6 +183,7 @@ void main() {
     await foto(t, 'dados', const SeusDados());
     await foto(t, 'outro', const PerfilTela('nia'));
     await foto(t, 'ajustes', const _Folha());
+    await foto(t, 'config_tela', const Config());
     await foto(t, 'nome', const EscolherNome());
     Documento monstro() {
       final d = Documento('Monstrinho', 24, 24, tipo: 'Personagens');
@@ -240,7 +242,7 @@ class _FolhaState extends State<_Folha> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => abrirConfig(context));
+    WidgetsBinding.instance.addPostFrameCallback((_) => abrirMenu(context));
   }
 
   @override

@@ -19,7 +19,7 @@ import 'registro.dart';
 import 'regras.dart';
 import 'tema.dart';
 
-const versaoApp = '0.6.1';
+const versaoApp = '0.6.2';
 
 /// As paginas oficiais da Veyra. O convite do Discord nao expira; se for apagado la, muda-se aqui.
 const discordVeyra = 'https://discord.gg/rZAhG6cr5K';
@@ -37,19 +37,15 @@ Future<void> sairDaConta(BuildContext context) async {
   if (context.mounted) Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const Entrar()), (_) => false);
 }
 
-/// No celular as configuracoes abrem so no Perfil, numa folha que sobe de baixo.
-void abrirConfig(BuildContext c) => folha<void>(c, 'Configurações', (_) => const Config(naFolha: true));
+Future<void> abrirDiscord(BuildContext c) => _abrirFora(c, discordVeyra);
 
 /// Configuracoes. So tem o que funciona. No PC fica dentro da moldura, com o indice ao lado.
 class Config extends StatefulWidget {
-  const Config({super.key, this.naCasca = false, this.parte, this.naFolha = false});
+  const Config({super.key, this.naCasca = false, this.parte});
   final bool naCasca;
 
   /// So uma parte, numa tela dela.
   final int? parte;
-
-  /// O menu curto que sobe por cima do perfil, no celular.
-  final bool naFolha;
 
   @override
   State<Config> createState() => _ConfigState();
@@ -128,7 +124,6 @@ class _ConfigState extends State<Config> {
       if (logado) LinhaMenu(Ic.pessoa, 'E-mail e senha', margem: 2, aoTocar: () => abrir<void>(context, const _Senha())) else LinhaMenu(Ic.pessoa, 'Entrar ou criar conta', margem: 2, aoTocar: () => abrir<void>(context, const Entrar())),
       LinhaMenu(Ic.escudo, 'Regras e dados', margem: 2, aoTocar: () => ver(2)),
       LinhaMenu(Ic.imagem, 'Guardado no aparelho', valor: _mb(_bytes == null ? null : _bytes! + (_dosJogos ?? 0)), margem: 2, aoTocar: () => ver(3)),
-      LinhaMenu(Ic.comunidade, 'Discord da Veyra', margem: 2, fim: _sai, aoTocar: () => _abrirFora(context, discordVeyra)),
       LinhaMenu(Ic.ajuda, 'Ajuda', margem: 2, aoTocar: () => ver(4)),
       if (logado) LinhaMenu(Ic.sair, 'Sair da conta', cor: Cores.erro, margem: 2, fim: const SizedBox.shrink(), aoTocar: () => sairDaConta(context)),
     ];
@@ -250,7 +245,6 @@ class _ConfigState extends State<Config> {
         listenable: Listenable.merge([Prefs.i, Nuvem.i, Posts.i]),
         builder: (context, _) {
           final partes = [_aparencia, _conta, _regras, _armazenamento, _ajuda];
-          if (widget.naFolha) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _menu());
           if (widget.parte != null) return Pagina(nome: _partes[widget.parte!].$1, largura: 680, child: ListView(padding: const EdgeInsets.fromLTRB(18, 0, 18, 40), children: partes[widget.parte!]()));
           if (widget.naCasca && telaLarga(context)) {
             return Padding(

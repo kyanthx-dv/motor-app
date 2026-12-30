@@ -19,18 +19,18 @@ Future<void> jogar(BuildContext c, Jogo j) => _abrir(
       capa: CapaPost(j, largura: 900),
       megas: j.megas,
       obter: (andar) => Motor.obter(j.arquivo, andar),
-      abrir: (f) async {
+      abrir: (f, aoVer) async {
         unawaited(Jogos.i.joguei(j));
         unawaited(Nuvem.i.contar('joguei', j.id));
-        await Motor.abrir(arquivo: f, nome: j.titulo, id: j.id, vertical: j.vertical, convite: j.convite);
+        await Motor.abrir(arquivo: f, nome: j.titulo, id: j.id, vertical: j.vertical, convite: j.convite, aoVer: aoVer);
       },
     );
 
 /// O mesmo para um jogo que ainda nao foi publicado.
-Future<void> testarJogo(BuildContext c, {required String nome, required Widget capa, required Future<File> Function() obter, required Future<void> Function(File) abrir}) =>
+Future<void> testarJogo(BuildContext c, {required String nome, required Widget capa, required Future<File> Function() obter, required Future<void> Function(File, void Function() aoVer) abrir}) =>
     _abrir(c, nome: nome, capa: capa, obter: (_) => obter(), abrir: abrir);
 
-Future<void> _abrir(BuildContext c, {required String nome, required Widget capa, String? megas, required Future<File> Function(void Function(double)) obter, required Future<void> Function(File) abrir}) async {
+Future<void> _abrir(BuildContext c, {required String nome, required Widget capa, String? megas, required Future<File> Function(void Function(double)) obter, required Future<void> Function(File, void Function() aoVer) abrir}) async {
   final erro = await Navigator.of(c, rootNavigator: true).push<String>(PageRouteBuilder<String>(
     transitionDuration: const Duration(milliseconds: 260),
     reverseTransitionDuration: const Duration(milliseconds: 200),
@@ -46,7 +46,7 @@ class CarregarJogo extends StatefulWidget {
   final Widget capa;
   final String? megas;
   final Future<File> Function(void Function(double)) obter;
-  final Future<void> Function(File) abrir;
+  final Future<void> Function(File, void Function() aoVer) abrir;
 
   @override
   State<CarregarJogo> createState() => _CarregarJogoState();
@@ -55,6 +55,9 @@ class CarregarJogo extends StatefulWidget {
 class _CarregarJogoState extends State<CarregarJogo> {
   double _por = 0;
   bool _abrindo = false;
+
+  /// O jogo ja tapou esta tela: a barra para, para a app nao gastar a trabalhar por baixo dele.
+  bool _aVista = false;
 
   @override
   void initState() {
@@ -70,7 +73,9 @@ class _CarregarJogoState extends State<CarregarJogo> {
       });
       if (!mounted) return; // cancelou: o jogo nao salta para a frente
       setState(() => _abrindo = true);
-      await widget.abrir(f);
+      await widget.abrir(f, () {
+        if (mounted) setState(() => _aVista = true);
+      });
       // No celular o jogo abre por cima: esta tela so sai depois de ele a tapar, para nao se ver a pagina a piscar.
       if (Platform.isAndroid) await Future<void>.delayed(const Duration(milliseconds: 1200));
     } on ErroNuvem catch (e) {
@@ -102,7 +107,7 @@ class _CarregarJogoState extends State<CarregarJogo> {
                     const SizedBox(height: 22),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(value: _abrindo || _por == 0 ? (semMovimento(context) ? 1 : null) : _por, minHeight: 7, color: Paleta.de[Tema.noite]!.menta, backgroundColor: const Color(0x33FFFFFF)),
+                      child: LinearProgressIndicator(value: _abrindo || _por == 0 ? (_aVista || semMovimento(context) ? 1 : null) : _por, minHeight: 7, color: Paleta.de[Tema.noite]!.menta, backgroundColor: const Color(0x33FFFFFF)),
                     ),
                     const SizedBox(height: 12),
                     Semantics(

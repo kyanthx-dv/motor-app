@@ -245,7 +245,7 @@ void main() {
       final chega = Completer<File>();
       late void Function(double) andar;
       var abriu = false;
-      Widget w(Completer<File> c) => CarregarJogo(nome: 'Gruta', capa: const ColoredBox(color: Colors.teal), megas: '4,2 MB', obter: (a) { andar = a; return c.future; }, abrir: (_) async => abriu = true);
+      Widget w(Completer<File> c) => CarregarJogo(nome: 'Gruta', capa: const ColoredBox(color: Colors.teal), megas: '4,2 MB', obter: (a) { andar = a; return c.future; }, abrir: (_, __) async => abriu = true);
       await tela(t, Builder(builder: (c) => TextButton(onPressed: () => abrir<void>(c, w(chega)), child: const Text('ir'))), tam);
       await t.tap(find.text('ir'));
       await passar(t);

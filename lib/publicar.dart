@@ -355,7 +355,7 @@ class _PublicarState extends State<Publicar> {
         await Motor.apagarProgresso(_teste);
         return f;
       },
-      abrir: (f) => Motor.abrir(arquivo: f, nome: nome, id: _teste, vertical: _conferido?.vertical ?? false, convite: 'Teste de um jogo por publicar'),
+      abrir: (f, aoVer) => Motor.abrir(arquivo: f, nome: nome, id: _teste, vertical: _conferido?.vertical ?? false, convite: 'Teste de um jogo por publicar', aoVer: aoVer),
     );
   }
 
