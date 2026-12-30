@@ -23,17 +23,21 @@ class Conferido {
         vertical = j['orientacao'] == 'vertical',
         tapa = j['tapa'] == true,
         avisos = [for (final a in (j['avisos'] as List?) ?? const []) '$a'],
+        rankings = [for (final r in (j['rankings'] as List?) ?? const []) if (r is Map) {'nome': '${r['nome']}', 'maior': r['maior'] != false}],
         pesada = j['imagem_pesada'] is Map ? j['imagem_pesada'] as Map : null;
   final bool ok, vertical, tapa;
   final String erro;
   final List<String> avisos;
+
+  /// Os rankings que o jogo traz.
+  final List<Map<String, dynamic>> rankings;
   final Map? pesada;
 }
 
 /// O motor da Veyra ao lado da app: confere os jogos e abre-os num processo a parte, para um jogo que falhe nunca
 /// levar a app com ele. No Windows e o `motor/player.exe`; no Android, a `JogoActivity`.
 class Motor {
-  static const canal = MethodChannel('veyra/jogo');
+  static const _android = MethodChannel('veyra/jogo');
 
   /// Os testes nao tem motor.
   @visibleForTesting
@@ -81,13 +85,13 @@ class Motor {
 
   static Process? _aberto;
 
-  /// [aoVer]: o jogo ja se ve (so no PC). Abre o jogo. No PC o futuro acaba quando ele fecha; no celular, logo que a tela do jogo abre.
-  static Future<void> abrir({required File arquivo, required String nome, required String id, required bool vertical, required String convite, void Function()? aoVer}) async {
+  /// Abre o jogo. [aoVer]: ja se ve (so no PC). [canal]: a pasta da [Partida]. No PC o futuro acaba quando ele fecha; no celular, logo que a tela do jogo abre.
+  static Future<void> abrir({required File arquivo, required String nome, required String id, required bool vertical, required String convite, required String canal, void Function()? aoVer}) async {
     if (abrirNoTeste != null) return abrirNoTeste!(arquivo.path, nome, id);
     final saves = await pastaDoProgresso(id);
     if (Platform.isAndroid) {
       try {
-        await canal.invokeMethod<void>('abrir', {'arquivo': arquivo.path, 'nome': nome, 'id': id, 'saves': saves.path, 'convite': convite, 'vertical': vertical, 'lingua': linguaAtual});
+        await _android.invokeMethod<void>('abrir', {'arquivo': arquivo.path, 'nome': nome, 'id': id, 'saves': saves.path, 'convite': convite, 'vertical': vertical, 'lingua': linguaAtual, 'canal': canal});
       } on PlatformException catch (e) {
         Registro.erro('Abrir jogo: $e');
         throw ErroNuvem('O jogo não abriu.');
@@ -98,7 +102,7 @@ class Motor {
     // O jogo desenha-se dentro da janela da app e fecha com ela.
     final janela = JanelaApp.achar();
     try {
-      final p = _aberto = await Process.start(_exe, ['--jogo', arquivo.path, '--app', nome, '--convite', convite, '--id-jogo', id, '--pasta-save', saves.path, '--lingua', linguaAtual, if (janela != null) ...['--dentro', '$janela']]);
+      final p = _aberto = await Process.start(_exe, ['--jogo', arquivo.path, '--app', nome, '--convite', convite, '--id-jogo', id, '--pasta-save', saves.path, '--lingua', linguaAtual, '--canal', canal, if (janela != null) ...['--dentro', '$janela']]);
       p.stdout.transform(const Utf8Decoder(allowMalformed: true)).transform(const LineSplitter()).listen((l) {
         if (l == 'player: à vista') aoVer?.call();
       });
@@ -119,7 +123,7 @@ class Motor {
   static Future<bool> compartilhar(String texto) async {
     if (Platform.isAndroid) {
       try {
-        await canal.invokeMethod<void>('compartilhar', texto);
+        await _android.invokeMethod<void>('compartilhar', texto);
         return true;
       } on Exception catch (e) {
         Registro.erro('Compartilhar: $e');

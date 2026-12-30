@@ -10,11 +10,17 @@ import 'jogos.dart';
 import 'lingua.dart';
 import 'motor.dart';
 import 'nuvem.dart';
+import 'partida.dart';
 import 'pecas.dart';
 import 'tema.dart';
 
 /// Abre um jogo com a tela de carregamento a frente. Acaba quando se volta a app.
-Future<void> jogar(BuildContext c, Jogo j) => _abrir(
+Future<void> jogar(BuildContext c, Jogo j) {
+  // A nuvem do jogo vem ao mesmo tempo que o arquivo.
+  final p = Partida.preparar(j.id);
+  // Se o arquivo falhar antes, o erro daqui nao fica sem dono.
+  unawaited(p.then<void>((_) {}, onError: (_) {}));
+  return _abrir(
       c,
       nome: j.titulo,
       capa: CapaPost(j, largura: 900),
@@ -23,9 +29,19 @@ Future<void> jogar(BuildContext c, Jogo j) => _abrir(
       abrir: (f, aoVer) async {
         unawaited(Jogos.i.joguei(j));
         unawaited(Nuvem.i.contar('joguei', j.id));
-        await Motor.abrir(arquivo: f, nome: j.titulo, id: j.id, vertical: j.vertical, convite: j.convite, aoVer: aoVer);
+        final partida = await p;
+        partida.comecar();
+        try {
+          await Motor.abrir(arquivo: f, nome: j.titulo, id: j.id, vertical: j.vertical, convite: j.convite, canal: partida.pasta.path, aoVer: aoVer);
+        } catch (_) {
+          await partida.acabar();
+          rethrow;
+        }
+        // No celular acaba quando a app volta a frente.
+        if (!Platform.isAndroid) await partida.acabar();
       },
     );
+}
 
 /// O mesmo para um jogo que ainda nao foi publicado.
 Future<void> testarJogo(BuildContext c, {required String nome, required Widget capa, required Future<File> Function() obter, required Future<void> Function(File, void Function() aoVer) abrir}) =>

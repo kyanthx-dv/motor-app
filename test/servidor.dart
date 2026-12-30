@@ -17,6 +17,20 @@ class Servidor {
   Map<String, bool> contas = const {};
   final arquivos = <String>[];
 
+  /// O que cada jogo tem de vivo, pelo id.
+  Map<String, Map<String, dynamic>> aoVivo = {};
+  Map<String, dynamic> nuvem = {};
+  bool recusa = false;
+
+  static Map<String, dynamic> ranking(String nome, List<(String, String, num)> l, {bool maior = true, num? limite, (int, num)? eu}) => {
+        'id': 'r-$nome',
+        'nome': nome,
+        'maior': maior,
+        'limite': limite,
+        'linhas': [for (final (i, (id, u, p)) in l.indexed) {'n': i + 1, 'usuario': id, 'nome': u, 'avatar': null, 'pontos': p, 'eu': id == Servidor.eu}],
+        'eu': eu == null ? null : {'n': eu.$1, 'pontos': eu.$2},
+      };
+
   static const eu = '11111111-1111-1111-1111-111111111111';
   static const nia = '22222222-2222-2222-2222-222222222222';
   static const zed = '33333333-3333-3333-3333-333333333333';
@@ -88,6 +102,10 @@ class Servidor {
       final c = (jsonDecode(corpo!) as Map)['codigo_'];
       return (200, jsonEncode(jogos.where((j) => j['codigo'] == c).firstOrNull));
     }
+    final id = corpo == null || !caminho.startsWith('/rest/v1/rpc/') ? null : (jsonDecode(corpo) as Map)['id_'];
+    if (caminho == '/rest/v1/rpc/ao_vivo_do_jogo') return (200, jsonEncode(aoVivo[id]));
+    if (caminho == '/rest/v1/rpc/abrir_jogo') return (200, jsonEncode({'nuvem': nuvem, 'rankings': aoVivo[id]?['rankings'] ?? const <Object>[]}));
+    if (caminho == '/rest/v1/rpc/do_jogo') return recusa ? (400, '{"code":"P0001","message":"não"}') : (200, jsonEncode(aoVivo[id]?['rankings'] ?? const <Object>[]));
     if (caminho == '/rest/v1/rpc/publicar_jogo') return (200, jsonEncode({'id': eu, 'codigo': 'NVNVNVNV', 'versao': 1}));
     if (metodo == 'DELETE' && caminho.startsWith('/rest/v1/comentarios')) return (200, '[{"id":"x"}]');
     if (metodo != 'GET') return (201, caminho.startsWith('/rest/v1/comentarios') ? jsonEncode([{'id': 'novo'}]) : '');

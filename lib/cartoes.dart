@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import 'entrar.dart';
@@ -173,6 +175,67 @@ class CapaPost extends StatelessWidget {
       errorBuilder: (_, __, ___) => ColoredBox(color: Cores.cartao2, child: Center(child: Icone(Ic.imagem, cor: Cores.texto2, tamanho: 30))),
       frameBuilder: (c, child, quadro, ja) => ja ? child : ColoredBox(color: Cores.cartao, child: AnimatedOpacity(opacity: quadro == null ? 0 : 1, duration: const Duration(milliseconds: 250), child: child)),
     );
+  }
+}
+
+/// A capa numa area grande. Uma imagem pequena nao se estica: fica do seu tamanho, sobre ela propria desfocada.
+class CapaGrande extends StatefulWidget {
+  const CapaGrande(this.p, {super.key, required this.largura});
+  final Post p;
+  final int largura;
+
+  @override
+  State<CapaGrande> createState() => _CapaGrandeState();
+}
+
+class _CapaGrandeState extends State<CapaGrande> {
+  Size? _tam;
+  ImageStream? _s;
+  late final _ouve = ImageStreamListener((i, _) {
+    final t = Size(i.image.width.toDouble(), i.image.height.toDouble());
+    i.dispose();
+    if (mounted && t != _tam) setState(() => _tam = t);
+  }, onError: (_, __) {});
+
+  void _medir() {
+    _s?.removeListener(_ouve);
+    final m = widget.p.midia;
+    _s = m == null ? null : ResizeImage(ImagemNuvem(m), width: widget.largura).resolve(ImageConfiguration.empty);
+    _s?.addListener(_ouve);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _medir();
+  }
+
+  @override
+  void didUpdateWidget(CapaGrande a) {
+    super.didUpdateWidget(a);
+    if (a.p.midia != widget.p.midia) _medir();
+  }
+
+  @override
+  void dispose() {
+    _s?.removeListener(_ouve);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final capa = CapaPost(widget.p, largura: widget.largura), t = _tam;
+    if (t == null || widget.p.video) return capa;
+    return LayoutBuilder(builder: (_, c) {
+      if (math.max(c.maxWidth / t.width, c.maxHeight / t.height) <= 1.8) return capa;
+      // Cabe na area, e no maximo ao dobro do tamanho dela.
+      final k = math.min(2.0, math.min(c.maxWidth * 0.8 / t.width, c.maxHeight * 0.8 / t.height));
+      return Stack(fit: StackFit.expand, children: [
+        ExcludeSemantics(child: ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 30, sigmaY: 30, tileMode: TileMode.clamp), child: capa)),
+        const ColoredBox(color: Color(0x73080D18)),
+        Center(child: ClipRRect(borderRadius: BorderRadius.circular(18), child: SizedBox(width: t.width * k, height: t.height * k, child: capa))),
+      ]);
+    });
   }
 }
 

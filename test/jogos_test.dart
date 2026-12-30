@@ -24,6 +24,8 @@ import 'package:veyra/main.dart';
 import 'package:veyra/motor.dart';
 import 'package:veyra/nuvem.dart';
 import 'package:veyra/pacote.dart';
+import 'package:veyra/partida.dart';
+import 'package:veyra/rankings.dart';
 import 'package:veyra/pecas.dart';
 import 'package:veyra/novo_post.dart';
 import 'package:veyra/perfil.dart';
@@ -290,13 +292,14 @@ void main() {
         s.comentarios = [
           {'id': 'c1', 'pai': null, 'autor': Servidor.eu, 'texto': 'Zzz', 'criado_em': DateTime.now().toIso8601String(), 'perfis': {'usuario': 'kyan'}},
         ];
+        s.aoVivo = {for (final i in [id2, id3]) i: {'jogando': 2, 'rankings': [Servidor.ranking('Zzz', [(Servidor.nia, 'nia', 5)], eu: (9, 1))]}};
         Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
         final mapa = lg == 'en' ? en : es;
         final telas = <Widget>[
           for (var a = 0; a < 7; a++) Casca(aba: a),
           for (var a = 0; a < 5; a++) Config(parte: a),
           const Config(), const Busca(), const Avisos(), const MeusJogos(), const Regras(aceitar: true), const SeusDados(), const Entrar(), const Entrar(criar: true), const NovoDesenho(), const NovoPost(), const PerfilTela('nia'), //
-          JogoTela(Jogo(s.jogos[1])), Publicar(jogo: Jogo(s.jogos[2])), const Publicar(), const ListaJogos(modelos: true), PostTela(Post(s.posts.first)), Textos('x', privacidade), EditorDesenho(Documento('Zzz', 16, 16), 'z'),
+          JogoTela(Jogo(s.jogos[1])), Publicar(jogo: Jogo(s.jogos[2])), const Publicar(), CuidarRankings(Jogo(s.jogos[2])), const ListaJogos(modelos: true), PostTela(Post(s.posts.first)), Textos('x', privacidade), EditorDesenho(Documento('Zzz', 16, 16), 'z'),
         ];
         final restos = <String>{};
         for (final w in telas) {
@@ -312,6 +315,95 @@ void main() {
       });
     }
   }
+
+  // O jogo de mentira: le a entrada e escreve a saida, como o motor.
+  Map<String, dynamic> entrada(Partida p) => jsonDecode(File('${p.pasta.path}/entrada.json').readAsStringSync()) as Map<String, dynamic>;
+  void saida(Partida p, int vez, Map nuvem, [Map pontos = const {}]) => File('${p.pasta.path}/saida.json').writeAsStringSync(jsonEncode({'vez': vez, 'nuvem': nuvem, 'pontos': pontos}));
+  Iterable<Object?> mandados() => s.pedidos.where((x) => x.$2.endsWith('rpc/do_jogo')).map((x) => x.$3);
+
+  test('partida: a nuvem entra, o que mudou sai uma vez, e sem internet espera', () async {
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    s.nuvem = {'nivel': 4};
+    s.aoVivo = {id1: {'jogando': 1, 'rankings': [Servidor.ranking('Recorde', [(Servidor.nia, 'nia', 90)])]}};
+    var p = await Partida.preparar(id1);
+    expect(p.pasta.path, contains('${Servidor.eu}/$id1'));
+    expect(entrada(p), allOf(containsPair('nome', 'kyan'), containsPair('internet', true), containsPair('nuvem', {'nivel': 4})));
+    p.comecar();
+    saida(p, 1, {'nivel': 5, 'x': null}, {'Recorde': 70});
+    await p.acabar();
+    expect(mandados().single, {'id_': id1, 'nuvem_': {'nivel': 5, 'x': null}, 'pontos_': {'Recorde': 70}});
+    expect(entrada(p), allOf(containsPair('enviado', 1), containsPair('nuvem', {'nivel': 5})));
+
+    // Sem internet: abre com o que tinha, e o que o jogo mudar vai da proxima vez.
+    s.semInternet = true;
+    p = await Partida.preparar(id1);
+    expect(entrada(p), allOf(containsPair('internet', false), containsPair('nuvem', {'nivel': 5})));
+    p.comecar();
+    saida(p, 2, {'nivel': 6});
+    await p.acabar();
+    expect(entrada(p)['enviado'], 1);
+    s.semInternet = false;
+    p = await Partida.preparar(id1);
+    expect(entrada(p)['enviado'], 2);
+    expect((mandados().last! as Map)['nuvem_'], {'nivel': 6});
+
+    // Recusado pelo servidor: nao fica a insistir. Um arquivo estragado ou enorme nao vai.
+    s.recusa = true;
+    p.comecar();
+    saida(p, 3, {'nivel': 7});
+    await p.acabar();
+    expect(entrada(p)['enviado'], 3);
+    final n = mandados().length;
+    p = await Partida.preparar(id1);
+    File('${p.pasta.path}/saida.json').writeAsStringSync('{"vez": 9, "nuvem": {"a": "${'x' * 200000}"}}');
+    p.comecar();
+    await p.acabar();
+    expect(mandados().length, n);
+    expect(await Partida.temNuvem(id1), isTrue);
+    await Partida.apagar(id1);
+    expect(await Partida.temNuvem(id1), isFalse);
+    expect(s.pedidos.any((x) => x.$2.endsWith('rpc/apagar_nuvem')), isTrue);
+  });
+
+  for (final (nome, tam) in [('pc', pc), ('celular', cel)]) {
+    testWidgets('rankings na pagina do jogo, e o dono cuida deles ($nome)', (t) async {
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      final muitos = [for (var i = 0; i < 8; i++) (i.isEven ? Servidor.nia : Servidor.zed, 'pessoa$i', 2000 - i * 100.5)];
+      s.aoVivo = {id3: {'jogando': 12, 'rankings': [Servidor.ranking('Recorde', muitos, eu: (27, 612)), Servidor.ranking('Tempo', [(Servidor.eu, 'kyan', 8.25)], maior: false, eu: (1, 8.25))]}};
+      await tela(t, JogoTela(Jogo(s.jogos[2])), tam);
+      expect(find.text('12 jogando agora'), findsOneWidget);
+      expect(find.text('@pessoa4'), findsOneWidget);
+      expect(find.text('@pessoa5'), findsNothing);
+      expect(find.text('27'), findsOneWidget);
+      expect(find.text('1 899,5'), findsOneWidget);
+      await t.ensureVisible(find.text('Tempo'));
+      await t.tap(find.text('Tempo'));
+      await passar(t);
+      expect(find.text('Você'), findsOneWidget);
+      expect(find.text('8,25'), findsOneWidget);
+
+      await tela(t, CuidarRankings(Jogo(s.jogos[2])), tam);
+      await t.enterText(find.byKey(const ValueKey('limite')), '1850');
+      await t.tap(find.text('Guardar'));
+      await passar(t);
+      expect(find.textContaining('Há 2 nesse caso'), findsOneWidget);
+      await t.tap(find.text('Apagar'));
+      await passar(t);
+      expect(s.pedidos.singleWhere((x) => x.$2.endsWith('rpc/limite_do_ranking')).$3, {'id_': 'r-Recorde', 'limite_': 1850});
+      await t.tap(find.byTooltip('Apagar o resultado de @pessoa0'));
+      await passar(t);
+      await t.tap(find.text('Apagar'));
+      await passar(t);
+      expect(s.pedidos.singleWhere((x) => x.$2.endsWith('rpc/apagar_pontos')).$3, {'id_': 'r-Recorde', 'usuario_': Servidor.nia});
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  test('pontos com espacos nos milhares', () {
+    for (final (n, x) in [(0, '0'), (612, '612'), (1840, '1 840'), (-1234567.5, '-1 234 567,5'), (8.25, '8,25')]) {
+      expect(pontosBonitos(n), x);
+    }
+  });
 
   test('publicar envia o arquivo com o nome da soma, e um limite cheio explica-se', () async {
     Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');

@@ -20,6 +20,7 @@ import 'package:veyra/desenhos.dart';
 import 'package:veyra/entrar.dart';
 import 'package:veyra/jogo.dart';
 import 'package:veyra/jogos.dart';
+import 'package:veyra/rankings.dart';
 import 'package:veyra/lingua.dart';
 import 'package:veyra/main.dart';
 import 'package:veyra/menu_app.dart';
@@ -153,7 +154,17 @@ void main() {
     }
     Jogos.i.continuar = [Jogo({...s.jogos[2], 'jogado_em': DateTime.now().subtract(const Duration(days: 1)).toIso8601String()}), Jogo(s.jogos[1])];
     await foto(t, 'jogos', const Casca(), hora: Prefs.i.paisagem);
+    s.aoVivo = {
+      '${s.jogos.first['id']}': {
+        'jogando': 12,
+        'rankings': [
+          Servidor.ranking('Recorde', [(Servidor.nia, 'nia', 1840), (Servidor.zed, 'zed', 1615), ('l', 'luma', 1590), ('d', 'davi', 1204), ('b', 'bia_dev', 1180), ('g', 'gil', 900)], eu: (27, 612), limite: 5000),
+          Servidor.ranking('Fase mais rápida', [(Servidor.zed, 'zed', 41.25)], maior: false),
+        ]
+      }
+    };
     await foto(t, 'jogo', JogoTela(Jogo(s.jogos.first)));
+    await foto(t, 'cuidar_rankings', CuidarRankings(Jogo(s.jogos.first)));
     final todos = s.jogos;
     s.jogos = [todos.first];
     Jogos.i.limpar();

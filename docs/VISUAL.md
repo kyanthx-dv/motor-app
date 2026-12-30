@@ -72,3 +72,9 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - A app fala português, inglês e espanhol: a do aparelho, ou a escolhida em Configurações (`Prefs.lingua`). Todo texto passa por `tr('...')` (`lingua.dart`); as traduções estão em `lib/linguas/en.dart` e `es.dart`, e a chave é o texto em português. `lingua_test` falha se faltar uma, e `jogos_test` abre as telas todas nas duas línguas.
 - Listas `const` guardam o texto em português e traduzem ao mostrar.
 - O jogo recebe a língua da app (`--lingua`). Os textos dele vêm do `assets/linguas.json`, que o Dev preenche no editor (☰ → Línguas).
+
+## 0.7.0, partes 2 e 3: rankings e nuvem
+- `partida.dart`: a conversa com o jogo, por `entrada.json` e `saida.json` na pasta `canal/<conta>/<jogo>`. O jogo nunca toca na internet; o formato está em `rede.rs`, no motor. No Android, `Companhia` mantém a app acordada por trás do jogo.
+- `rankings.dart`: seção da página do jogo, os 100 primeiros e a página do dono (limite, apagar, recomeçar). O nome e quem ganha vêm do jogo (`assets/rankings.json`) e entram ao publicar.
+- Servidor: `0.7.0.sql`. Os pontos podem ser falsificados: um ranking nunca dá plumas.
+- Capa pequena não se estica: `CapaGrande` mostra-a no tamanho dela, sobre ela própria desfocada.

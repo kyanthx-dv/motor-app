@@ -18,7 +18,7 @@ class MainActivity : FlutterActivity() {
             when (pedido.method) {
                 "abrir" -> {
                     val i = Intent(this, JogoActivity::class.java)
-                    for (n in listOf("arquivo", "nome", "id", "saves", "convite", "lingua")) i.putExtra(n, pedido.argument<String>(n))
+                    for (n in listOf("arquivo", "nome", "id", "saves", "convite", "lingua", "canal")) i.putExtra(n, pedido.argument<String>(n))
                     i.putExtra("vertical", pedido.argument<Boolean>("vertical") ?: false)
                     startActivity(i)
                     resposta.success(null)

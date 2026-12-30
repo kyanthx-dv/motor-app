@@ -1,8 +1,12 @@
 package com.kyanthx.veyra;
 
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.ServiceConnection;
 import android.content.pm.ActivityInfo;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.IBinder;
 import android.view.View;
 import android.view.WindowManager;
 import org.libsdl.app.SDLActivity;
@@ -27,7 +31,7 @@ public class JogoActivity extends SDLActivity {
 
     @Override
     protected String[] getArguments() {
-        return new String[] { "--jogo", extra("arquivo"), "--app", extra("nome"), "--id-jogo", extra("id"), "--pasta-save", extra("saves"), "--lingua", extra("lingua") };
+        return new String[] { "--jogo", extra("arquivo"), "--app", extra("nome"), "--id-jogo", extra("id"), "--pasta-save", extra("saves"), "--lingua", extra("lingua"), "--canal", extra("canal") };
     }
 
     private int orientacao() {
@@ -44,6 +48,26 @@ public class JogoActivity extends SDLActivity {
             getWindow().setAttributes(p);
         }
         esconderBarras();
+        bindService(new Intent(this, Companhia.class), companhia, BIND_AUTO_CREATE | BIND_IMPORTANT);
+    }
+
+    /** Segura o processo da app: sem isto o Android congela-o, e os pontos e a nuvem so iam ao sair do jogo. */
+    private final ServiceConnection companhia = new ServiceConnection() {
+        @Override
+        public void onServiceConnected(ComponentName n, IBinder b) {}
+
+        @Override
+        public void onServiceDisconnected(ComponentName n) {}
+    };
+
+    @Override
+    protected void onDestroy() {
+        try {
+            unbindService(companhia);
+        } catch (IllegalArgumentException e) {
+            // nunca chegou a ligar
+        }
+        super.onDestroy();
     }
 
     /** O SDL escolheria pela forma da janela; quem manda e o jogo. */

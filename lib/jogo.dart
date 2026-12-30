@@ -14,10 +14,12 @@ import 'lingua.dart';
 import 'motor.dart';
 import 'nuvem.dart';
 import 'pacote.dart';
+import 'partida.dart';
 import 'pecas.dart';
 import 'posts.dart';
 import 'privacidade.dart';
 import 'publicar.dart';
+import 'rankings.dart';
 import 'regras.dart';
 import 'tema.dart';
 
@@ -70,16 +72,35 @@ class JogoTela extends StatefulWidget {
 class _JogoTelaState extends State<JogoTela> {
   late Jogo _j = widget.j;
   bool _saiu = false;
+  AoVivoDoJogo? _agora;
 
   @override
   void initState() {
     super.initState();
     _atualizar();
+    Partida.acabou.addListener(_verAgora);
     if (!_meu) unawaited(Nuvem.i.contar('visitei', _j.id));
+  }
+
+  @override
+  void dispose() {
+    Partida.acabou.removeListener(_verAgora);
+    super.dispose();
+  }
+
+  /// Rankings e quem joga agora. Sem internet nao aparecem.
+  Future<void> _verAgora() async {
+    try {
+      final a = await Nuvem.i.aoVivoDoJogo(_j.id);
+      if (mounted) setState(() => _agora = a);
+    } on ErroNuvem {
+      // fica o que ja se via
+    }
   }
 
   /// Quem abriu pode ter uma versao antiga guardada. Sem internet fica essa mesma.
   Future<void> _atualizar() async {
+    unawaited(_verAgora());
     try {
       final j = await Jogos.i.porCodigo(_j.codigo);
       if (mounted) {
@@ -109,12 +130,12 @@ class _JogoTelaState extends State<JogoTela> {
   }
 
   Future<void> _apagarDados() async {
-    if (!await Motor.temProgresso(_j.id)) {
-      if (mounted) aviso(context, tr('Este jogo ainda não salvou nada neste aparelho.'));
+    if (!await Motor.temProgresso(_j.id) && !await Partida.temNuvem(_j.id)) {
+      if (mounted) aviso(context, tr('Este jogo ainda não salvou nada.'));
       return;
     }
-    if (!mounted || !await confirmar(context, tr('Apagar os dados salvos?'), tr('O seu progresso em {0}, neste aparelho, volta ao zero. Não dá para desfazer.', [_j.titulo]), tr('Apagar'))) return;
-    await Motor.apagarProgresso(_j.id);
+    if (!mounted || !await confirmar(context, tr('Apagar os dados salvos?'), tr('O seu progresso em {0} volta ao zero, neste aparelho e na nuvem. Não dá para desfazer.', [_j.titulo]), tr('Apagar'))) return;
+    if (!mounted || !await tentar(context, () => Partida.apagar(_j.id))) return;
     if (mounted) aviso(context, tr('Dados apagados. O jogo começa do zero.'));
   }
 
@@ -143,6 +164,7 @@ class _JogoTelaState extends State<JogoTela> {
           });
       return Column(children: [
         if (_meu) o(Ic.lapis, tr('Mudar ou enviar versão nova'), () => abrir<void>(context, Publicar(jogo: _j)).then((_) => _atualizar())),
+        if (_meu) o(Ic.podio, tr('Rankings'), () => abrir<void>(context, CuidarRankings(_j)).then((_) => _verAgora())),
         o(Ic.elo, tr('Copiar o código'), () {
           Clipboard.setData(ClipboardData(text: _j.codigo));
           aviso(context, tr('Código {0} copiado.', [_j.codigo]));
@@ -205,6 +227,15 @@ class _JogoTelaState extends State<JogoTela> {
             BotaoSeguir(id: _j.autorId, usuario: _j.autor, altura: 40),
           ]),
           const SizedBox(height: 10),
+          if ((_agora?.jogando ?? 0) > 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(children: [
+                Container(width: 9, height: 9, decoration: BoxDecoration(color: Cores.menta, shape: BoxShape.circle)),
+                const SizedBox(width: 9),
+                Text(_agora!.jogando == 1 ? tr('1 pessoa jogando agora') : tr('{0} jogando agora', [curto(_agora!.jogando)]), style: forte),
+              ]),
+            ),
           Text('${_j.jogadas == 1 ? tr('1 pessoa jogou') : tr('{0} jogaram', [curto(_j.jogadas)])}, ${_j.visitas == 1 ? tr('1 visita') : tr('{0} visitas', [curto(_j.visitas)])}', style: apagado),
           const SizedBox(height: 18),
           if (_saiu || _j.retirado)
@@ -241,6 +272,7 @@ class _JogoTelaState extends State<JogoTela> {
                 SelectableText(_j.novidades, style: const TextStyle(height: 1.45)),
               ]),
             ),
+          if (_agora case final a? when a.rankings.isNotEmpty) ...[const SizedBox(height: 22), SecaoRankings(_j, a.rankings)],
           if (_j.base != null) ...[const SizedBox(height: 18), _Origem(_j)],
           const SizedBox(height: 20),
           _dado(tr('Funciona em'), tr('PC e celular, {0}', [_j.vertical ? tr('em pé') : tr('deitado')])),
@@ -259,7 +291,7 @@ class _JogoTelaState extends State<JogoTela> {
         body: Row(children: [
           Expanded(
             child: Stack(fit: StackFit.expand, children: [
-              CapaPost(_j, largura: 1400),
+              CapaGrande(_j, largura: 1400),
               Positioned(left: 18, top: 18, child: voltar),
               Positioned(right: 18, top: 18, child: mais),
             ]),
@@ -277,7 +309,7 @@ class _JogoTelaState extends State<JogoTela> {
             key: ValueKey(_j.id),
             topo: 0,
             cabeca: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              SizedBox(height: 250 + alto, child: CapaPost(_j, largura: 900)),
+              SizedBox(height: 250 + alto, child: CapaGrande(_j, largura: 900)),
               Transform.translate(offset: const Offset(0, -22), child: DecoratedBox(decoration: BoxDecoration(color: Cores.fundo, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))), child: _corpo())),
             ]),
           ),

@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'lingua.dart';
 import 'pacote.dart';
+import 'rankings.dart';
 import 'registro.dart';
 
 // Chave PUBLICA (anon): pode ficar no app. A seguranca vem das regras (RLS) no banco, nao do segredo desta chave.
@@ -22,6 +23,11 @@ class ErroNuvem implements Exception {
   final String msg;
   @override
   String toString() => msg;
+}
+
+/// O servidor percebeu o pedido e disse que nao (regra da Veyra): repetir da o mesmo.
+class ErroRecusado extends ErroNuvem {
+  ErroRecusado(super.msg);
 }
 
 final _reUsuario = RegExp(r'^[a-z0-9_]{3,20}$');
@@ -180,7 +186,7 @@ class Nuvem extends ChangeNotifier {
         j = jsonDecode(txt);
       } catch (_) {}
     }
-    if (status >= 400) throw ErroNuvem(_traduzir(j, status));
+    if (status >= 400) throw j is Map && j['code'] == 'P0001' ? ErroRecusado(_traduzir(j, status)) : ErroNuvem(_traduzir(j, status));
     return j;
   }
 
@@ -472,7 +478,7 @@ class Nuvem extends ChangeNotifier {
   }
 
   /// Envia o arquivo e publica (ou atualiza [id]). Devolve o id do jogo.
-  Future<String> publicarJogo({String? id, required ArquivoJogo? arquivo, String? arquivoAtual, required String nome, required String descricao, required File? capa, String? capaAtual, required String orientacao, required bool publico, required bool modelo, String? base, String? novidades}) async {
+  Future<String> publicarJogo({String? id, required ArquivoJogo? arquivo, String? arquivoAtual, required String nome, required String descricao, required File? capa, String? capaAtual, required String orientacao, required bool publico, required bool modelo, String? base, String? novidades, List<Map<String, dynamic>>? rankings}) async {
     if (!logado) throw ErroNuvem('Entre na sua conta para publicar.');
     if (nome.trim().isEmpty) throw ErroNuvem('Dê um nome ao jogo.');
     if (capa == null && capaAtual == null) throw ErroNuvem('Escolha uma capa para o jogo.');
@@ -489,8 +495,28 @@ class Nuvem extends ChangeNotifier {
     // A versao de antes ja nao serve a ninguem.
     if (arquivoAtual != null && caminho != arquivoAtual) await _apagarArquivo('jogos', arquivoAtual);
     if (novidades != null) await mudarJogo(r['id'] as String, novidades: novidades);
+    if (rankings != null && (id != null || rankings.isNotEmpty)) await _rpc('por_rankings', {'id_': r['id'], 'lista_': rankings});
     return r['id'] as String;
   }
+
+  Future<dynamic> _rpc(String nome, Map<String, dynamic> corpo) => _req('POST', '/rest/v1/rpc/$nome', corpo: corpo);
+
+  /// Rankings e quantos jogam agora. Nulo = o jogo ja nao esta no ar.
+  Future<AoVivoDoJogo?> aoVivoDoJogo(String id) async {
+    final r = await _rpc('ao_vivo_do_jogo', {'id_': id});
+    return r is Map ? AoVivoDoJogo(r) : null;
+  }
+
+  /// O que o jogo recebe ao abrir: a nuvem desta pessoa e os rankings.
+  Future<Map?> abrirNuvemDoJogo(String id) async => await _rpc('abrir_jogo', {'id_': id}) as Map?;
+
+  /// O que o jogo mudou; devolve os rankings como ficaram.
+  Future<List?> mandarDoJogo(String id, Map nuvem, Map pontos) async => await _rpc('do_jogo', {'id_': id, 'nuvem_': nuvem, 'pontos_': pontos}) as List?;
+  Future<void> apagarNuvemDoJogo(String id) => _rpc('apagar_nuvem', {'id_': id});
+  Future<void> limiteDoRanking(String id, num? limite) => _rpc('limite_do_ranking', {'id_': id, 'limite_': limite});
+
+  /// Sem pessoa, recomeca o ranking.
+  Future<void> apagarPontos(String ranking, String? pessoa) => _rpc('apagar_pontos', {'id_': ranking, 'usuario_': pessoa});
 
   /// Tira do ar ou volta a por, e escreve o que ha de novo. O que for null fica como esta.
   Future<void> mudarJogo(String id, {bool? noAr, String? novidades}) => _req('POST', '/rest/v1/rpc/mudar_jogo', corpo: {'id_': id, 'no_ar_': noAr, 'novidades_': novidades});
@@ -576,7 +602,7 @@ class Nuvem extends ChangeNotifier {
   }
 
   /// [oque]: joguei (uma vez por pessoa) ou visitei (uma vez por dia).
-  Future<void> contar(String oque, String id) async {
+  Future<void> contar(String oque, String? id) async {
     if (!logado) return;
     try {
       await _req('POST', '/rest/v1/rpc/$oque', corpo: {'id_': id});

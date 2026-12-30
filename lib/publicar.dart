@@ -16,6 +16,7 @@ import 'lingua.dart';
 import 'motor.dart';
 import 'nuvem.dart';
 import 'pacote.dart';
+import 'partida.dart';
 import 'pecas.dart';
 import 'registro.dart';
 import 'regras.dart';
@@ -285,6 +286,19 @@ class _PublicarState extends State<Publicar> {
     if (mounted) setState(() => _lendo = false);
   }
 
+  bool _capaPequena = false;
+
+  Future<void> _medirCapa(File f) async {
+    try {
+      final i = await decodeImageFromList(await f.readAsBytes());
+      final p = i.width < 800;
+      i.dispose();
+      if (mounted && f.path == _capa?.path && p != _capaPequena) setState(() => _capaPequena = p);
+    } catch (_) {
+      // uma imagem estragada ja se ve na capa
+    }
+  }
+
   Future<void> _escolherCapa() async {
     try {
       final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, maxHeight: 1600, imageQuality: 88);
@@ -293,6 +307,7 @@ class _PublicarState extends State<Publicar> {
           _capa = File(x.path);
           _mexeu = true;
         });
+        unawaited(_medirCapa(File(x.path)));
       }
     } on Exception {
       if (mounted) aviso(context, tr('Não deu para abrir essa imagem.'));
@@ -356,7 +371,7 @@ class _PublicarState extends State<Publicar> {
         await Motor.apagarProgresso(_teste);
         return f;
       },
-      abrir: (f, aoVer) => Motor.abrir(arquivo: f, nome: nome, id: _teste, vertical: _conferido?.vertical ?? false, convite: tr('Teste de um jogo por publicar'), aoVer: aoVer),
+      abrir: (f, aoVer) async => Motor.abrir(arquivo: f, nome: nome, id: _teste, vertical: _conferido?.vertical ?? false, convite: tr('Teste de um jogo por publicar'), canal: (await Partida.teste(_teste)).pasta.path, aoVer: aoVer),
     );
   }
 
@@ -377,6 +392,7 @@ class _PublicarState extends State<Publicar> {
           modelo: _modelo,
           base: _arquivo?.base ?? _j?.base,
           novidades: _j == null ? null : _novas.text.trim(),
+          rankings: _arquivo == null ? null : _conferido?.rankings,
         ));
     if (!mounted) return;
     setState(() => _enviando = false);
@@ -523,6 +539,8 @@ class _PublicarState extends State<Publicar> {
       _item(true, tr('Abre no PC e no celular'), tr('{0}. Veja se dá para jogar só com o toque', [c.vertical ? tr('Em pé') : tr('Deitado')])),
       _item(!c.tapa, c.tapa ? tr('Os botões podem tapar algo') : tr('Canto livre para os botões'), c.tapa ? tr('Deixe livre um canto de cima para sair e compartilhar') : tr('Sair e compartilhar não tapam nada')),
       if (p != null) _item(false, tr('Uma imagem é grande demais'), tr('{0} tem {1} × {2}. Em celulares fracos pode ficar lento', ['${p['arquivo']}'.split('/').last, p['largura'], p['altura']])),
+      if (c.rankings.isNotEmpty) _item(true, c.rankings.length == 1 ? tr('Tem um ranking') : tr('Tem {0} rankings', [c.rankings.length]), c.rankings.map((r) => r['nome']).join(', ')),
+      if (_capaPequena) _item(false, tr('A capa é pequena'), tr('Fica desfocada na página do jogo. Use uma imagem com 1280 de largura ou mais')),
       for (final x in c.avisos.take(3)) _item(false, tr('Falta corrigir'), x),
       if (a.base != null) _item(true, tr('Feito a partir de um modelo'), tr('O nome de quem o fez aparece na página do jogo')),
     ];
