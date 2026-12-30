@@ -285,7 +285,7 @@ class _CorpoState extends State<_Corpo> {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 620),
                   child: Row(children: [
-                    _atalho(Ic.guardar, 'Guardados', _guardados == null ? 'Só você vê' : (_guardados == 1 ? '1 post' : '$_guardados posts'), () async {
+                    _atalho(Ic.guardar, 'Guardados', _guardados == null ? 'Só você vê' : (_guardados == 1 ? '1 guardado' : '$_guardados guardados'), () async {
                       await abrir<void>(context, const _Guardados());
                       _contarGuardados();
                     }),

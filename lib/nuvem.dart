@@ -55,7 +55,7 @@ String? nomeNaRede(String rede, String texto) {
 bool temLink(String t) => _reLink.hasMatch(t);
 
 /// A data das regras em vigor. Ao mudar as regras muda-se isto, e todos voltam a aceitar.
-const versaoRegras = '2026-12-30';
+const versaoRegras = '2026-12-31';
 
 /// Cliente do Supabase (REST puro, sem pacotes): login, sessao guardada no aparelho e perfil.
 class Nuvem extends ChangeNotifier {
@@ -762,14 +762,15 @@ class Nuvem extends ChangeNotifier {
     final l = await Future.wait([
       _req('GET', '/auth/v1/user'),
       ler('perfis?id=eq.$eu'),
-      ler('publicacoes?autor=eq.$eu&order=criado_em.desc'),
+      ler('publicacoes?autor=eq.$eu&tipo=eq.post&order=criado_em.desc'),
       ler('comentarios?autor=eq.$eu&order=criado_em.desc'),
       ler('curtidas?usuario=eq.$eu'),
       ler('seguidores?seguidor=eq.$eu'),
       ler('bloqueios?usuario=eq.$eu'),
       ler('denuncias?autor=eq.$eu&select=alvo_tipo,motivo,texto,estado,criado_em'),
       ler('aceites?usuario=eq.$eu'),
-      ler('jogos?autor=eq.$eu'),
+      ler('jogos_feed?autor=eq.$eu'),
+      ler('rpc/o_que_joguei'),
     ]);
     final u = l[0] as Map;
     return {
@@ -783,6 +784,7 @@ class Nuvem extends ChangeNotifier {
       'denuncias': l[7],
       'regras_aceites': l[8],
       'jogos': l[9],
+      'o_que_joguei': l[10],
     };
   }
 

@@ -265,8 +265,6 @@ class _JogoTelaState extends State<JogoTela> {
           _dado('Funciona em', 'PC e celular, ${_j.vertical ? 'em pé' : 'deitado'}'),
           _dado('Tamanho', _j.megas),
           _dado('Versão', '${_j.versao}, ${haQuanto(_j.atualizado)}'),
-          const SizedBox(height: 10),
-          Text('Comentários', style: titulo(20)),
         ]),
       );
 

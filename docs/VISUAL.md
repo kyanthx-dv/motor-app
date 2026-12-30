@@ -51,3 +51,12 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - Assinatura do APK: segredo `VEYRA_ASSINATURA` no GitHub (texto de um `.pem` do editor). Sem ele, cada pacote obriga a desinstalar o anterior.
 - Servidor: `servidor/0.5.0.sql`.
 - Páginas oficiais (0.5.2): Discord, YouTube e TikTok no topo de `lib/config.dart`; aparecem em Ajuda, e o Discord também no menu do celular.
+
+## 0.6.0: jogos
+- Fluxo: o editor exporta "Para a Veyra" para `%LOCALAPPDATA%\Veyra\prontos`; a app lista-os em Criar, Jogos, Publicar. Também aceita `.zip` e `.motor`.
+- `pacote.dart`: ler zip/pasta e fazer o `.motor` (mesmo formato de `empacotar.rs`), com tetos contra zips maliciosos. Não usa Flutter: testa-se com `dart`.
+- `motor.dart`: conferir, descarregar (só aceita se a soma SHA-256 for a do nome), abrir e guardar o progresso por jogo. Windows: `motor/player.exe`. Android: `JogoActivity`, no processo `:jogo`.
+- `jogos.dart` (dados), `jogo.dart` (página, cartões, modelos), `publicar.dart` (os seus jogos, rascunho, publicar).
+- Motor na app: `MOTOR_RUNTIME_REF` em `.github/workflows/apk.yml`. Etiqueta `emulador` no PR: abre um jogo a sério num Android de teste.
+- Servidor: `servidor/0.6.0.sql` e `servidor/0.6.0-b.sql`. O endereço dos arquivos está num só lugar, `Nuvem.pastaDosJogos`: mudar de armazenamento é mudar aí e em `_enviarArquivoJogo`.
+- Convite: ainda não há site, por isso partilha-se um código de 8 letras, que a busca abre.

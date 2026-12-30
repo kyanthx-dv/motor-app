@@ -208,6 +208,8 @@ void main() {
     await foto(t, 'desenho_claro', EditorDesenho(monstro(), 'm0'));
     Cores.tema = Prefs.i.tema = Tema.noite;
     s.posts = [];
+    s.jogos = [];
+    Jogos.i.limpar();
     await foto(t, 'vazio', const Casca());
     Nuvem.i.entrarNoTeste('', 'x');
   });

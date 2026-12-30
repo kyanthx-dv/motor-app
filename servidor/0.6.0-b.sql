@@ -72,3 +72,15 @@ grant execute on function privado.mudar_jogo(uuid, boolean, text) to authenticat
 create function public.mudar_jogo(id_ uuid, no_ar_ boolean default null, novidades_ text default null) returns void language sql security invoker set search_path to '' as $$ select privado.mudar_jogo(id_, no_ar_, novidades_) $$;
 revoke all on function public.mudar_jogo(uuid, boolean, text) from public, anon;
 grant execute on function public.mudar_jogo(uuid, boolean, text) to authenticated;
+
+-- ---------------------------------------------------------------- ver os meus dados (v060_o_que_joguei)
+create function privado.o_que_joguei() returns jsonb language sql stable security definer set search_path to '' as $$
+  select jsonb_build_object(
+    'jogou', coalesce((select jsonb_agg(j.jogo) from privado.jogaram j where j.usuario = (select auth.uid())), '[]'::jsonb),
+    'visitou', coalesce((select jsonb_agg(jsonb_build_object('jogo', v.jogo, 'dia', v.dia)) from privado.visitaram v where v.usuario = (select auth.uid())), '[]'::jsonb))
+$$;
+revoke all on function privado.o_que_joguei() from public, anon;
+grant execute on function privado.o_que_joguei() to authenticated;
+create function public.o_que_joguei() returns jsonb language sql stable security invoker set search_path to '' as $$ select privado.o_que_joguei() $$;
+revoke all on function public.o_que_joguei() from public, anon;
+grant execute on function public.o_que_joguei() to authenticated;

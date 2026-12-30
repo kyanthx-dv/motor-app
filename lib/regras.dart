@@ -22,7 +22,7 @@ const regras = [
 const termos = [
   ('O que é a Veyra', 'Uma app para criar jogos 2D e desenhos, publicar e falar com outras pessoas. Ainda está em construção: pode falhar, mudar ou ficar parada por algum tempo.'),
   ('A sua conta', 'Você precisa ter 13 anos ou mais. Se for menor de idade, peça a um responsável para ler isto com você. Guarde bem a sua senha: o que for feito com a sua conta é da sua responsabilidade.'),
-  ('O que você publica', 'Continua sendo seu. Ao publicar, você nos autoriza a guardar e mostrar esse conteúdo dentro da Veyra, sem pagamento, até você o apagar. Não o vendemos nem o usamos para treinar inteligência artificial.'),
+  ('O que você publica', 'Continua sendo seu. Ao publicar, você nos autoriza a guardar e mostrar esse conteúdo dentro da Veyra, sem pagamento, até você o apagar. Um jogo só pode ser copiado e mudado por outras pessoas se você deixar usá-lo como modelo; os que já o copiaram continuam com ele, e o seu nome aparece neles. Não o vendemos nem o usamos para treinar inteligência artificial.'),
   ('O que não é permitido', 'Está nas regras. Se forem quebradas, podemos remover o conteúdo, suspender ou fechar a conta. Se achar que erramos, conteste em Configurações, Ajuda.'),
   ('Direitos autorais', 'Se alguém publicou algo seu sem autorização, denuncie esse conteúdo e escolha "Copiou o meu trabalho".'),
   ('Dinheiro', 'Nesta versão não se compra nem se vende nada. Quando houver compras, estes termos mudam e você terá de aceitar outra vez.'),
@@ -31,9 +31,9 @@ const termos = [
 ];
 
 const privacidade = [
-  ('O que guardamos no servidor', 'O seu e-mail, o nome de usuário, o que puser no perfil, os posts, comentários, curtidas, itens guardados, quem segue, quem bloqueou, as denúncias que faz e a data em que aceitou as regras. A senha é guardada codificada: não conseguimos ler.'),
-  ('O que fica só no seu aparelho', 'Os desenhos, as cores guardadas e as configurações. Se apagar a app, perdem-se.'),
-  ('O que os outros veem', 'O perfil, os posts, os comentários, as curtidas e quem segue. O seu e-mail, os itens guardados na app, os bloqueios e as denúncias não aparecem a outras pessoas.'),
+  ('O que guardamos no servidor', 'O seu e-mail, o nome de usuário, o que puser no perfil, os posts, os jogos que publica, comentários, curtidas, itens guardados, que jogos abriu e jogou (só para contar visitas), quem segue, quem bloqueou, as denúncias que faz e a data em que aceitou as regras. A senha é guardada codificada: não conseguimos ler.'),
+  ('O que fica só no seu aparelho', 'Os desenhos, as cores guardadas, os jogos baixados, o progresso neles e as configurações. Se apagar a app, perdem-se.'),
+  ('O que os outros veem', 'O perfil, os posts, os jogos públicos, os comentários, as curtidas e quem segue. O seu e-mail, os itens guardados na app, os jogos que jogou, os bloqueios e as denúncias não aparecem a outras pessoas.'),
   ('Para que serve', 'Para a app funcionar e para manter as pessoas seguras. Não vendemos dados, não há anúncios nem rastreadores nesta versão.'),
   ('Que empresas recebem os dados', 'O Supabase, que guarda a base de dados e os arquivos e faz o login. Como qualquer servidor, registra por algum tempo o endereço de internet e a hora dos pedidos. Se entrar com Google, Discord ou GitHub, essa empresa também sabe que entrou.'),
   ('Por quanto tempo', 'Até você apagar o conteúdo ou a conta. As denúncias ficam enquanto forem precisas para a segurança, sem o seu nome se apagar a conta, e com uma cópia do que foi denunciado. As cópias de segurança do servidor podem demorar algum tempo a desaparecer.'),
