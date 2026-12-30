@@ -130,6 +130,7 @@ void main() {
       await foto(t, 'config$nome', const Casca(aba: Casca.config));
       await foto(t, 'post$nome', PostTela(Post(s.posts.first)));
     }
+    await foto(t, 'ajuda', const Config(parte: 4));
     await foto(t, 'imagem', PostTela(Post(s.posts[3])));
     await foto(t, 'videos', const Casca(aba: Casca.videos));
     await foto(t, 'avisos', const Casca(aba: Casca.avisos));

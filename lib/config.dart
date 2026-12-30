@@ -15,13 +15,15 @@ import 'registro.dart';
 import 'regras.dart';
 import 'tema.dart';
 
-const versaoApp = '0.5.1';
+const versaoApp = '0.5.2';
 
-/// O convite do servidor da Veyra. Nao expira; se for apagado no Discord, muda-se aqui.
+/// As paginas oficiais da Veyra. O convite do Discord nao expira; se for apagado la, muda-se aqui.
 const discordVeyra = 'https://discord.gg/rZAhG6cr5K';
+const youtubeVeyra = 'https://www.youtube.com/channel/UC387rSdhx-6kWI6JaOmambw';
+const tiktokVeyra = 'https://www.tiktok.com/@veyra.editor';
 
-Future<void> abrirDiscord(BuildContext c) async {
-  if (!await launchUrl(Uri.parse(discordVeyra), mode: LaunchMode.externalApplication) && c.mounted) aviso(c, 'Não deu para abrir o Discord.');
+Future<void> _abrirFora(BuildContext c, String endereco) async {
+  if (!await launchUrl(Uri.parse(endereco), mode: LaunchMode.externalApplication) && c.mounted) aviso(c, 'Não deu para abrir o navegador.');
 }
 
 Future<void> sairDaConta(BuildContext context) async {
@@ -118,7 +120,7 @@ class _ConfigState extends State<Config> {
       if (logado) LinhaMenu(Ic.pessoa, 'E-mail e senha', margem: 2, aoTocar: () => abrir<void>(context, const _Senha())) else LinhaMenu(Ic.pessoa, 'Entrar ou criar conta', margem: 2, aoTocar: () => abrir<void>(context, const Entrar())),
       LinhaMenu(Ic.escudo, 'Regras e dados', margem: 2, aoTocar: () => ver(2)),
       LinhaMenu(Ic.imagem, 'Imagens guardadas', valor: _tamanho, margem: 2, aoTocar: () => ver(3)),
-      LinhaMenu(Ic.comunidade, 'Discord da Veyra', margem: 2, fim: _sai, aoTocar: () => abrirDiscord(context)),
+      LinhaMenu(Ic.comunidade, 'Discord da Veyra', margem: 2, fim: _sai, aoTocar: () => _abrirFora(context, discordVeyra)),
       LinhaMenu(Ic.ajuda, 'Ajuda', margem: 2, aoTocar: () => ver(4)),
       if (logado) LinhaMenu(Ic.sair, 'Sair da conta', cor: Cores.erro, margem: 2, fim: const SizedBox.shrink(), aoTocar: () => sairDaConta(context)),
     ];
@@ -208,9 +210,17 @@ class _ConfigState extends State<Config> {
   List<Widget> _ajuda() => [
         _titulo('Ajuda'),
         _caixa([
-          LinhaMenu(Ic.comunidade, 'Discord da Veyra', texto: 'Novidades, ideias e conversa', fim: _sai, aoTocar: () => abrirDiscord(context)),
           LinhaMenu(Ic.comentar, 'Pedir ajuda', texto: 'Falar com quem cuida da Veyra', aoTocar: () => pedirAjuda(context)),
           LinhaMenu(Ic.aviso, 'Erros da app', texto: 'O que falhou desde que abriu', aoTocar: () => abrir<void>(context, const _Erros())),
+        ]),
+        _titulo('Siga a Veyra'),
+        _caixa([
+          for (final (ic, nome, texto, endereco) in const [
+            (Ic.comunidade, 'Discord', 'Novidades, ideias e conversa', discordVeyra),
+            (Ic.videos, 'YouTube', '@VeyraEditor', youtubeVeyra),
+            (Ic.tocar, 'TikTok', '@veyra.editor', tiktokVeyra),
+          ])
+            LinhaMenu(ic, nome, texto: texto, fim: _sai, aoTocar: () => _abrirFora(context, endereco)),
         ]),
         const SizedBox(height: 14),
         Center(child: Text('Veyra $versaoApp', style: TextStyle(fontSize: 14, color: Cores.texto2))),

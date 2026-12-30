@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:veyra/config.dart';
 import 'package:veyra/abertura.dart';
 import 'package:veyra/casca.dart';
 import 'package:veyra/entrar.dart';
@@ -266,6 +267,16 @@ void main() {
     await passar(t);
     expect(find.text('Pessoas bloqueadas'), findsOneWidget);
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a ajuda mostra as paginas oficiais da Veyra', (t) async {
+    for (final (tam, n) in [(cel, 'cel'), (pc, 'pc')]) {
+      await tela(t, Config(key: ValueKey(n), parte: 4), tam);
+      for (final x in ['Discord', 'YouTube', 'TikTok']) {
+        expect(find.text(x), findsOneWidget, reason: '$x $n');
+      }
+      expect(t.takeException(), isNull);
+    }
   });
 
   test('o nome na rede aceita @ e o endereco da propria rede, e mais nada', () {
