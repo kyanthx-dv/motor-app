@@ -1,12 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'icones.dart';
+import 'imagem.dart';
 import 'motor.dart';
 import 'nuvem.dart';
+import 'posts.dart';
 import 'registro.dart';
 
 /// Uma partida de um jogo publicado: a conversa entre o jogo, que nunca toca na internet, e o servidor.
@@ -130,13 +135,76 @@ class Partida with WidgetsBindingObserver {
         _entrada['internet'] = false;
       }
       if (mudou || antes != _entrada['internet']) _gravar();
+      if (mudou) unawaited(_porFotos());
     } finally {
       _mandando = false;
     }
   }
 
+  bool _nasFotos = false;
+
+  /// As fotos dos cinco primeiros de cada ranking e a minha, redondas, para o jogo as mostrar.
+  Future<void> _porFotos() async {
+    if (_nasFotos) return;
+    _nasFotos = true;
+    try {
+      final eu = Nuvem.i.usuario ?? '';
+      _entrada['foto'] = await _foto(eu, Posts.i.fotoDe(eu));
+      for (final r in (_entrada['rankings'] as List? ?? const []).cast<Map>()) {
+        for (final l in (r['linhas'] as List).take(5).cast<Map>()) {
+          l['foto'] = await _foto('${l['nome']}', l['avatar'] as String?);
+        }
+      }
+      _gravar();
+    } catch (e) {
+      Registro.erro('Fotos do ranking: $e');
+    } finally {
+      _nasFotos = false;
+    }
+  }
+
+  Future<String> _foto(String usuario, String? url) async {
+    final nome = 'f_${sha256.convert(utf8.encode('$usuario|$url')).toString().substring(0, 24)}.png';
+    final f = File('${pasta.path}/fotos/$nome');
+    if (f.existsSync()) return nome;
+    const lado = 90.0;
+    final gravador = ui.PictureRecorder(), c = Canvas(gravador);
+    c.clipPath(Path()..addOval(const Rect.fromLTWH(0, 0, lado, lado)));
+    final imagem = url == null ? null : await _imagem(url);
+    if (imagem == null) {
+      PintaPassaro(Passaro.fundoDe(usuario), semCara: true).paint(c, const Size.square(lado));
+    } else {
+      paintImage(canvas: c, rect: const Rect.fromLTWH(0, 0, lado, lado), image: imagem.image, fit: BoxFit.cover);
+      imagem.dispose();
+    }
+    final desenho = gravador.endRecording();
+    final i = await desenho.toImage(lado.toInt(), lado.toInt());
+    final b = await i.toByteData(format: ui.ImageByteFormat.png);
+    i.dispose();
+    desenho.dispose();
+    f.parent.createSync(recursive: true);
+    final t = File('${f.path}.tmp')..writeAsBytesSync(b!.buffer.asUint8List());
+    t.renameSync(f.path);
+    return nome;
+  }
+
+  static Future<ImageInfo?> _imagem(String url) {
+    final fim = Completer<ImageInfo?>();
+    final s = ResizeImage(ImagemNuvem(url), width: 180).resolve(ImageConfiguration.empty);
+    late final ImageStreamListener o;
+    void acabar(ImageInfo? i) {
+      s.removeListener(o);
+      fim.isCompleted ? i?.dispose() : fim.complete(i);
+    }
+
+    o = ImageStreamListener((i, _) => acabar(i), onError: (_, __) => acabar(null));
+    s.addListener(o);
+    return fim.future.timeout(const Duration(seconds: 6), onTimeout: () => null);
+  }
+
   /// O jogo abriu.
   void comecar() {
+    unawaited(_porFotos());
     if (!Nuvem.i.logado) return;
     WidgetsBinding.instance.addObserver(this);
     unawaited(_passo());

@@ -24,13 +24,15 @@ vivo "$PACOTE" || falhou "a app fechou"
 tela app
 D=/data/data/$PACOTE/files
 DONO="$("$ADB" shell stat -c %u:%g "/data/data/$PACOTE" | tr -d '\r')"
-"$ADB" shell "mkdir -p $D/jogos $D/progresso/p"
+"$ADB" shell "mkdir -p $D/jogos $D/progresso/p $D/canal && echo '{\"nome\":\"eu\",\"internet\":true}' > $D/canal/entrada.json"
 "$ADB" push "$JOGO" "$D/jogos/j.motor"
 "$ADB" shell "chown -R $DONO $D && restorecon -R $D"
-"$ADB" shell am start -W -n "$PACOTE/.JogoActivity" --es arquivo "$D/jogos/j.motor" --es nome Prova --es id prova --es saves "$D/progresso/p" --es convite "Jogue Prova"
+"$ADB" shell am start -W -n "$PACOTE/.JogoActivity" --es arquivo "$D/jogos/j.motor" --es nome Prova --es id prova --es saves "$D/progresso/p" --es convite "Jogue Prova" --es canal "$D/canal"
 sleep 12
 vivo "$PACOTE:jogo" || falhou "o jogo fechou"
 tela jogo
+# Enquanto se joga, a app tem de continuar acordada por tras.
+"$ADB" shell dumpsys activity services "$PACOTE" | grep -q Companhia || falhou "a app nao ficou ligada ao jogo"
 "$ADB" shell input keyevent BACK; sleep 2
 vivo "$PACOTE:jogo" || falhou "o Voltar fechou o jogo sem perguntar"
 tela sair

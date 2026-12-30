@@ -7,7 +7,7 @@ permissions:
   contents: read
 env:
   # O motor que vai dentro da app. Muda aqui quando houver um novo.
-  MOTOR_RUNTIME_REF: 1511c6a3e32fe82ef4b393aa6e362245fb279488
+  MOTOR_RUNTIME_REF: 9bd0a60f1b7e1b0ef035b4b93cfef25ac5530f86
 concurrency:
   group: app-${{ github.ref }}
   cancel-in-progress: true

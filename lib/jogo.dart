@@ -259,6 +259,7 @@ class _JogoTelaState extends State<JogoTela> {
               _acao(Ic.compartilhar, tr('Enviar'), tr('Enviar o jogo a alguém'), () => enviarConvite(context, _j)),
             ]),
           ),
+          if (_agora case final a? when a.rankings.isNotEmpty) ...[const SizedBox(height: 14), SecaoRankings(_j, a.rankings), const SizedBox(height: 8)],
           if (_j.texto.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: SelectableText(_j.texto, style: const TextStyle(fontSize: 16, height: 1.5))),
           if (_j.novidades.isNotEmpty)
             Container(
@@ -272,7 +273,6 @@ class _JogoTelaState extends State<JogoTela> {
                 SelectableText(_j.novidades, style: const TextStyle(height: 1.45)),
               ]),
             ),
-          if (_agora case final a? when a.rankings.isNotEmpty) ...[const SizedBox(height: 22), SecaoRankings(_j, a.rankings)],
           if (_j.base != null) ...[const SizedBox(height: 18), _Origem(_j)],
           const SizedBox(height: 20),
           _dado(tr('Funciona em'), tr('PC e celular, {0}', [_j.vertical ? tr('em pé') : tr('deitado')])),

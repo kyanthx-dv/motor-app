@@ -333,6 +333,11 @@ void main() {
     await p.acabar();
     expect(mandados().single, {'id_': id1, 'nuvem_': {'nivel': 5, 'x': null}, 'pontos_': {'Recorde': 70}});
     expect(entrada(p), allOf(containsPair('enviado', 1), containsPair('nuvem', {'nivel': 5})));
+    for (var i = 0; i < 40 && entrada(p)['foto'] == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    final foto = File('${p.pasta.path}/fotos/${entrada(p)['foto']}');
+    expect(foto.readAsBytesSync().take(4), [0x89, 0x50, 0x4e, 0x47]);
 
     // Sem internet: abre com o que tinha, e o que o jogo mudar vai da proxima vez.
     s.semInternet = true;
