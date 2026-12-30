@@ -133,7 +133,7 @@ jobs:
     steps:
       - uses: actions/cache@v4
         id: guardado
-        with: { path: player.exe, key: "motor-windows-${{ env.MOTOR_RUNTIME_REF }}" }
+        with: { path: saida, key: "motor-windows-2-${{ env.MOTOR_RUNTIME_REF }}" }
       - uses: actions/checkout@v4
         if: steps.guardado.outputs.cache-hit != 'true'
         with:
@@ -150,11 +150,12 @@ jobs:
         run: |
           set -euo pipefail
           cargo build --locked --release --manifest-path motor-runtime/examples/player_nativo/Cargo.toml --features bundled --bin player
-          cp motor-runtime/examples/player_nativo/target/release/player.exe .
-          ./player.exe --empacotar motor-runtime/examples/player_nativo/jogos/chuva-de-estrelas j.motor
-          ./player.exe --conferir j.motor | grep -q '"ok":true'
+          mkdir -p saida
+          cp motor-runtime/examples/player_nativo/target/release/player.exe saida/
+          saida/player.exe --empacotar motor-runtime/examples/player_nativo/jogos/chuva-de-estrelas saida/j.motor
+          saida/player.exe --conferir saida/j.motor | grep -q '"ok":true'
       - uses: actions/upload-artifact@v4
-        with: { name: motor-windows, path: player.exe, retention-days: 1 }
+        with: { name: motor-windows, path: saida, retention-days: 1 }
 
   windows:
     needs: motor-windows
@@ -181,5 +182,9 @@ jobs:
         run: |
           mkdir -p build/windows/x64/runner/Release/motor
           cp motor/player.exe build/windows/x64/runner/Release/motor/player.exe
+      - name: O jogo dentro da app nao pisca
+        shell: pwsh
+        env: { SDL_AUDIODRIVER: dummy }
+        run: plataforma/windows/provar_jogo.ps1 "$PWD\build\windows\x64\runner\Release" "$PWD\motor\j.motor"
       - uses: actions/upload-artifact@v4
         with: { name: veyra-windows, path: build/windows/x64/runner/Release }
