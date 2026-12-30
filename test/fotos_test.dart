@@ -111,7 +111,7 @@ void main() {
         await t.pump(const Duration(milliseconds: 100));
       }
       if (tocar != null && sufixo == 'cel') {
-        await t.tap(find.bySemanticsLabel(tocar));
+        await t.tap([find.byTooltip(tocar), find.bySemanticsLabel(tocar), find.text(tocar)].firstWhere((f) => f.evaluate().isNotEmpty).first);
         for (var i = 0; i < 8; i++) {
           await t.pump(const Duration(milliseconds: 100));
         }
