@@ -950,7 +950,11 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
             if (!m.alternar(_cor)) return aviso(context, 'Já tem ${MinhasCores.maximo} cores guardadas.');
             mudar(() {});
           }),
-          TextButton(style: TextButton.styleFrom(backgroundColor: _misturar ? Cores.mentaFundo : null), onPressed: () => mudar(() => _misturar = !_misturar), child: const Text('Misturar')),
+          // No painel estreito do PC so cabe o icone.
+          if (!forca)
+            BotaoIcone(Ic.paleta, 'Misturar uma cor', cor: _misturar ? Cores.menta : null, aoTocar: () => mudar(() => _misturar = !_misturar))
+          else
+            TextButton(style: TextButton.styleFrom(backgroundColor: _misturar ? Cores.mentaFundo : null), onPressed: () => mudar(() => _misturar = !_misturar), child: const Text('Misturar')),
         ]),
         const SizedBox(height: 12),
         if (_misturar) ...[EscolheCor(_cor, (c) => mudar(() => _cor = c)), const SizedBox(height: 14)],
@@ -972,7 +976,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
                   height: 38,
                   padding: const EdgeInsets.symmetric(horizontal: 13),
                   decoration: BoxDecoration(color: n == m.paleta ? Cores.mentaFundo : Cores.cartao2, borderRadius: BorderRadius.circular(11)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [Text(n, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: n == m.paleta ? Cores.menta : Cores.texto))]),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [Flexible(child: Text(n, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: n == m.paleta ? Cores.menta : Cores.texto)))]),
                 ),
               ),
             ),

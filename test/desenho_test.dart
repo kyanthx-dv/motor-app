@@ -226,6 +226,8 @@ void main() {
     await passar(t, 2);
     expect(pintados(d), 0);
     // A escrever o codigo da cor, as letras nao trocam de ferramenta.
+    await t.tap(find.byTooltip('Misturar uma cor'));
+    await passar(t, 2);
     await t.enterText(find.byType(TextField), 'BEE123');
     await t.sendKeyEvent(LogicalKeyboardKey.keyE);
     await passar(t, 2);

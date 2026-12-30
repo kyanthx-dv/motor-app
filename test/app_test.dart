@@ -217,6 +217,7 @@ void main() {
       await tela(t, const SeusDados(), tam);
       expect(find.text('kyan@exemplo.cv'), findsOneWidget);
       await t.ensureVisible(find.text('Apagar a minha conta'));
+      await passar(t);
       await t.tap(find.text('Apagar a minha conta'));
       await passar(t);
       await t.tap(find.text('Apagar para sempre'));
