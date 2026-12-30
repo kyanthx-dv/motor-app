@@ -284,6 +284,8 @@ class _ConfigState extends State<Config> {
               ]),
             );
           }
+          // Aberta pelo menu do Perfil: uma tela so dela, com o voltar.
+          if (!widget.naCasca) return Pagina(nome: 'Configurações', largura: 680, child: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 40), children: _menu()));
           // Uma janela de PC que ficou estreita: o mesmo menu do celular.
           return SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 40), children: [Text('Configurações', style: titulo(25)), const SizedBox(height: 16), ..._menu()]));
         },

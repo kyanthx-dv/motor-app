@@ -327,6 +327,7 @@ void main() {
       await t.tap(find.text(nome).hitTestable().last);
       await passar(t);
       expect(find.byTooltip('Fechar o menu'), findsNothing, reason: nome);
+      expect(find.byTooltip('Voltar'), findsOneWidget, reason: nome); // tela inteira, com fundo e voltar
       expect(find.text(abre), findsWidgets, reason: nome);
       expect(t.takeException(), isNull, reason: nome);
     }
