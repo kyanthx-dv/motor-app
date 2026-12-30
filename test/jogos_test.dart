@@ -71,7 +71,7 @@ void main() {
       baixado();
       Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
       await tela(t, const Casca(), tam);
-      expect(find.text('Vila dos gatos'), findsOneWidget);
+      expect(find.byType(CartaoJogo), findsNWidgets(2)); // com poucos, o do topo tambem esta na lista
       expect(find.text('Segredo'), findsNothing);
       expect(find.text('Continuar jogando'), findsNothing);
       await t.tap(find.text('Jogar'));

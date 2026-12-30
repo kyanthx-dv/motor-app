@@ -163,6 +163,7 @@ void main() {
     await passar(t);
     expect(t.getBottomLeft(find.bySemanticsLabel('Enviar comentário')).dy, lessThanOrEqualTo(cel.height - 48));
     // Uma folha comum.
+    await t.pumpWidget(const SizedBox());
     await tela(t, Builder(builder: (c) => TextButton(onPressed: () => folha<void>(c, 'Folha', (_) => const SizedBox(key: ValueKey('fundo'), height: 900)), child: const Text('abrir'))), cel);
     await t.tap(find.text('abrir'));
     await passar(t);
