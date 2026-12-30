@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'lingua.dart';
 import 'paisagem.dart';
 import 'registro.dart';
 import 'tema.dart';
@@ -17,14 +19,18 @@ class Prefs extends ChangeNotifier {
   bool menosAnimacoes = false;
   double letra = 1;
   Hora? hora; // null = a do relogio
+  String lingua = ''; // vazia = a do aparelho
 
-  static final letras = {0.9: 'Pequena', 1.0: 'Normal', 1.15: 'Grande', 1.3: 'Muito grande'};
+  void _porLingua() => porLingua(lingua, PlatformDispatcher.instance.locale.languageCode);
+
+  static Map<double, String> get letras => {0.9: tr('Pequena'), 1.0: tr('Normal'), 1.15: tr('Grande'), 1.3: tr('Muito grande')};
 
   Hora get paisagem => hora ?? Hora.agora();
 
   Future<File> _arq() async => File('${(await getApplicationSupportDirectory()).path}/preferencias.json');
 
   Future<void> carregar() async {
+    _porLingua();
     try {
       final f = await _arq();
       if (!f.existsSync()) return;
@@ -35,6 +41,8 @@ class Prefs extends ChangeNotifier {
       letra = letras.containsKey(l) ? l! : 1;
       hora = Hora.values.asNameMap()[j['hora']];
       Cores.tema = tema;
+      lingua = linguas.containsKey(j['lingua']) ? j['lingua'] as String : '';
+      _porLingua();
     } catch (e) {
       Registro.erro('Preferências não abriram: $e');
     }
@@ -43,9 +51,10 @@ class Prefs extends ChangeNotifier {
   Future<void> mudar(void Function() f) async {
     f();
     Cores.tema = tema;
+    _porLingua();
     notifyListeners();
     try {
-      await (await _arq()).writeAsString(jsonEncode({'tema': tema.name, 'calmo': menosAnimacoes, 'letra': letra, 'hora': hora?.name}));
+      await (await _arq()).writeAsString(jsonEncode({'tema': tema.name, 'calmo': menosAnimacoes, 'letra': letra, 'hora': hora?.name, 'lingua': lingua}));
     } catch (e) {
       Registro.erro('Preferências não guardadas: $e');
     }

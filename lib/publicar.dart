@@ -12,6 +12,7 @@ import 'cartoes.dart';
 import 'icones.dart';
 import 'jogo.dart';
 import 'jogos.dart';
+import 'lingua.dart';
 import 'motor.dart';
 import 'nuvem.dart';
 import 'pacote.dart';
@@ -21,7 +22,7 @@ import 'regras.dart';
 import 'tema.dart';
 
 void meusJogos(BuildContext c) {
-  if (comConta(c, 'publicar jogos')) abrir<void>(c, const MeusJogos());
+  if (comConta(c, tr('publicar jogos'))) abrir<void>(c, const MeusJogos());
 }
 
 /// Os jogos que o editor exportou com "Para a Veyra", nesta conta do Windows. O editor grava na mesma pasta.
@@ -164,21 +165,21 @@ class _MeusJogosState extends State<MeusJogos> {
   Widget build(BuildContext context) {
     final l = _l, r = _rascunho;
     return Pagina(
-      nome: 'Os seus jogos',
+      nome: tr('Os seus jogos'),
       largura: 680,
       child: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 32), children: [
-        Botao('Publicar um jogo', icone: Ic.mais, altura: 56, aoTocar: _publicar),
+        Botao(tr('Publicar um jogo'), icone: Ic.mais, altura: 56, aoTocar: _publicar),
         const SizedBox(height: 20),
         if (r != null)
           _cartao(
             capa: ColoredBox(color: Cores.cartao2, child: Center(child: Icone(Ic.controle, cor: Cores.texto2))),
-            nome: '${r['nome']}'.trim().isEmpty ? 'Jogo sem nome' : '${r['nome']}',
-            texto: r['arquivo'] == null ? 'Falta o arquivo' : (r['capa'] == null ? 'Falta a capa' : 'Falta publicar'),
-            estado: 'Por terminar',
+            nome: '${r['nome']}'.trim().isEmpty ? tr('Jogo sem nome') : '${r['nome']}',
+            texto: r['arquivo'] == null ? tr('Falta o arquivo') : (r['capa'] == null ? tr('Falta a capa') : tr('Falta publicar')),
+            estado: tr('Por terminar'),
             cores: (Cores.ambar, const Color(0xFF2B1D00)),
             f: () => _publicar(continuar: true),
-            fim: BotaoIcone(Ic.lixo, 'Apagar o que ficou por terminar', aoTocar: () async {
-              if (!await confirmar(context, 'Apagar este rascunho?', 'O jogo no seu PC não é tocado.', 'Apagar')) return;
+            fim: BotaoIcone(Ic.lixo, tr('Apagar o que ficou por terminar'), aoTocar: () async {
+              if (!await confirmar(context, tr('Apagar este rascunho?'), tr('O jogo no seu PC não é tocado.'), tr('Apagar'))) return;
               await Rascunho.apagar();
               if (mounted) unawaited(_ler());
             }),
@@ -192,12 +193,12 @@ class _MeusJogosState extends State<MeusJogos> {
             _cartao(
               capa: CapaPost(j, largura: 320),
               nome: j.titulo,
-              texto: '${j.jogadas == 1 ? '1 pessoa jogou' : '${curto(j.jogadas)} jogaram'}, ${j.curtidas == 1 ? '1 curtida' : '${curto(j.curtidas)} curtidas'}',
-              estado: j.retirado ? 'Retirado' : !j.noAr ? 'Fora do ar' : (j.publico ? 'Publicado' : 'Só com o código'),
+              texto: '${j.jogadas == 1 ? tr('1 pessoa jogou') : tr('{0} jogaram', [curto(j.jogadas)])}, ${j.curtidas == 1 ? tr('1 curtida') : tr('{0} curtidas', [curto(j.curtidas)])}',
+              estado: j.retirado ? tr('Retirado') : !j.noAr ? tr('Fora do ar') : (j.publico ? tr('Publicado') : tr('Só com o código')),
               cores: j.retirado ? (Cores.cartao2, Cores.erro) : !j.noAr ? (Cores.cartao2, Cores.texto2) : (j.publico ? (Cores.mentaFundo, Cores.menta) : (Cores.cartao2, Cores.texto2)),
               f: () => abrir<void>(context, JogoTela(j)).then((_) => mounted ? _ler() : null),
             ),
-        Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 0), child: Text('O jogo é feito no editor, no PC. Aqui você publica, troca a versão ou tira do ar.', style: apagado.copyWith(height: 1.4))),
+        Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 0), child: Text(tr('O jogo é feito no editor, no PC. Aqui você publica, troca a versão ou tira do ar.'), style: apagado.copyWith(height: 1.4))),
       ]),
     );
   }
@@ -253,7 +254,7 @@ class _PublicarState extends State<Publicar> {
   Future<void> _escolher() async {
     try {
       // O Android nao conhece .motor: la mostra-se tudo, e a app diz se nao servir.
-      final x = await openFile(acceptedTypeGroups: Platform.isAndroid ? const [] : const [XTypeGroup(label: 'Jogo da Veyra', extensions: ['motor', 'zip'])]);
+      final x = await openFile(acceptedTypeGroups: Platform.isAndroid ? const [] : [XTypeGroup(label: tr('Jogo da Veyra'), extensions: ['motor', 'zip'])]);
       if (x == null || !mounted) return;
       setState(() => _lendo = true);
       await _usar(lerJogo(x.path));
@@ -261,7 +262,7 @@ class _PublicarState extends State<Publicar> {
       if (mounted) aviso(context, e.msg);
     } on Exception catch (e) {
       Registro.erro('Escolher jogo: $e');
-      if (mounted) aviso(context, 'Não deu para abrir esse arquivo.');
+      if (mounted) aviso(context, tr('Não deu para abrir esse arquivo.'));
     }
     if (mounted) setState(() => _lendo = false);
   }
@@ -271,7 +272,7 @@ class _PublicarState extends State<Publicar> {
     await tentar(context, () async {
       final c = await Motor.conferir(a.bytes);
       if (!mounted) return;
-      if (!c.ok) throw ErroNuvem('O jogo não abre: ${c.erro}');
+      if (!c.ok) throw ErroNuvem(tr('O jogo não abre: {0}', [c.erro]));
       setState(() {
         _arquivo = a;
         _conferido = c;
@@ -294,15 +295,15 @@ class _PublicarState extends State<Publicar> {
         });
       }
     } on Exception {
-      if (mounted) aviso(context, 'Não deu para abrir essa imagem.');
+      if (mounted) aviso(context, tr('Não deu para abrir essa imagem.'));
     }
   }
 
   /// O que ainda falta, ou null.
   String? get _falta {
-    if (_arquivo == null && _j == null) return 'Escolha o arquivo do jogo.';
-    if (_capa == null && _j == null) return 'Escolha uma capa.';
-    if (_nome.text.trim().isEmpty) return 'Dê um nome ao jogo.';
+    if (_arquivo == null && _j == null) return tr('Escolha o arquivo do jogo.');
+    if (_capa == null && _j == null) return tr('Escolha uma capa.');
+    if (_nome.text.trim().isEmpty) return tr('Dê um nome ao jogo.');
     return null;
   }
 
@@ -319,13 +320,13 @@ class _PublicarState extends State<Publicar> {
     if (l.isEmpty) return _escolher();
     final f = await folha<String>(
       context,
-      'Escolher o jogo',
+      tr('Escolher o jogo'),
       (d) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Exportados pelo editor neste PC', style: apagado),
+        Text(tr('Exportados pelo editor neste PC'), style: apagado),
         const SizedBox(height: 6),
         for (final (f, quando, tam) in l.take(8)) LinhaMenu(Ic.controle, f.uri.pathSegments.last.replaceAll('.motor', ''), texto: '${haQuanto(quando)}, ${_mb(tam)}', margem: 2, aoTocar: () => Navigator.pop(d, f.path)),
         const SizedBox(height: 12),
-        Botao('Procurar outro arquivo', principal: false, icone: Ic.documento, aoTocar: () => Navigator.pop(d, '')),
+        Botao(tr('Procurar outro arquivo'), principal: false, icone: Ic.documento, aoTocar: () => Navigator.pop(d, '')),
       ]),
     );
     if (f == null || !mounted) return;
@@ -344,7 +345,7 @@ class _PublicarState extends State<Publicar> {
   Future<void> _testar() async {
     final a = _arquivo;
     if (a == null) return;
-    final nome = _nome.text.trim().isEmpty ? 'Teste' : _nome.text.trim();
+    final nome = _nome.text.trim().isEmpty ? tr('Teste') : _nome.text.trim();
     await testarJogo(
       context,
       nome: nome,
@@ -355,7 +356,7 @@ class _PublicarState extends State<Publicar> {
         await Motor.apagarProgresso(_teste);
         return f;
       },
-      abrir: (f, aoVer) => Motor.abrir(arquivo: f, nome: nome, id: _teste, vertical: _conferido?.vertical ?? false, convite: 'Teste de um jogo por publicar', aoVer: aoVer),
+      abrir: (f, aoVer) => Motor.abrir(arquivo: f, nome: nome, id: _teste, vertical: _conferido?.vertical ?? false, convite: tr('Teste de um jogo por publicar'), aoVer: aoVer),
     );
   }
 
@@ -384,7 +385,7 @@ class _PublicarState extends State<Publicar> {
     if (_j == null) await Rascunho.apagar();
     unawaited(Jogos.i.carregar());
     if (!mounted) return;
-    aviso(context, _j == null ? 'Publicado.' : 'Mudanças publicadas.');
+    aviso(context, _j == null ? tr('Publicado.') : tr('Mudanças publicadas.'));
     Navigator.of(context).pop();
   }
 
@@ -395,7 +396,7 @@ class _PublicarState extends State<Publicar> {
     unawaited(Rascunho.guardar(nome: _nome.text, descricao: _texto.text, publico: _publico, modelo: _modelo, arquivo: _arquivo, capa: _capa));
   }
 
-  static String _mb(int n) => '${(n / 1048576).toStringAsFixed(1).replaceAll('.', ',')} MB';
+  static String _mb(int n) => '${(n / 1048576).toStringAsFixed(1).decimal} MB';
 
   // ------------------------------------------------------------ partes
   Widget _rotulo(String t) => Padding(padding: const EdgeInsets.only(top: 18, bottom: 7), child: Text(t, style: const TextStyle(fontWeight: FontWeight.w700)));
@@ -413,15 +414,15 @@ class _PublicarState extends State<Publicar> {
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(_lendo ? 'Conferindo o jogo…' : (a?.nome ?? (_j != null ? 'Versão ${_j.versao}, no ar' : 'Escolher o jogo')), maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
-              Text(a != null ? _mb(a.bytes.length) : (_j?.megas ?? 'O arquivo .motor ou .zip exportado pelo editor'), style: TextStyle(fontSize: 14, color: Cores.texto2)),
+              Text(_lendo ? tr('Conferindo o jogo…') : (a?.nome ?? (_j != null ? tr('Versão {0}, no ar', [_j.versao]) : tr('Escolher o jogo'))), maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
+              Text(a != null ? _mb(a.bytes.length) : (_j?.megas ?? tr('O arquivo .motor ou .zip exportado pelo editor')), style: TextStyle(fontSize: 14, color: Cores.texto2)),
             ]),
           ),
           const SizedBox(width: 10),
           if (_lendo)
             const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.5))
           else
-            Flexible(flex: 0, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 110), child: Text(tem ? (a == null ? 'Nova versão' : 'Trocar') : 'Procurar', textAlign: TextAlign.end, style: TextStyle(fontWeight: FontWeight.w800, color: Cores.menta)))),
+            Flexible(flex: 0, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 110), child: Text(tem ? (a == null ? tr('Nova versão') : tr('Trocar')) : tr('Procurar'), textAlign: TextAlign.end, style: TextStyle(fontWeight: FontWeight.w800, color: Cores.menta)))),
         ]),
       ),
     );
@@ -432,7 +433,7 @@ class _PublicarState extends State<Publicar> {
     return Toque(
       aoTocar: _enviando ? null : _escolherCapa,
       raio: 16,
-      nome: tem ? 'Trocar a capa' : 'Escolher a capa',
+      nome: tem ? tr('Trocar a capa') : tr('Escolher a capa'),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
         child: AspectRatio(
@@ -445,7 +446,7 @@ class _PublicarState extends State<Publicar> {
                 margin: const EdgeInsets.all(12),
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                 decoration: BoxDecoration(color: Cores.vidro, borderRadius: BorderRadius.circular(10)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [const Icone(Ic.imagem, cor: Colors.white, tamanho: 21), const SizedBox(width: 9), Flexible(child: Text(tem ? 'Trocar a capa' : 'Escolher a capa', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)))]),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [const Icone(Ic.imagem, cor: Colors.white, tamanho: 21), const SizedBox(width: 9), Flexible(child: Text(tem ? tr('Trocar a capa') : tr('Escolher a capa'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)))]),
               ),
             ),
           ]),
@@ -473,20 +474,20 @@ class _PublicarState extends State<Publicar> {
   }
 
   Widget _campos() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _rotulo('Nome'),
+        _rotulo(tr('Nome')),
         TextField(controller: _nome, maxLength: 60, enabled: !_enviando, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(counterText: '')),
-        _rotulo('Descrição'),
-        TextField(controller: _texto, maxLength: 1000, enabled: !_enviando, minLines: 3, maxLines: 8, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(hintText: 'O que se faz no jogo', counterText: '')),
+        _rotulo(tr('Descrição')),
+        TextField(controller: _texto, maxLength: 1000, enabled: !_enviando, minLines: 3, maxLines: 8, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(hintText: tr('O que se faz no jogo'), counterText: '')),
         if (_j != null) ...[
-          _rotulo('O que há de novo (opcional)'),
-          TextField(controller: _novas, maxLength: 500, enabled: !_enviando, minLines: 2, maxLines: 6, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(hintText: 'O que mudou nesta versão', counterText: '')),
+          _rotulo(tr('O que há de novo (opcional)')),
+          TextField(controller: _novas, maxLength: 500, enabled: !_enviando, minLines: 2, maxLines: 6, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(hintText: tr('O que mudou nesta versão'), counterText: '')),
         ],
-        _rotulo('Quem pode jogar'),
+        _rotulo(tr('Quem pode jogar')),
         IntrinsicHeight(
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _quem(true, Ic.globo, 'Todos', 'Aparece no Início'),
+            _quem(true, Ic.globo, tr('Todos#quem'), tr('Aparece no Início')),
             const SizedBox(width: 12),
-            _quem(false, Ic.elo, 'Só com o código', 'Bom para testar'),
+            _quem(false, Ic.elo, tr('Só com o código'), tr('Bom para testar')),
           ]),
         ),
         const SizedBox(height: 16),
@@ -495,7 +496,7 @@ class _PublicarState extends State<Publicar> {
           decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(14)),
           child: MergeSemantics(
             child: Row(children: [
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Deixar usar como modelo', style: forte), Text('Outras pessoas podem copiar e mudar. O seu nome aparece nos jogos delas.', style: TextStyle(fontSize: 14, color: Cores.texto2))])),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(tr('Deixar usar como modelo'), style: forte), Text(tr('Outras pessoas podem copiar e mudar. O seu nome aparece nos jogos delas.'), style: TextStyle(fontSize: 14, color: Cores.texto2))])),
               const SizedBox(width: 10),
               Switch(value: _modelo, onChanged: _enviando ? null : (v) => setState(() => _modelo = v)),
             ]),
@@ -514,16 +515,16 @@ class _PublicarState extends State<Publicar> {
 
   List<Widget> _lista() {
     final a = _arquivo, c = _conferido;
-    if (a == null || c == null) return [if (_j != null) _item(true, 'Fica a mesma versão', 'Só mudam o nome, o texto, a capa e quem pode jogar')];
+    if (a == null || c == null) return [if (_j != null) _item(true, tr('Fica a mesma versão'), tr('Só mudam o nome, o texto, a capa e quem pode jogar'))];
     final p = c.pesada;
     return [
-      _item(true, 'O jogo abre', 'Conferido agora neste aparelho'),
-      _item(true, 'Cabe no limite', '${_mb(a.bytes.length)} de 20 MB'),
-      _item(true, 'Abre no PC e no celular', '${c.vertical ? 'Em pé' : 'Deitado'}. Veja se dá para jogar só com o toque'),
-      _item(!c.tapa, c.tapa ? 'Os botões podem tapar algo' : 'Canto livre para os botões', c.tapa ? 'Deixe livre um canto de cima para sair e compartilhar' : 'Sair e compartilhar não tapam nada'),
-      if (p != null) _item(false, 'Uma imagem é grande demais', '${'${p['arquivo']}'.split('/').last} tem ${p['largura']} × ${p['altura']}. Em celulares fracos pode ficar lento'),
-      for (final x in c.avisos.take(3)) _item(false, 'Falta corrigir', x),
-      if (a.base != null) _item(true, 'Feito a partir de um modelo', 'O nome de quem o fez aparece na página do jogo'),
+      _item(true, tr('O jogo abre'), tr('Conferido agora neste aparelho')),
+      _item(true, tr('Cabe no limite'), tr('{0} de 20 MB', [_mb(a.bytes.length)])),
+      _item(true, tr('Abre no PC e no celular'), tr('{0}. Veja se dá para jogar só com o toque', [c.vertical ? tr('Em pé') : tr('Deitado')])),
+      _item(!c.tapa, c.tapa ? tr('Os botões podem tapar algo') : tr('Canto livre para os botões'), c.tapa ? tr('Deixe livre um canto de cima para sair e compartilhar') : tr('Sair e compartilhar não tapam nada')),
+      if (p != null) _item(false, tr('Uma imagem é grande demais'), tr('{0} tem {1} × {2}. Em celulares fracos pode ficar lento', ['${p['arquivo']}'.split('/').last, p['largura'], p['altura']])),
+      for (final x in c.avisos.take(3)) _item(false, tr('Falta corrigir'), x),
+      if (a.base != null) _item(true, tr('Feito a partir de um modelo'), tr('O nome de quem o fez aparece na página do jogo')),
     ];
   }
 
@@ -544,19 +545,19 @@ class _PublicarState extends State<Publicar> {
                 child: _meu ? Icone(Ic.certo, tamanho: 18, cor: Cores.sobreMenta) : null,
               ),
               const SizedBox(width: 14),
-              const Expanded(child: Text('Fui eu que fiz este jogo, ou tenho licença para usar tudo o que está nele.', style: TextStyle(height: 1.35))),
+              Expanded(child: Text(tr('Fui eu que fiz este jogo, ou tenho licença para usar tudo o que está nele.'), style: TextStyle(height: 1.35))),
             ]),
           ),
         ),
       );
 
-  Widget _botaoPublicar() => Botao(_j == null ? 'Publicar' : 'Publicar mudanças', altura: 54, ocupado: _enviando, aoTocar: _meu && !_lendo ? _publicar : null);
+  Widget _botaoPublicar() => Botao(_j == null ? tr('Publicar') : tr('Publicar mudanças'), altura: 54, ocupado: _enviando, aoTocar: _meu && !_lendo ? _publicar : null);
 
   Widget _rodape(Widget b) => DecoratedBox(decoration: BoxDecoration(border: Border(top: BorderSide(color: Cores.linha))), child: Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 14), child: SizedBox(width: double.infinity, child: b)));
 
   @override
   Widget build(BuildContext context) {
-    final nome = _j == null ? 'Publicar um jogo' : 'Mudar o jogo', largo = telaLarga(context);
+    final nome = _j == null ? tr('Publicar um jogo') : tr('Mudar o jogo'), largo = telaLarga(context);
     final Widget tela;
     if (largo) {
       tela = Pagina(
@@ -571,11 +572,11 @@ class _PublicarState extends State<Publicar> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 _daCapa(),
                 const SizedBox(height: 20),
-                if (_lista().isNotEmpty) ...[Text('Conferido', style: titulo(20)), const SizedBox(height: 12), ..._lista()],
+                if (_lista().isNotEmpty) ...[Text(tr('Conferido'), style: titulo(20)), const SizedBox(height: 12), ..._lista()],
                 _licenca(),
                 const SizedBox(height: 16),
                 Row(children: [
-                  if (_arquivo != null) ...[Botao('Testar', icone: Ic.tocar, principal: false, altura: 54, aoTocar: _enviando ? null : _testar), const SizedBox(width: 12)],
+                  if (_arquivo != null) ...[Botao(tr('Testar'), icone: Ic.tocar, principal: false, altura: 54, aoTocar: _enviando ? null : _testar), const SizedBox(width: 12)],
                   Expanded(child: _botaoPublicar()),
                 ]),
               ]),
@@ -585,25 +586,25 @@ class _PublicarState extends State<Publicar> {
       );
     } else if (_segundo) {
       tela = Pagina(
-        nome: 'Tudo pronto?',
+        nome: tr('Tudo pronto?'),
         rodape: _rodape(_botaoPublicar()),
         child: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 24), children: [
           Row(children: [
             ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 120, height: 76, child: _capa != null ? Image.file(_capa!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => ColoredBox(color: Cores.cartao)) : CapaPost(_j!, largura: 360))),
             const SizedBox(width: 14),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(_nome.text.trim(), maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(19)), Text(_publico ? 'Todos podem jogar' : 'Só quem tem o código', style: apagado)])),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(_nome.text.trim(), maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(19)), Text(_publico ? tr('Todos podem jogar') : tr('Só quem tem o código'), style: apagado)])),
           ]),
           const SizedBox(height: 26),
           ..._lista(),
           const SizedBox(height: 6),
           _licenca(),
-          if (_arquivo != null) ...[const SizedBox(height: 16), Botao('Testar o jogo', icone: Ic.tocar, principal: false, aoTocar: _enviando ? null : _testar)],
+          if (_arquivo != null) ...[const SizedBox(height: 16), Botao(tr('Testar o jogo'), icone: Ic.tocar, principal: false, aoTocar: _enviando ? null : _testar)],
         ]),
       );
     } else {
       tela = Pagina(
         nome: nome,
-        rodape: _rodape(Botao('Continuar', altura: 54, aoTocar: _lendo ? null : _continuar)),
+        rodape: _rodape(Botao(tr('Continuar'), altura: 54, aoTocar: _lendo ? null : _continuar)),
         child: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 24), children: [_doArquivo(), const SizedBox(height: 16), _daCapa(), _campos()]),
       );
     }

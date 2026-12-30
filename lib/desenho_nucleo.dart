@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'lingua.dart';
+
 /// O nucleo do editor de imagens, sem interface: camadas, pincel, formas, selecao e historico.
 /// Os pixels sao ARGB sem premultiplicar, um Uint32List por camada.
 
@@ -152,7 +154,7 @@ class Documento {
     while (camadas.any((c) => c.nome == 'Camada $n')) {
       n++;
     }
-    camadas.insert(++atual, Camada('Camada $n', Uint32List(l * a)));
+    camadas.insert(++atual, Camada(tr('Camada {0}', [n]), Uint32List(l * a)));
     return true;
   }
 

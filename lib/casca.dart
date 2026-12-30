@@ -11,6 +11,7 @@ import 'entrar.dart';
 import 'icones.dart';
 import 'inicio.dart';
 import 'jogos.dart';
+import 'lingua.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'perfil.dart';
@@ -125,7 +126,7 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
                   top: false,
                   child: SizedBox(
                     height: 64,
-                    child: Row(children: [for (final (i, nome, icone) in _secoes) Expanded(child: _Aba(nome, icone, ligada: i == _aba, foto: i == 3, aoTocar: () => _ir(i)))]),
+                    child: Row(children: [for (final (i, nome, icone) in _secoes) Expanded(child: _Aba(tr(nome), icone, ligada: i == _aba, foto: i == 3, aoTocar: () => _ir(i)))]),
                   ),
                 ),
               ),
@@ -187,12 +188,12 @@ class _Lateral extends StatelessWidget {
           ),
           const SizedBox(height: 22),
           for (final (n, (i, nome, icone)) in secoes.indexed)
-            Padding(padding: const EdgeInsets.only(bottom: 4), child: Entra(deLado: true, ordem: n + 1, child: _Item(nome: nome, icone: icone, ligado: i == aba, aoTocar: () => ir(i)))),
+            Padding(padding: const EdgeInsets.only(bottom: 4), child: Entra(deLado: true, ordem: n + 1, child: _Item(nome: tr(nome), icone: icone, ligado: i == aba, aoTocar: () => ir(i)))),
           const Spacer(),
           ValueListenableBuilder<int>(
             valueListenable: Nuvem.i.naoLidas,
             builder: (context, n, _) => _Item(
-              nome: 'Notificações',
+              nome: tr('Notificações'),
               icone: Ic.sino,
               conta: n,
               ligado: aba == Casca.avisos,
@@ -202,23 +203,23 @@ class _Lateral extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          _Item(nome: 'Configurações', icone: Ic.config, ligado: aba == Casca.config, aoTocar: () => ir(Casca.config)),
+          _Item(nome: tr('Configurações'), icone: Ic.config, ligado: aba == Casca.config, aoTocar: () => ir(Casca.config)),
           const SizedBox(height: 6),
           ListenableBuilder(
             listenable: Listenable.merge([Nuvem.i, Posts.i]),
             builder: (context, _) {
               final u = Nuvem.i.usuario;
-              if (!Nuvem.i.logado || u == null) return Botao('Entrar', principal: false, aoTocar: () => abrir<void>(context, const Entrar()));
+              if (!Nuvem.i.logado || u == null) return Botao(tr('Entrar'), principal: false, aoTocar: () => abrir<void>(context, const Entrar()));
               return Toque(
                 aoTocar: () => ir(Casca.perfil),
-                nome: 'Ver o seu perfil',
+                nome: tr('Ver o seu perfil'),
                 child: Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(color: aba == Casca.perfil ? Cores.mentaFundo : null, borderRadius: BorderRadius.circular(12)),
                   child: Row(children: [
                     Foto(u, Posts.i.fotoDe(u), tamanho: 38),
                     const SizedBox(width: 12),
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('@$u', overflow: TextOverflow.ellipsis, style: forte), Text('Ver perfil', style: TextStyle(color: Cores.texto2, fontSize: 13))])),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('@$u', overflow: TextOverflow.ellipsis, style: forte), Text(tr('Ver perfil'), style: TextStyle(color: Cores.texto2, fontSize: 13))])),
                   ]),
                 ),
               );
@@ -250,7 +251,7 @@ class _ItemState extends State<_Item> {
       onExit: (_) => setState(() => _sobre = false),
       child: Toque(
         aoTocar: widget.aoTocar,
-        nome: widget.conta > 0 ? '${widget.nome}, ${widget.conta} por ler' : null,
+        nome: widget.conta > 0 ? tr('{0}, {1} por ler', [widget.nome, widget.conta]) : null,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           height: 46,

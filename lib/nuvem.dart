@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:mime/mime.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'lingua.dart';
 import 'pacote.dart';
 import 'registro.dart';
 
@@ -245,7 +246,7 @@ class Nuvem extends ChangeNotifier {
     if (cod == '23505') return 'Esse nome de usuário já existe.';
     if (cod == '42501') return 'Você não pode fazer isto aqui.';
     if (status == 401 || status == 403) return 'Sem permissão. Entre de novo.';
-    return m.isEmpty ? 'Algo deu errado ($status).' : m;
+    return m.isEmpty ? tr('Algo deu errado ({0}).', [status]) : m;
   }
 
   Future<bool> usuarioLivre(String u) async {
@@ -549,7 +550,7 @@ class Nuvem extends ChangeNotifier {
       final r = await (await cliente.getUrl(Uri.parse('$pastaDosJogos$arquivo'))).close().timeout(const Duration(seconds: 20));
       if (r.statusCode != 200) {
         await r.drain<void>();
-        throw ErroNuvem(r.statusCode == 400 || r.statusCode == 404 ? 'O arquivo deste jogo já não existe.' : 'O jogo não chegou (${r.statusCode}). Tente de novo.');
+        throw ErroNuvem(r.statusCode == 400 || r.statusCode == 404 ? 'O arquivo deste jogo já não existe.' : tr('O jogo não chegou ({0}). Tente de novo.', [r.statusCode]));
       }
       await for (final p in r.timeout(const Duration(seconds: 25))) {
         b.add(p);

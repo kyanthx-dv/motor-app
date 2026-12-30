@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'casca.dart';
 import 'icones.dart';
 import 'jogos.dart';
+import 'lingua.dart';
 import 'nuvem.dart';
 import 'paisagem.dart';
 import 'pecas.dart';
@@ -54,7 +55,7 @@ class _EntrarState extends State<Entrar> {
     setState(() {
       _ocupado = true;
       _erro = null;
-      _recado = 'Continue no navegador e depois volte aqui.';
+      _recado = tr('Continue no navegador e depois volte aqui.');
     });
     try {
       final tem = await Nuvem.i.entrarCom(conta, (u) => launchUrl(u, mode: LaunchMode.externalApplication));
@@ -78,7 +79,7 @@ class _EntrarState extends State<Entrar> {
     if (_ocupado) return;
     final falta = _email.text.trim().isEmpty || _senha.text.isEmpty || (_criar && _nome.text.trim().isEmpty);
     if (falta || (_criar && !_idade)) {
-      setState(() => _erro = falta ? 'Preencha todos os campos.' : 'Confirme que você tem 13 anos ou mais.');
+      setState(() => _erro = falta ? tr('Preencha todos os campos.') : tr('Confirme que você tem 13 anos ou mais.'));
       return;
     }
     setState(() {
@@ -91,7 +92,7 @@ class _EntrarState extends State<Entrar> {
         if (!entrou) {
           setState(() {
             _criar = false;
-            _recado = 'Conta criada. Confirme pelo link que enviamos para o seu e-mail e depois entre aqui.';
+            _recado = tr('Conta criada. Confirme pelo link que enviamos para o seu e-mail e depois entre aqui.');
           });
           return;
         }
@@ -123,7 +124,7 @@ class _EntrarState extends State<Entrar> {
             decoration: InputDecoration(
               hintText: dica,
               suffixIcon: senha
-                  ? IconButton(tooltip: _ver ? 'Esconder a senha' : 'Mostrar a senha', icon: Icone(_ver ? Ic.olhoFechado : Ic.olho, cor: Cores.texto2), onPressed: () => setState(() => _ver = !_ver))
+                  ? IconButton(tooltip: _ver ? tr('Esconder a senha') : tr('Mostrar a senha'), icon: Icone(_ver ? Ic.olhoFechado : Ic.olho, cor: Cores.texto2), onPressed: () => setState(() => _ver = !_ver))
                   : null,
             ),
           ),
@@ -143,14 +144,14 @@ class _EntrarState extends State<Entrar> {
     final form = AutofillGroup(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         if (largo) ...[Align(alignment: Alignment.centerLeft, child: Entra(child: Image.asset('assets/logo.png', width: 180))), const SizedBox(height: 18)],
-        Text(_criar ? 'Crie sua conta' : 'Bom te ver de novo', style: titulo(largo ? 34 : 28)),
+        Text(_criar ? tr('Crie sua conta') : tr('Bom te ver de novo'), style: titulo(largo ? 34 : 28)),
         const SizedBox(height: 4),
-        Text('A mesma conta serve no PC e no celular.', style: apagado),
+        Text(tr('A mesma conta serve no PC e no celular.'), style: apagado),
         const SizedBox(height: 22),
         if (_recado != null) _faixa(_recado!, Cores.menta, Ic.certo),
-        if (_criar) _campo('Nome de usuário', _nome, dica: 'letras minúsculas, números e _', auto: const [AutofillHints.newUsername]),
-        _campo('E-mail', _email, tipo: TextInputType.emailAddress, auto: const [AutofillHints.email]),
-        _campo('Senha', _senha, senha: true, dica: _criar ? '8 caracteres ou mais' : null, auto: [_criar ? AutofillHints.newPassword : AutofillHints.password], ultimo: true),
+        if (_criar) _campo(tr('Nome de usuário'), _nome, dica: tr('letras minúsculas, números e _'), auto: const [AutofillHints.newUsername]),
+        _campo(tr('E-mail'), _email, tipo: TextInputType.emailAddress, auto: const [AutofillHints.email]),
+        _campo(tr('Senha'), _senha, senha: true, dica: _criar ? tr('8 caracteres ou mais') : null, auto: [_criar ? AutofillHints.newPassword : AutofillHints.password], ultimo: true),
         if (_criar)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
@@ -160,21 +161,21 @@ class _EntrarState extends State<Entrar> {
               controlAffinity: ListTileControlAffinity.leading,
               contentPadding: EdgeInsets.zero,
               checkColor: Cores.sobreMenta,
-              title: const Text('Tenho 13 anos ou mais'),
+              title: Text(tr('Tenho 13 anos ou mais')),
             ),
           ),
-        if (_erro != null) _faixa(_erro!, Cores.erro, Ic.aviso),
-        Botao(_criar ? 'Criar conta' : 'Entrar', aoTocar: _enviar, ocupado: _ocupado, altura: 54),
+        if (_erro != null) _faixa(tr(_erro!), Cores.erro, Ic.aviso),
+        Botao(_criar ? tr('Criar conta') : tr('Entrar'), aoTocar: _enviar, ocupado: _ocupado, altura: 54),
         if (_contas.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Row(children: [const Expanded(child: Divider()), Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Text('ou', style: apagado)), const Expanded(child: Divider())]),
+            child: Row(children: [const Expanded(child: Divider()), Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Text(tr('ou'), style: apagado)), const Expanded(child: Divider())]),
           ),
-          for (final c in _contas) Padding(padding: const EdgeInsets.only(bottom: 10), child: Botao('Continuar com ${Nuvem.contasDeFora[c]}', principal: false, aoTocar: _ocupado ? null : () => _comConta(c))),
+          for (final c in _contas) Padding(padding: const EdgeInsets.only(bottom: 10), child: Botao(tr('Continuar com {0}', [Nuvem.contasDeFora[c]]), principal: false, aoTocar: _ocupado ? null : () => _comConta(c))),
         ],
         const SizedBox(height: 14),
         Botao(
-          _criar ? 'Já tenho conta' : 'Criar conta',
+          _criar ? tr('Já tenho conta') : tr('Criar conta'),
           principal: false,
           altura: 52,
           aoTocar: _ocupado ? null : () => setState(() {
@@ -183,7 +184,7 @@ class _EntrarState extends State<Entrar> {
               }),
         ),
         const SizedBox(height: 8),
-        TextButton(style: TextButton.styleFrom(foregroundColor: Cores.texto2), onPressed: _ocupado ? null : _seguir, child: const Text('Entrar sem conta')),
+        TextButton(style: TextButton.styleFrom(foregroundColor: Cores.texto2), onPressed: _ocupado ? null : _seguir, child: Text(tr('Entrar sem conta'))),
         const LerTextos(),
       ]),
     );
@@ -242,7 +243,7 @@ class _EscolherNomeState extends State<EscolherNome> {
   }
 
   Future<void> _seguir() async {
-    if (!_idade) return setState(() => _erro = 'Confirme que você tem 13 anos ou mais.');
+    if (!_idade) return setState(() => _erro = tr('Confirme que você tem 13 anos ou mais.'));
     setState(() {
       _ocupado = true;
       _erro = null;
@@ -264,19 +265,19 @@ class _EscolherNomeState extends State<EscolherNome> {
           if (saiu && r != true) Nuvem.i.sair();
         },
         child: Pagina(
-          nome: 'Como vão te chamar?',
+          nome: tr('Como vão te chamar?'),
           largura: 480,
           child: ListView(padding: const EdgeInsets.fromLTRB(18, 16, 18, 32), children: [
             ValueListenableBuilder(valueListenable: _nome, builder: (_, v, __) => Center(child: Foto(v.text, null, tamanho: 120))),
             const SizedBox(height: 24),
-            const Text('Nome de usuário', style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(tr('Nome de usuário'), style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 7),
-            TextField(controller: _nome, autocorrect: false, decoration: const InputDecoration(hintText: 'letras minúsculas, números e _')),
+            TextField(controller: _nome, autocorrect: false, decoration: InputDecoration(hintText: tr('letras minúsculas, números e _'))),
             const SizedBox(height: 10),
-            CheckboxListTile(value: _idade, onChanged: (v) => setState(() => _idade = v ?? false), controlAffinity: ListTileControlAffinity.leading, contentPadding: EdgeInsets.zero, checkColor: Cores.sobreMenta, title: const Text('Tenho 13 anos ou mais')),
-            if (_erro != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(_erro!, style: TextStyle(color: Cores.erro, fontWeight: FontWeight.w700))),
+            CheckboxListTile(value: _idade, onChanged: (v) => setState(() => _idade = v ?? false), controlAffinity: ListTileControlAffinity.leading, contentPadding: EdgeInsets.zero, checkColor: Cores.sobreMenta, title: Text(tr('Tenho 13 anos ou mais'))),
+            if (_erro != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(tr(_erro!), style: TextStyle(color: Cores.erro, fontWeight: FontWeight.w700))),
             const SizedBox(height: 8),
-            Botao('Continuar', aoTocar: _seguir, ocupado: _ocupado, altura: 52),
+            Botao(tr('Continuar'), aoTocar: _seguir, ocupado: _ocupado, altura: 52),
           ]),
         ),
       );

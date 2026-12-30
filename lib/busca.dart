@@ -6,6 +6,7 @@ import 'cartoes.dart';
 import 'icones.dart';
 import 'jogo.dart';
 import 'jogos.dart';
+import 'lingua.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'posts.dart';
@@ -92,7 +93,7 @@ class _BuscaState extends State<Busca> {
       if (!mounted || t != _texto) return;
       final x = (e.errors.$1 ?? e.errors.$2 ?? e.errors.$3)?.error;
       setState(() {
-        _erro = x is ErroNuvem ? x.msg : 'A busca falhou.';
+        _erro = x is ErroNuvem ? x.msg : tr('A busca falhou.');
         _carregando = false;
       });
     }
@@ -102,21 +103,21 @@ class _BuscaState extends State<Busca> {
 
   Widget _corpo() {
     if (_texto.length < 2) {
-      if (_novas.isEmpty) return const Vazio(titulo_: 'Procure jogos, pessoas ou posts', texto: 'Escreva pelo menos 2 letras, ou o código que recebeu.');
-      return ListView(padding: const EdgeInsets.fromLTRB(18, 14, 18, 32), children: [Text('Chegaram há pouco', style: titulo(19)), const SizedBox(height: 6), for (final g in _novas) _gente(g)]);
+      if (_novas.isEmpty) return Vazio(titulo_: tr('Procure jogos, pessoas ou posts'), texto: tr('Escreva pelo menos 2 letras, ou o código que recebeu.'));
+      return ListView(padding: const EdgeInsets.fromLTRB(18, 14, 18, 32), children: [Text(tr('Chegaram há pouco'), style: titulo(19)), const SizedBox(height: 6), for (final g in _novas) _gente(g)]);
     }
     if (_carregando) return const Align(alignment: Alignment.topCenter, child: Carregando());
     if (_erro != null) return Falhou(_erro!, deNovo: _procurar);
     final pessoas = _aba == 0 || _aba == 2 ? _pessoas : const <Map<String, dynamic>>[], posts = _aba == 0 || _aba == 3 ? _posts : const <Post>[], jogos = _aba <= 1 ? _jogos : const <Jogo>[];
-    if (pessoas.isEmpty && posts.isEmpty && jogos.isEmpty) return Vazio(triste: true, titulo_: 'Nada com "$_texto"', texto: 'Tente outra palavra ou só parte do nome.');
+    if (pessoas.isEmpty && posts.isEmpty && jogos.isEmpty) return Vazio(triste: true, titulo_: tr('Nada com "{0}"', [_texto]), texto: tr('Tente outra palavra ou só parte do nome.'));
     return ListView(padding: const EdgeInsets.fromLTRB(18, 18, 18, 32), children: [
-      if (jogos.isNotEmpty) ...[if (_aba == 0) Text('Jogos', style: titulo(19)), for (final j in jogos) LinhaJogo(j), const SizedBox(height: 22)],
+      if (jogos.isNotEmpty) ...[if (_aba == 0) Text(tr('Jogos'), style: titulo(19)), for (final j in jogos) LinhaJogo(j), const SizedBox(height: 22)],
       if (pessoas.isNotEmpty) ...[
-        if (_aba == 0) Text('Pessoas', style: titulo(19)),
+        if (_aba == 0) Text(tr('Pessoas'), style: titulo(19)),
         for (final g in pessoas) _gente(g),
         const SizedBox(height: 22),
       ],
-      if (posts.isNotEmpty) ...[if (_aba == 0) Text('Posts', style: titulo(19)), for (final p in posts) LinhaPost(p)],
+      if (posts.isNotEmpty) ...[if (_aba == 0) Text(tr('Posts'), style: titulo(19)), for (final p in posts) LinhaPost(p)],
     ]);
   }
 
@@ -130,19 +131,19 @@ class _BuscaState extends State<Busca> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 12, 18, 6),
                   child: Row(children: [
-                    BotaoIcone(Ic.voltar, 'Voltar', aoTocar: () => Navigator.of(context).maybePop()),
+                    BotaoIcone(Ic.voltar, tr('Voltar'), aoTocar: () => Navigator.of(context).maybePop()),
                     const SizedBox(width: 6),
                     Expanded(
                       child: TextField(
                         autofocus: true,
                         onChanged: _mudou,
                         textInputAction: TextInputAction.search,
-                        decoration: InputDecoration(hintText: 'Jogo, @usuário ou código', prefixIcon: Padding(padding: const EdgeInsets.all(12), child: Icone(Ic.buscar, cor: Cores.texto2))),
+                        decoration: InputDecoration(hintText: tr('Jogo, @usuário ou código'), prefixIcon: Padding(padding: const EdgeInsets.all(12), child: Icone(Ic.buscar, cor: Cores.texto2))),
                       ),
                     ),
                   ]),
                 ),
-                if (_texto.length >= 2) SizedBox(width: double.infinity, child: Abas(const ['Tudo', 'Jogos', 'Pessoas', 'Posts'], _aba, (n) => setState(() => _aba = n))),
+                if (_texto.length >= 2) SizedBox(width: double.infinity, child: Abas([tr('Tudo'), tr('Jogos'), tr('Pessoas'), tr('Posts')], _aba, (n) => setState(() => _aba = n))),
                 Expanded(child: _corpo()),
               ]),
             ),

@@ -4,6 +4,7 @@ import 'cartoes.dart';
 import 'comentarios.dart';
 import 'icones.dart';
 import 'imagem.dart';
+import 'lingua.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'posts.dart';
@@ -17,7 +18,7 @@ class PostTela extends StatelessWidget {
   final Post p;
 
   Future<void> _apagar(BuildContext context) async {
-    if (!await confirmar(context, 'Apagar este post?', 'Ele some para todos, com os comentários. Não dá para desfazer.', 'Apagar') || !context.mounted) return;
+    if (!await confirmar(context, tr('Apagar este post?'), tr('Ele some para todos, com os comentários. Não dá para desfazer.'), tr('Apagar')) || !context.mounted) return;
     if (await tentar(context, () => Nuvem.i.apagarPublicacao(p.id, p.midia)) && context.mounted) {
       Navigator.of(context).pop();
       Posts.i.carregar();
@@ -29,8 +30,8 @@ class PostTela extends StatelessWidget {
       : Image(
           image: ImagemNuvem(p.midia!),
           fit: BoxFit.contain,
-          semanticLabel: 'Imagem de ${p.titulo}',
-          errorBuilder: (_, __, ___) => SizedBox(height: 200, child: Center(child: Text('A imagem não abriu.', style: apagado))),
+          semanticLabel: tr('Imagem de {0}', [p.titulo]),
+          errorBuilder: (_, __, ___) => SizedBox(height: 200, child: Center(child: Text(tr('A imagem não abriu.'), style: apagado))),
         );
 
   @override
@@ -38,10 +39,10 @@ class PostTela extends StatelessWidget {
     final meu = p.autorId == Nuvem.i.usuarioId, tem = p.midia != null, largo = telaLarga(context);
     Widget mais(bool sobre) => BotaoOpcoes(sobreImagem: sobre, [
           if (meu)
-            (Ic.lixo, 'Apagar post', () => _apagar(context), true)
+            (Ic.lixo, tr('Apagar post'), () => _apagar(context), true)
           else ...[
-            (Ic.bandeira, 'Denunciar post', () => denunciar(context, 'post', p.id, 'este post'), false),
-            (Ic.bloquear, 'Bloquear @${p.autor}', () async {
+            (Ic.bandeira, tr('Denunciar post'), () => denunciar(context, 'post', p.id, tr('este post')), false),
+            (Ic.bloquear, tr('Bloquear @{0}', [p.autor]), () async {
               if (await bloquearPessoa(context, p.autorId, p.autor) && context.mounted) Navigator.of(context).pop();
             }, true),
           ],
@@ -57,7 +58,7 @@ class PostTela extends StatelessWidget {
         DecoratedBox(decoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: Cores.linha))), child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: AcoesPost(p, texto: true))),
       ]),
     );
-    if (!tem) return Pagina(nome: 'Post', largura: 680, acao: mais(false), child: Comentarios(p, cabeca: cabeca, topo: 8));
+    if (!tem) return Pagina(nome: tr('Post'), largura: 680, acao: mais(false), child: Comentarios(p, cabeca: cabeca, topo: 8));
     if (largo) {
       return Scaffold(
         body: Row(children: [
@@ -66,7 +67,7 @@ class PostTela extends StatelessWidget {
               color: Cores.claro ? Cores.cartao2 : const Color(0xFF05080F),
               child: Stack(fit: StackFit.expand, children: [
                 Padding(padding: p.video ? EdgeInsets.zero : const EdgeInsets.all(24), child: _midia(context, largo: true)),
-                Positioned(left: 18, top: 18, child: BotaoIcone(Ic.voltar, 'Voltar', sobreImagem: true, aoTocar: () => Navigator.of(context).maybePop())),
+                Positioned(left: 18, top: 18, child: BotaoIcone(Ic.voltar, tr('Voltar'), sobreImagem: true, aoTocar: () => Navigator.of(context).maybePop())),
                 Positioned(right: 18, top: 18, child: mais(true)),
               ]),
             ),
@@ -96,7 +97,7 @@ class PostTela extends StatelessWidget {
               cabeca,
             ]),
           ),
-          Positioned(left: 12, top: alto + 10, child: BotaoIcone(Ic.voltar, 'Voltar', sobreImagem: true, aoTocar: () => Navigator.of(context).maybePop())),
+          Positioned(left: 12, top: alto + 10, child: BotaoIcone(Ic.voltar, tr('Voltar'), sobreImagem: true, aoTocar: () => Navigator.of(context).maybePop())),
           Positioned(right: 12, top: alto + 10, child: mais(true)),
         ]),
       ),

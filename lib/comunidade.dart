@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'busca.dart';
 import 'cartoes.dart';
 import 'icones.dart';
+import 'lingua.dart';
 import 'novo_post.dart';
 import 'pecas.dart';
 import 'posts.dart';
@@ -33,28 +34,28 @@ class _ComunidadeState extends State<Comunidade> {
     if (l.isNotEmpty) return Mural(l);
     void novo() => novoPost(context);
     return switch (_filtro) {
-      1 => Vazio(titulo_: 'Nada de quem você segue', texto: 'Siga pessoas e o que elas publicarem aparece aqui.', acao: 'Encontrar pessoas', aoTocar: () => abrir<void>(context, const Busca())),
-      2 => Vazio(titulo_: 'Ainda não há vídeos', texto: 'Mostre um pedaço do seu jogo em vídeo.', acao: 'Publicar vídeo', aoTocar: novo),
-      3 => Vazio(titulo_: 'Ainda não há imagens', texto: 'Mostre uma imagem do que você está fazendo.', acao: 'Publicar imagem', aoTocar: novo),
-      _ => Vazio(titulo_: 'A comunidade está começando', texto: 'Seja a primeira pessoa a publicar.', acao: 'Publicar o primeiro post', aoTocar: novo),
+      1 => Vazio(titulo_: tr('Nada de quem você segue'), texto: tr('Siga pessoas e o que elas publicarem aparece aqui.'), acao: tr('Encontrar pessoas'), aoTocar: () => abrir<void>(context, const Busca())),
+      2 => Vazio(titulo_: tr('Ainda não há vídeos'), texto: tr('Mostre um pedaço do seu jogo em vídeo.'), acao: tr('Publicar vídeo'), aoTocar: novo),
+      3 => Vazio(titulo_: tr('Ainda não há imagens'), texto: tr('Mostre uma imagem do que você está fazendo.'), acao: tr('Publicar imagem'), aoTocar: novo),
+      _ => Vazio(titulo_: tr('A comunidade está começando'), texto: tr('Seja a primeira pessoa a publicar.'), acao: tr('Publicar o primeiro post'), aoTocar: novo),
     };
   }
 
   @override
   Widget build(BuildContext context) {
     final largo = telaLarga(context), m = largo ? 36.0 : 18.0;
-    final publicar = Botao('Publicar', icone: Ic.mais, altura: largo ? 48 : 54, aoTocar: () => novoPost(context));
+    final publicar = Botao(tr('Publicar'), icone: Ic.mais, altura: largo ? 48 : 54, aoTocar: () => novoPost(context));
     return Stack(children: [
       Column(children: [
         Padding(
           padding: EdgeInsets.fromLTRB(m, (largo ? 24 : 8) + MediaQuery.paddingOf(context).top, largo ? m : 8, largo ? 8 : 2),
           child: Row(children: [
-            Expanded(child: Semantics(header: true, child: Text('Comunidade', style: titulo(largo ? 32 : 25)))),
-            if (largo) ...[BotaoIcone(Ic.buscar, 'Buscar', aoTocar: () => abrir<void>(context, const Busca())), const SizedBox(width: 12), publicar] else
-              BotaoIcone(Ic.buscar, 'Buscar', aoTocar: () => abrir<void>(context, const Busca())),
+            Expanded(child: Semantics(header: true, child: Text(tr('Comunidade'), style: titulo(largo ? 32 : 25)))),
+            if (largo) ...[BotaoIcone(Ic.buscar, tr('Buscar'), aoTocar: () => abrir<void>(context, const Busca())), const SizedBox(width: 12), publicar] else
+              BotaoIcone(Ic.buscar, tr('Buscar'), aoTocar: () => abrir<void>(context, const Busca())),
           ]),
         ),
-        SizedBox(width: double.infinity, child: Abas(const ['Para você', 'Seguindo', 'Vídeos', 'Imagens'], _filtro, (n) => setState(() => _filtro = n), margem: m)),
+        SizedBox(width: double.infinity, child: Abas([tr('Para você'), tr('Seguindo'), tr('Vídeos'), tr('Imagens')], _filtro, (n) => setState(() => _filtro = n), margem: m)),
         Expanded(
           child: ListenableBuilder(
             listenable: Posts.i,

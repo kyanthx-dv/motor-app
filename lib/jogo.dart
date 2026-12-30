@@ -10,6 +10,7 @@ import 'cartoes.dart';
 import 'comentarios.dart';
 import 'icones.dart';
 import 'jogos.dart';
+import 'lingua.dart';
 import 'motor.dart';
 import 'nuvem.dart';
 import 'pacote.dart';
@@ -49,12 +50,12 @@ class _BotaoJogarState extends State<BotaoJogar> {
   }
 
   @override
-  Widget build(BuildContext context) => Botao('Jogar', icone: Ic.tocar, altura: widget.altura, sobreImagem: widget.sobreImagem, aoTocar: _jogar);
+  Widget build(BuildContext context) => Botao(tr('Jogar'), icone: Ic.tocar, altura: widget.altura, sobreImagem: widget.sobreImagem, aoTocar: _jogar);
 }
 
 Future<void> enviarConvite(BuildContext c, Jogo j) async {
   final abriu = await Motor.compartilhar(j.convite);
-  if (!abriu && c.mounted) aviso(c, 'Convite copiado. É só colar numa conversa.');
+  if (!abriu && c.mounted) aviso(c, tr('Convite copiado. É só colar numa conversa.'));
 }
 
 /// A pagina de um jogo.
@@ -96,29 +97,29 @@ class _JogoTelaState extends State<JogoTela> {
 
   Future<void> _semInternet() async {
     if (await Motor.baixado(_j.arquivo)) {
-      if (mounted) aviso(context, 'Este jogo já está no aparelho. Abre sem internet.');
+      if (mounted) aviso(context, tr('Este jogo já está no aparelho. Abre sem internet.'));
       return;
     }
     if (!mounted) return;
-    aviso(context, 'Baixando ${_j.megas}…');
+    aviso(context, tr('Baixando {0}…', [_j.megas]));
     if (await tentar(context, () => Motor.obter(_j.arquivo, (_) {})) && mounted) {
       unawaited(Jogos.i.lembrar(_j));
-      aviso(context, 'Pronto. ${_j.titulo} abre sem internet.');
+      aviso(context, tr('Pronto. {0} abre sem internet.', [_j.titulo]));
     }
   }
 
   Future<void> _apagarDados() async {
     if (!await Motor.temProgresso(_j.id)) {
-      if (mounted) aviso(context, 'Este jogo ainda não salvou nada neste aparelho.');
+      if (mounted) aviso(context, tr('Este jogo ainda não salvou nada neste aparelho.'));
       return;
     }
-    if (!mounted || !await confirmar(context, 'Apagar os dados salvos?', 'O seu progresso em ${_j.titulo}, neste aparelho, volta ao zero. Não dá para desfazer.', 'Apagar')) return;
+    if (!mounted || !await confirmar(context, tr('Apagar os dados salvos?'), tr('O seu progresso em {0}, neste aparelho, volta ao zero. Não dá para desfazer.', [_j.titulo]), tr('Apagar'))) return;
     await Motor.apagarProgresso(_j.id);
-    if (mounted) aviso(context, 'Dados apagados. O jogo começa do zero.');
+    if (mounted) aviso(context, tr('Dados apagados. O jogo começa do zero.'));
   }
 
   Future<void> _tirar() async {
-    if (!await confirmar(context, 'Apagar este jogo?', 'Ele some para todos, com os comentários e as curtidas. Não dá para desfazer.', 'Apagar') || !mounted) return;
+    if (!await confirmar(context, tr('Apagar este jogo?'), tr('Ele some para todos, com os comentários e as curtidas. Não dá para desfazer.'), tr('Apagar')) || !mounted) return;
     if (await tentar(context, () => Nuvem.i.apagarJogo(_j.id, _j.arquivo, _j.midia)) && mounted) {
       Navigator.of(context).pop();
       unawaited(Jogos.i.esquecer(_j.id));
@@ -127,11 +128,11 @@ class _JogoTelaState extends State<JogoTela> {
   }
 
   Future<void> _noAr(bool liga) async {
-    if (!liga && !await confirmar(context, 'Tirar do ar?', 'Ninguém consegue abrir nem baixar o jogo. As curtidas, os comentários e o código ficam, e você pode voltar a pôr no ar quando quiser.', 'Tirar do ar')) return;
+    if (!liga && !await confirmar(context, tr('Tirar do ar?'), tr('Ninguém consegue abrir nem baixar o jogo. As curtidas, os comentários e o código ficam, e você pode voltar a pôr no ar quando quiser.'), tr('Tirar do ar'))) return;
     if (!mounted || !await tentar(context, () => Nuvem.i.mudarJogo(_j.id, noAr: liga))) return;
     unawaited(Jogos.i.carregar());
     await _atualizar();
-    if (mounted) aviso(context, liga ? 'O jogo está no ar outra vez.' : 'O jogo saiu do ar.');
+    if (mounted) aviso(context, liga ? tr('O jogo está no ar outra vez.') : tr('O jogo saiu do ar.'));
   }
 
   void _opcoes() {
@@ -141,25 +142,25 @@ class _JogoTelaState extends State<JogoTela> {
             f();
           });
       return Column(children: [
-        if (_meu) o(Ic.lapis, 'Mudar ou enviar versão nova', () => abrir<void>(context, Publicar(jogo: _j)).then((_) => _atualizar())),
-        o(Ic.elo, 'Copiar o código', () {
+        if (_meu) o(Ic.lapis, tr('Mudar ou enviar versão nova'), () => abrir<void>(context, Publicar(jogo: _j)).then((_) => _atualizar())),
+        o(Ic.elo, tr('Copiar o código'), () {
           Clipboard.setData(ClipboardData(text: _j.codigo));
-          aviso(context, 'Código ${_j.codigo} copiado.');
+          aviso(context, tr('Código {0} copiado.', [_j.codigo]));
         }, valor: _j.codigo),
-        o(Ic.baixar, 'Jogar sem internet', _semInternet, valor: _j.megas),
-        if (_j.modelo) o(Ic.cubo, 'Usar como modelo', () => usarModelo(context, _j)),
-        o(Ic.lixo, 'Apagar dados salvos', _apagarDados),
+        o(Ic.baixar, tr('Jogar sem internet'), _semInternet, valor: _j.megas),
+        if (_j.modelo) o(Ic.cubo, tr('Usar como modelo'), () => usarModelo(context, _j)),
+        o(Ic.lixo, tr('Apagar dados salvos'), _apagarDados),
         if (_meu) ...[
-          if (!_j.retirado) o(_j.noAr ? Ic.olhoFechado : Ic.olho, _j.noAr ? 'Tirar do ar' : 'Pôr no ar outra vez', () => _noAr(!_j.noAr)),
-          o(Ic.fechar, 'Apagar o jogo', _tirar, perigo: true),
+          if (!_j.retirado) o(_j.noAr ? Ic.olhoFechado : Ic.olho, _j.noAr ? tr('Tirar do ar') : tr('Pôr no ar outra vez'), () => _noAr(!_j.noAr)),
+          o(Ic.fechar, tr('Apagar o jogo'), _tirar, perigo: true),
         ] else ...[
-          o(Ic.bloquear, 'Bloquear @${_j.autor}', () async {
+          o(Ic.bloquear, tr('Bloquear @{0}', [_j.autor]), () async {
             if (await bloquearPessoa(context, _j.autorId, _j.autor) && mounted) {
               unawaited(Jogos.i.carregar());
               Navigator.of(context).pop();
             }
           }),
-          o(Ic.bandeira, 'Denunciar', () => denunciar(context, 'jogo', _j.id, 'este jogo'), perigo: true),
+          o(Ic.bandeira, tr('Denunciar'), () => denunciar(context, 'jogo', _j.id, tr('este jogo')), perigo: true),
         ],
       ]);
     });
@@ -196,7 +197,7 @@ class _JogoTelaState extends State<JogoTela> {
             Expanded(
               child: Toque(
                 aoTocar: () => abrirPerfil(context, _j.autor),
-                nome: 'Perfil de @${_j.autor}',
+                nome: tr('Perfil de @{0}', [_j.autor]),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [Foto(_j.autor, Posts.i.fotoDe(_j.autor), tamanho: 30), const SizedBox(width: 9), Flexible(child: Text('@${_j.autor}', overflow: TextOverflow.ellipsis, style: forte))]),
               ),
             ),
@@ -204,27 +205,27 @@ class _JogoTelaState extends State<JogoTela> {
             BotaoSeguir(id: _j.autorId, usuario: _j.autor, altura: 40),
           ]),
           const SizedBox(height: 10),
-          Text('${_j.jogadas == 1 ? '1 pessoa jogou' : '${curto(_j.jogadas)} jogaram'}, ${_j.visitas == 1 ? '1 visita' : '${curto(_j.visitas)} visitas'}', style: apagado),
+          Text('${_j.jogadas == 1 ? tr('1 pessoa jogou') : tr('{0} jogaram', [curto(_j.jogadas)])}, ${_j.visitas == 1 ? tr('1 visita') : tr('{0} visitas', [curto(_j.visitas)])}', style: apagado),
           const SizedBox(height: 18),
           if (_saiu || _j.retirado)
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(14)),
-              child: Row(children: [const Icone(Ic.aviso, cor: Cores.ambar), const SizedBox(width: 12), Expanded(child: Text(_j.retirado ? 'Este jogo foi retirado pela moderação.' : 'Este jogo já não está na Veyra.'))]),
+              child: Row(children: [const Icone(Ic.aviso, cor: Cores.ambar), const SizedBox(width: 12), Expanded(child: Text(_j.retirado ? tr('Este jogo foi retirado pela moderação.') : tr('Este jogo já não está na Veyra.')))]),
             )
           else ...[
-            if (!_j.noAr) Padding(padding: const EdgeInsets.only(bottom: 14), child: Row(children: [const Icone(Ic.olhoFechado, cor: Cores.ambar), const SizedBox(width: 12), const Expanded(child: Text('Fora do ar. Só você consegue abrir.'))])),
+            if (!_j.noAr) Padding(padding: const EdgeInsets.only(bottom: 14), child: Row(children: [const Icone(Ic.olhoFechado, cor: Cores.ambar), const SizedBox(width: 12), Expanded(child: Text(tr('Fora do ar. Só você consegue abrir.')))])),
             BotaoJogar(_j, key: ValueKey(_j.arquivo), aoVoltar: _atualizar),
-            if (_j.modelo) ...[const SizedBox(height: 12), Botao('Usar este modelo', icone: Ic.cubo, principal: false, aoTocar: () => usarModelo(context, _j))],
+            if (_j.modelo) ...[const SizedBox(height: 12), Botao(tr('Usar este modelo'), icone: Ic.cubo, principal: false, aoTocar: () => usarModelo(context, _j))],
           ],
           const SizedBox(height: 12),
           ListenableBuilder(
             listenable: Posts.i,
             builder: (_, __) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              _acao(Ic.coracao, curto(_j.curtidas), _j.curti ? 'Descurtir, ${_j.curtidas}' : 'Curtir, ${_j.curtidas}', () => curtir(context, _j), ligado: _j.curti),
-              _acao(Ic.guardar, _j.guardei ? 'Guardado' : 'Guardar', _j.guardei ? 'Tirar dos guardados' : 'Guardar', () => guardar(context, _j), ligado: _j.guardei),
-              _acao(Ic.comentar, curto(_j.comentarios), '${_j.comentarios} comentários', null),
-              _acao(Ic.compartilhar, 'Enviar', 'Enviar o jogo a alguém', () => enviarConvite(context, _j)),
+              _acao(Ic.coracao, curto(_j.curtidas), _j.curti ? tr('Descurtir, {0}', [_j.curtidas]) : tr('Curtir, {0}', [_j.curtidas]), () => curtir(context, _j), ligado: _j.curti),
+              _acao(Ic.guardar, _j.guardei ? tr('Guardado') : tr('Guardar'), _j.guardei ? tr('Tirar dos guardados') : tr('Guardar'), () => guardar(context, _j), ligado: _j.guardei),
+              _acao(Ic.comentar, curto(_j.comentarios), tr('{0} comentários', [_j.comentarios]), null),
+              _acao(Ic.compartilhar, tr('Enviar'), tr('Enviar o jogo a alguém'), () => enviarConvite(context, _j)),
             ]),
           ),
           if (_j.texto.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: SelectableText(_j.texto, style: const TextStyle(fontSize: 16, height: 1.5))),
@@ -234,25 +235,25 @@ class _JogoTelaState extends State<JogoTela> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(14)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('O que há de novo', style: titulo(17)),
-                Text('Versão ${_j.versao}, ${haQuanto(_j.atualizado)}', style: TextStyle(fontSize: 14, color: Cores.texto2)),
+                Text(tr('O que há de novo'), style: titulo(17)),
+                Text(tr('Versão {0}, {1}', [_j.versao, haQuanto(_j.atualizado)]), style: TextStyle(fontSize: 14, color: Cores.texto2)),
                 const SizedBox(height: 8),
                 SelectableText(_j.novidades, style: const TextStyle(height: 1.45)),
               ]),
             ),
           if (_j.base != null) ...[const SizedBox(height: 18), _Origem(_j)],
           const SizedBox(height: 20),
-          _dado('Funciona em', 'PC e celular, ${_j.vertical ? 'em pé' : 'deitado'}'),
-          _dado('Tamanho', _j.megas),
-          _dado('Versão', '${_j.versao}, ${haQuanto(_j.atualizado)}'),
+          _dado(tr('Funciona em'), tr('PC e celular, {0}', [_j.vertical ? tr('em pé') : tr('deitado')])),
+          _dado(tr('Tamanho'), _j.megas),
+          _dado(tr('Versão'), '${_j.versao}, ${haQuanto(_j.atualizado)}'),
         ]),
       );
 
   @override
   Widget build(BuildContext context) {
     final largo = telaLarga(context), alto = MediaQuery.paddingOf(context).top;
-    final voltar = BotaoIcone(Ic.voltar, 'Voltar', sobreImagem: true, aoTocar: () => Navigator.of(context).maybePop());
-    final mais = BotaoIcone(Ic.pontos, 'Mais opções', sobreImagem: true, aoTocar: _opcoes);
+    final voltar = BotaoIcone(Ic.voltar, tr('Voltar'), sobreImagem: true, aoTocar: () => Navigator.of(context).maybePop());
+    final mais = BotaoIcone(Ic.pontos, tr('Mais opções'), sobreImagem: true, aoTocar: _opcoes);
     if (largo) {
       return Scaffold(
         body: Row(children: [
@@ -303,7 +304,7 @@ class _Origem extends StatelessWidget {
           : () => tentar(context, () async {
                 final b = await Jogos.i.porId(j.base!);
                 if (!context.mounted) return;
-                b == null ? aviso(context, 'Este modelo já não está na Veyra.') : abrirJogo(context, b);
+                b == null ? aviso(context, tr('Este modelo já não está na Veyra.')) : abrirJogo(context, b);
               }),
       child: Container(
         padding: const EdgeInsets.all(14),
@@ -313,8 +314,8 @@ class _Origem extends StatelessWidget {
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Feito a partir de', style: TextStyle(fontSize: 14, color: Cores.texto2)),
-              Text(sabe ? '${j.baseTitulo}${j.baseAutor == null ? '' : ', de @${j.baseAutor}'}' : 'Um modelo que já não está na Veyra', style: forte),
+              Text(tr('Feito a partir de'), style: TextStyle(fontSize: 14, color: Cores.texto2)),
+              Text(sabe ? '${j.baseTitulo}${j.baseAutor == null ? '' : tr(', de @{0}', [j.baseAutor])}' : tr('Um modelo que já não está na Veyra'), style: forte),
             ]),
           ),
           if (sabe) Icone(Ic.seta, tamanho: 20, cor: Cores.texto2),
@@ -327,24 +328,24 @@ class _Origem extends StatelessWidget {
 /// No PC faz uma pasta de projeto para o editor abrir. No celular nao ha editor: guarda o modelo para depois.
 Future<void> usarModelo(BuildContext c, Jogo j) async {
   if (!Platform.isWindows) {
-    if (!comConta(c, 'guardar modelos')) return;
+    if (!comConta(c, tr('guardar modelos'))) return;
     if (!j.guardei && !await tentar(c, () => Posts.i.guardar(j))) return;
-    if (c.mounted) aviso(c, 'Guardado no seu perfil. O jogo faz-se no PC: abra lá a Veyra e toque em Usar este modelo.');
+    if (c.mounted) aviso(c, tr('Guardado no seu perfil. O jogo faz-se no PC: abra lá a Veyra e toque em Usar este modelo.'));
     return;
   }
   final ok = await folha<bool>(
     c,
-    'Usar ${j.titulo}',
+    tr('Usar {0}', [j.titulo]),
     (d) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('A Veyra cria uma pasta de projeto para você abrir no editor e mudar o que quiser.\n\nO nome de @${j.autor} aparece no seu jogo. Ele pode ser publicado na Veyra, mas não exportado em APK ou .exe.', style: const TextStyle(height: 1.45)),
+      Text(tr('A Veyra cria uma pasta de projeto para você abrir no editor e mudar o que quiser.\n\nO nome de @{0} aparece no seu jogo. Ele pode ser publicado na Veyra, mas não exportado em APK ou .exe.', [j.autor]), style: const TextStyle(height: 1.45)),
       const SizedBox(height: 18),
-      Botao('Escolher onde guardar', aoTocar: () => Navigator.pop(d, true)),
+      Botao(tr('Escolher onde guardar'), aoTocar: () => Navigator.pop(d, true)),
     ]),
   );
   if (ok != true || !c.mounted) return;
-  final onde = await getDirectoryPath(confirmButtonText: 'Guardar aqui');
+  final onde = await getDirectoryPath(confirmButtonText: tr('Guardar aqui'));
   if (onde == null || !c.mounted) return;
-  aviso(c, 'Preparando o projeto…');
+  aviso(c, tr('Preparando o projeto…'));
   String? pasta;
   final deu = await tentar(c, () async {
     final f = await Motor.obter(j.arquivo, (_) {});
@@ -355,16 +356,16 @@ Future<void> usarModelo(BuildContext c, Jogo j) async {
     } on ErroPacote catch (e) {
       throw ErroNuvem(e.msg);
     } on FileSystemException {
-      throw ErroNuvem('Não deu para gravar nessa pasta. Escolha outra.');
+      throw ErroNuvem(tr('Não deu para gravar nessa pasta. Escolha outra.'));
     }
   });
   if (deu && c.mounted) {
     await showDialog<void>(
       context: c,
       builder: (d) => AlertDialog(
-        title: Text('Projeto pronto', style: titulo(20)),
-        content: Text('No editor da Veyra, escolha Abrir projeto e aponte para:\n\n$pasta'),
-        actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('Certo'))],
+        title: Text(tr('Projeto pronto'), style: titulo(20)),
+        content: Text(tr('No editor da Veyra, escolha Abrir projeto e aponte para:\n\n{0}', [pasta])),
+        actions: [TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Certo')))],
       ),
     );
   }
@@ -374,7 +375,7 @@ Future<void> usarModelo(BuildContext c, Jogo j) async {
 String nomeDePasta(String t) {
   final n = t.replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim().replaceAll(RegExp(r'[. ]+$'), '');
   final reservado = RegExp(r'^(con|prn|aux|nul|com\d|lpt\d)$', caseSensitive: false).hasMatch(n);
-  return n.isEmpty || reservado ? 'Jogo $n'.trim() : n;
+  return n.isEmpty || reservado ? tr('Jogo {0}', [n]).trim() : n;
 }
 
 // ------------------------------------------------------------------ cartoes e listas
@@ -389,7 +390,7 @@ class CartaoJogo extends StatelessWidget {
         aoTocar: () => abrirJogo(context, j),
         sobe: true,
         raio: 14,
-        nome: 'Jogo ${j.titulo}, de @${j.autor}',
+        nome: tr('Jogo {0}, de @{1}', [j.titulo, j.autor]),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           ClipRRect(borderRadius: BorderRadius.circular(14), child: AspectRatio(aspectRatio: 16 / 9.4, child: CapaPost(j))),
           const SizedBox(height: 9),
@@ -419,7 +420,7 @@ class LinhaJogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Toque(
         aoTocar: () => abrirJogo(context, j),
-        nome: 'Jogo ${j.titulo}, de @${j.autor}',
+        nome: tr('Jogo {0}, de @{1}', [j.titulo, j.autor]),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 9),
           child: Row(children: [
@@ -429,7 +430,7 @@ class LinhaJogo extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(j.titulo, maxLines: 1, overflow: TextOverflow.ellipsis, style: titulo(17)),
                 if (j.texto.isNotEmpty) Text(j.texto.replaceAll('\n', ' '), maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text('@${j.autor}, ${usos ? (j.usos == 1 ? '1 uso' : '${curto(j.usos)} usos') : (j.jogadas == 1 ? '1 pessoa jogou' : '${curto(j.jogadas)} jogaram')}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
+                Text('@${j.autor}, ${usos ? (j.usos == 1 ? tr('1 uso') : tr('{0} usos', [curto(j.usos)])) : (j.jogadas == 1 ? tr('1 pessoa jogou') : tr('{0} jogaram', [curto(j.jogadas)]))}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
               ]),
             ),
           ]),
@@ -475,12 +476,12 @@ class _ListaJogosState extends State<ListaJogos> {
   Widget build(BuildContext context) {
     final l = _l;
     return Pagina(
-      nome: widget.modelos ? 'Modelos' : 'Jogos',
+      nome: widget.modelos ? tr('Modelos') : tr('Jogos'),
       largura: widget.modelos ? 760 : 1200,
       child: Column(children: [
         SizedBox(
           width: double.infinity,
-          child: Abas(widget.modelos ? const ['Mais usados', 'Novos'] : const ['Novos', 'Mais jogados'], _aba, (n) {
+          child: Abas(widget.modelos ? [tr('Mais usados'), tr('Novos')] : [tr('Novos'), tr('Mais jogados')], _aba, (n) {
             _aba = n;
             _ler();
           }),
@@ -491,7 +492,7 @@ class _ListaJogosState extends State<ListaJogos> {
               : l == null
                   ? const Align(alignment: Alignment.topCenter, child: Carregando())
                   : l.isEmpty
-                      ? Vazio(titulo_: widget.modelos ? 'Ainda não há modelos' : 'Ainda não há jogos', texto: widget.modelos ? 'Um jogo aparece aqui quando quem o fez deixa usá-lo como modelo.' : 'O primeiro pode ser o seu.')
+                      ? Vazio(titulo_: widget.modelos ? tr('Ainda não há modelos') : tr('Ainda não há jogos'), texto: widget.modelos ? tr('Um jogo aparece aqui quando quem o fez deixa usá-lo como modelo.') : tr('O primeiro pode ser o seu.'))
                       : ListView(padding: const EdgeInsets.fromLTRB(18, 16, 18, 32), children: [if (widget.modelos) for (final j in l) LinhaJogo(j, usos: true) else GradeJogos(l)]),
         ),
       ]),

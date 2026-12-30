@@ -8,13 +8,14 @@ import 'cartoes.dart';
 import 'criar.dart';
 import 'desenhos.dart';
 import 'icones.dart';
+import 'lingua.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'posts.dart';
 import 'tema.dart';
 
 void novoPost(BuildContext c, {File? arquivo, String? titulo}) {
-  if (comConta(c, 'publicar')) abrir<void>(c, NovoPost(arquivo: arquivo, titulo: titulo));
+  if (comConta(c, tr('publicar'))) abrir<void>(c, NovoPost(arquivo: arquivo, titulo: titulo));
 }
 
 class NovoPost extends StatefulWidget {
@@ -48,7 +49,7 @@ class _NovoPostState extends State<NovoPost> {
         _video = video;
       });
     } on Exception {
-      if (mounted) aviso(context, 'Não deu para abrir esse arquivo.');
+      if (mounted) aviso(context, tr('Não deu para abrir esse arquivo.'));
     }
   }
 
@@ -64,7 +65,7 @@ class _NovoPostState extends State<NovoPost> {
         if (_titulo.text.isEmpty) _titulo.text = d.nome;
       });
     } catch (_) {
-      if (mounted) aviso(context, 'Não deu para usar este desenho.');
+      if (mounted) aviso(context, tr('Não deu para usar este desenho.'));
     }
   }
 
@@ -82,7 +83,7 @@ class _NovoPostState extends State<NovoPost> {
   }
 
   Future<void> _publicar() async {
-    if (_titulo.text.trim().isEmpty) return aviso(context, 'Dê um título ao post.');
+    if (_titulo.text.trim().isEmpty) return aviso(context, tr('Dê um título ao post.'));
     setState(() => _enviando = true);
     final deu = await tentar(context, () async {
       final url = _arquivo == null ? null : await Nuvem.i.enviarMidia(_arquivo!);
@@ -100,19 +101,19 @@ class _NovoPostState extends State<NovoPost> {
   Widget build(BuildContext context) => PopScope(
         canPop: !_enviando,
         child: Pagina(
-          nome: 'Novo post',
+          nome: tr('Novo post'),
           largura: 620,
-          acao: Botao('Publicar', aoTocar: _publicar, ocupado: _enviando, altura: 42),
+          acao: Botao(tr('Publicar'), aoTocar: _publicar, ocupado: _enviando, altura: 42),
           rodape: DecoratedBox(
             decoration: BoxDecoration(border: Border(top: BorderSide(color: Cores.linha))),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
               child: Row(children: [
-                Expanded(child: Botao('Imagem', compacto: true, principal: false, icone: Ic.imagem, aoTocar: _enviando ? null : () => _escolher(false))),
+                Expanded(child: Botao(tr('Imagem'), compacto: true, principal: false, icone: Ic.imagem, aoTocar: _enviando ? null : () => _escolher(false))),
                 const SizedBox(width: 10),
-                Expanded(child: Botao('Vídeo', compacto: true, principal: false, icone: Ic.videos, aoTocar: _enviando ? null : () => _escolher(true))),
+                Expanded(child: Botao(tr('Vídeo'), compacto: true, principal: false, icone: Ic.videos, aoTocar: _enviando ? null : () => _escolher(true))),
                 const SizedBox(width: 10),
-                Expanded(child: Botao('Desenho', compacto: true, principal: false, icone: Ic.lapis, aoTocar: _enviando ? null : _desenho)),
+                Expanded(child: Botao(tr('Desenho'), compacto: true, principal: false, icone: Ic.lapis, aoTocar: _enviando ? null : _desenho)),
               ]),
             ),
           ),
@@ -129,21 +130,21 @@ class _NovoPostState extends State<NovoPost> {
                       constraints: const BoxConstraints(minHeight: 160, maxHeight: 340),
                       child: _video
                           ? Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [const SizedBox(height: 54), Icone(Ic.videos, tamanho: 42, cor: Cores.menta), const SizedBox(height: 10), Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 50), child: Text(_arquivo!.uri.pathSegments.last, maxLines: 1, overflow: TextOverflow.ellipsis, style: apagado))])
-                          : Image.file(_arquivo!, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Center(child: Text('Não deu para mostrar esta imagem.', style: apagado))),
+                          : Image.file(_arquivo!, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Center(child: Text(tr('Não deu para mostrar esta imagem.'), style: apagado))),
                     ),
                   ),
-                  Positioned(right: 10, top: 10, child: BotaoIcone(Ic.fechar, 'Tirar o arquivo', sobreImagem: true, aoTocar: _enviando ? null : () => setState(() => _arquivo = null))),
+                  Positioned(right: 10, top: 10, child: BotaoIcone(Ic.fechar, tr('Tirar o arquivo'), sobreImagem: true, aoTocar: _enviando ? null : () => setState(() => _arquivo = null))),
                 ]),
               ),
-            const Text('Título', style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(tr('Título'), style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 7),
             TextField(controller: _titulo, maxLength: 80, textCapitalization: TextCapitalization.sentences),
             const SizedBox(height: 8),
-            const Text('Texto (opcional)', style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(tr('Texto (opcional)'), style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 7),
-            TextField(controller: _texto, maxLength: 2000, minLines: 5, maxLines: 12, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(hintText: 'Conte como fez')),
+            TextField(controller: _texto, maxLength: 2000, minLines: 5, maxLines: 12, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(hintText: tr('Conte como fez'))),
             const SizedBox(height: 8),
-            Text('Todos podem ver o que você publica. Imagens e vídeos até 50 MB.', style: TextStyle(fontSize: 14, color: Cores.texto2)),
+            Text(tr('Todos podem ver o que você publica. Imagens e vídeos até 50 MB.'), style: TextStyle(fontSize: 14, color: Cores.texto2)),
           ]),
         ),
       );

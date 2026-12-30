@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'cartoes.dart';
 import 'icones.dart';
+import 'lingua.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'posts.dart';
@@ -72,7 +73,7 @@ class _ComentariosState extends State<Comentarios> {
 
   Future<void> _enviar() async {
     final t = _campo.text.trim();
-    if (t.isEmpty || _enviando || !comConta(context, 'comentar')) return;
+    if (t.isEmpty || _enviando || !comConta(context, tr('comentar'))) return;
     final a = _alvo;
     final raiz = a == null ? null : _lista.firstWhere((c) => c == a || c.respostas.contains(a));
     final texto = a != null && a != raiz ? '@${a.autor} $t' : t;
@@ -95,7 +96,7 @@ class _ComentariosState extends State<Comentarios> {
   /// Apaga quem escreveu ou o dono do post ou do jogo.
   Future<void> _apagar(_Comentario c) async {
     final leva = c.respostas.length;
-    if (!await confirmar(context, 'Apagar este comentário?', leva == 0 ? 'Não dá para desfazer.' : 'As respostas a ele ($leva) também somem. Não dá para desfazer.', 'Apagar') || !mounted) return;
+    if (!await confirmar(context, tr('Apagar este comentário?'), leva == 0 ? tr('Não dá para desfazer.') : tr('As respostas a ele ({0}) também somem. Não dá para desfazer.', [leva]), tr('Apagar')) || !mounted) return;
     if (!await tentar(context, () => Nuvem.i.apagarComentario(c.id)) || !mounted) return;
     setState(() {
       _lista.remove(c);
@@ -116,7 +117,7 @@ class _ComentariosState extends State<Comentarios> {
   Widget _linha(_Comentario c, {bool resposta = false}) => Padding(
         padding: EdgeInsets.fromLTRB(widget.margem + (resposta ? 46 : 0), 14, widget.margem, 0),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Toque(aoTocar: () => abrirPerfil(context, c.autor), nome: 'Perfil de @${c.autor}', child: Foto(c.autor, Posts.i.fotoDe(c.autor), tamanho: resposta ? 30 : 36)),
+          Toque(aoTocar: () => abrirPerfil(context, c.autor), nome: tr('Perfil de @{0}', [c.autor]), child: Foto(c.autor, Posts.i.fotoDe(c.autor), tamanho: resposta ? 30 : 36)),
           const SizedBox(width: 11),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -124,18 +125,18 @@ class _ComentariosState extends State<Comentarios> {
                 if (c.autor == widget.p.autor)
                   WidgetSpan(
                     alignment: PlaceholderAlignment.middle,
-                    child: Container(margin: const EdgeInsets.only(right: 8), padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1), decoration: BoxDecoration(color: Cores.mentaFundo, borderRadius: BorderRadius.circular(6)), child: Text('Autor', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Cores.menta))),
+                    child: Container(margin: const EdgeInsets.only(right: 8), padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1), decoration: BoxDecoration(color: Cores.mentaFundo, borderRadius: BorderRadius.circular(6)), child: Text(tr('Autor'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Cores.menta))),
                   ),
                 TextSpan(text: haQuanto(c.quando), style: TextStyle(fontWeight: FontWeight.w400, fontSize: 13, color: Cores.texto2)),
               ])),
               Text(c.texto, style: const TextStyle(height: 1.4)),
               Wrap(children: [
-                _acao('Responder', 'Responder a @${c.autor}', () {
+                _acao(tr('Responder'), tr('Responder a @{0}', [c.autor]), () {
                   setState(() => _alvo = c);
                   _foco.requestFocus();
                 }),
-                if (c.meu || widget.p.autorId == Nuvem.i.usuarioId) _acao('Apagar', 'Apagar o comentário de @${c.autor}', () => _apagar(c)),
-                if (!c.meu) _acao('Denunciar', 'Denunciar o comentário de @${c.autor}', () => denunciar(context, 'comentario', c.id, 'este comentário')),
+                if (c.meu || widget.p.autorId == Nuvem.i.usuarioId) _acao(tr('Apagar'), tr('Apagar o comentário de @{0}', [c.autor]), () => _apagar(c)),
+                if (!c.meu) _acao(tr('Denunciar'), tr('Denunciar o comentário de @{0}', [c.autor]), () => denunciar(context, 'comentario', c.id, tr('este comentário'))),
               ]),
             ]),
           ),
@@ -149,13 +150,13 @@ class _ComentariosState extends State<Comentarios> {
       Expanded(
         child: ListView(padding: EdgeInsets.only(top: widget.topo, bottom: 24), children: [
           if (widget.cabeca != null) widget.cabeca!,
-          Padding(padding: EdgeInsets.symmetric(horizontal: widget.margem), child: Text('Comentários', style: titulo(19))),
+          Padding(padding: EdgeInsets.symmetric(horizontal: widget.margem), child: Text(tr('Comentários'), style: titulo(19))),
           if (_carregando)
             const Carregando()
           else if (_erro != null)
             Falhou(_erro!, deNovo: _carregar)
           else if (_lista.isEmpty)
-            Padding(padding: EdgeInsets.symmetric(vertical: 20, horizontal: widget.margem), child: Text('Ninguém comentou ainda.', style: apagado))
+            Padding(padding: EdgeInsets.symmetric(vertical: 20, horizontal: widget.margem), child: Text(tr('Ninguém comentou ainda.'), style: apagado))
           else
             for (final c in _lista) ...[_linha(c), for (final r in c.respostas) _linha(r, resposta: true)],
         ]),
@@ -167,16 +168,16 @@ class _ComentariosState extends State<Comentarios> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (_alvo != null)
               Row(children: [
-                Expanded(child: Text('Respondendo a @${_alvo!.autor}', style: apagado)),
-                BotaoIcone(Ic.fechar, 'Cancelar resposta', aoTocar: () => setState(() => _alvo = null)),
+                Expanded(child: Text(tr('Respondendo a @{0}', [_alvo!.autor]), style: apagado)),
+                BotaoIcone(Ic.fechar, tr('Cancelar resposta'), aoTocar: () => setState(() => _alvo = null)),
               ]),
             Row(children: [
               if (eu != null) ...[Foto(eu, Posts.i.fotoDe(eu), tamanho: 36), const SizedBox(width: 10)],
-              Expanded(child: TextField(controller: _campo, focusNode: _foco, maxLength: 500, minLines: 1, maxLines: 4, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(hintText: 'Escreva um comentário', counterText: ''))),
+              Expanded(child: TextField(controller: _campo, focusNode: _foco, maxLength: 500, minLines: 1, maxLines: 4, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(hintText: tr('Escreva um comentário'), counterText: ''))),
               const SizedBox(width: 10),
               Semantics(
                 button: true,
-                label: 'Enviar comentário',
+                label: tr('Enviar comentário'),
                 child: Toque(
                   aoTocar: _enviando ? null : _enviar,
                   child: Container(

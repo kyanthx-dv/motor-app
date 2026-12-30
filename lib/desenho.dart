@@ -15,6 +15,7 @@ import 'criar.dart';
 import 'desenho_nucleo.dart';
 import 'desenhos.dart';
 import 'icones.dart';
+import 'lingua.dart';
 import 'paletas.dart';
 import 'pecas.dart';
 import 'registro.dart';
@@ -134,11 +135,11 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
       final sim = await showDialog<bool>(
         context: context,
         builder: (x) => AlertDialog(
-          title: Text('Não deu para guardar', style: titulo(20)),
-          content: const Text('Pode faltar espaço no aparelho. Se sair agora, perde o que mudou.'),
+          title: Text(tr('Não deu para guardar'), style: titulo(20)),
+          content: Text(tr('Pode faltar espaço no aparelho. Se sair agora, perde o que mudou.')),
           actions: [
-            TextButton(style: TextButton.styleFrom(foregroundColor: Cores.erro), onPressed: () => Navigator.pop(x, true), child: const Text('Sair assim')),
-            TextButton(onPressed: () => Navigator.pop(x, false), child: const Text('Ficar')),
+            TextButton(style: TextButton.styleFrom(foregroundColor: Cores.erro), onPressed: () => Navigator.pop(x, true), child: Text(tr('Sair assim'))),
+            TextButton(onPressed: () => Navigator.pop(x, false), child: Text(tr('Ficar'))),
           ],
         ),
       );
@@ -397,7 +398,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
 
   bool _podePintar() {
     if (d.cam.visivel) return true;
-    aviso(context, 'Esta camada está escondida.');
+    aviso(context, tr('Esta camada está escondida.'));
     return false;
   }
 
@@ -568,7 +569,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
   void _copiar() {
     if (d.sel == null) return;
     _copiado = d.copiar().$1;
-    aviso(context, 'Copiado.');
+    aviso(context, tr('Copiado.'));
     setState(() {});
   }
 
@@ -595,12 +596,12 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
   Future<void> _exportar() async {
     final vezes = d.suave ? 1 : await showDialog<int>(
       context: context,
-      builder: (c) => SimpleDialog(title: Text('Guardar como PNG', style: titulo(20)), children: [
+      builder: (c) => SimpleDialog(title: Text(tr('Guardar como PNG'), style: titulo(20)), children: [
         for (final v in {1, 4, 8, 16, d.vezesPara(2048)}.where((v) => v * max(d.l, d.a) <= 4096))
           SimpleDialogOption(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 13),
             onPressed: () => Navigator.pop(c, v),
-            child: Row(children: [Expanded(child: Text(v == 1 ? 'Tamanho real' : '$v vezes maior', style: const TextStyle(fontWeight: FontWeight.w700))), Text('${d.l * v} × ${d.a * v}', style: apagado)]),
+            child: Row(children: [Expanded(child: Text(v == 1 ? tr('Tamanho real') : tr('{0} vezes maior', [v]), style: const TextStyle(fontWeight: FontWeight.w700))), Text('${d.l * v} × ${d.a * v}', style: apagado)]),
           ),
       ]),
     );
@@ -610,20 +611,20 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
       final b = await pngDe(d, vezes: vezes);
       if (Platform.isAndroid || Platform.isIOS) {
         if (!await Gal.hasAccess(toAlbum: true) && !await Gal.requestAccess(toAlbum: true)) {
-          if (mounted) aviso(context, 'Sem permissão para guardar na galeria.');
+          if (mounted) aviso(context, tr('Sem permissão para guardar na galeria.'));
           return;
         }
         await Gal.putImageBytes(b, album: 'Veyra', name: nome);
-        if (mounted) aviso(context, 'Guardado na galeria, no álbum Veyra.');
+        if (mounted) aviso(context, tr('Guardado na galeria, no álbum Veyra.'));
       } else {
         final onde = await getSaveLocation(suggestedName: '$nome.png', acceptedTypeGroups: const [XTypeGroup(label: 'PNG', extensions: ['png'])]);
         if (onde == null) return;
         await File(onde.path.toLowerCase().endsWith('.png') ? onde.path : '${onde.path}.png').writeAsBytes(b);
-        if (mounted) aviso(context, 'PNG guardado.');
+        if (mounted) aviso(context, tr('PNG guardado.'));
       }
     } catch (e) {
       Registro.erro('Exportar PNG: $e');
-      if (mounted) aviso(context, 'Não deu para guardar o PNG.');
+      if (mounted) aviso(context, tr('Não deu para guardar o PNG.'));
     }
   }
 
@@ -634,15 +635,15 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
       context: context,
       builder: (x) => StatefulBuilder(
         builder: (x, mudar) => AlertDialog(
-          title: Text('Nome e tipo', style: titulo(20)),
+          title: Text(tr('Nome e tipo'), style: titulo(20)),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             TextField(controller: c, autofocus: true, maxLength: 40, onSubmitted: (_) => Navigator.pop(x, true)),
             const SizedBox(height: 6),
             Wrap(spacing: 8, runSpacing: 8, children: [for (final t in Desenhos.tipos) _Pilula(t, tipo == t, () => mudar(() => tipo = t))]),
           ]),
           actions: [
-            TextButton(style: TextButton.styleFrom(foregroundColor: Cores.texto2), onPressed: () => Navigator.pop(x, false), child: const Text('Cancelar')),
-            TextButton(onPressed: () => Navigator.pop(x, true), child: const Text('Guardar')),
+            TextButton(style: TextButton.styleFrom(foregroundColor: Cores.texto2), onPressed: () => Navigator.pop(x, false), child: Text(tr('Cancelar'))),
+            TextButton(onPressed: () => Navigator.pop(x, true), child: Text(tr('Guardar'))),
           ],
         ),
       ),
@@ -662,11 +663,11 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
     final sim = await showDialog<bool>(
       context: context,
       builder: (x) => AlertDialog(
-        title: Text('Apagar "${d.nome}"?', style: titulo(20)),
-        content: const Text('Não dá para desfazer.'),
+        title: Text(tr('Apagar "{0}"?', [d.nome]), style: titulo(20)),
+        content: Text(tr('Não dá para desfazer.')),
         actions: [
-          TextButton(style: TextButton.styleFrom(foregroundColor: Cores.texto2), onPressed: () => Navigator.pop(x, false), child: const Text('Cancelar')),
-          TextButton(style: TextButton.styleFrom(foregroundColor: Cores.erro), onPressed: () => Navigator.pop(x, true), child: const Text('Apagar')),
+          TextButton(style: TextButton.styleFrom(foregroundColor: Cores.texto2), onPressed: () => Navigator.pop(x, false), child: Text(tr('Cancelar'))),
+          TextButton(style: TextButton.styleFrom(foregroundColor: Cores.erro), onPressed: () => Navigator.pop(x, true), child: Text(tr('Apagar'))),
         ],
       ),
     );
@@ -692,28 +693,28 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
           ]),
         );
     return PopupMenuButton<VoidCallback>(
-      tooltip: 'Mais opções',
+      tooltip: tr('Mais opções'),
       icon: Icone(Ic.pontos),
       color: Cores.cartao,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       onSelected: (f) => f(),
       itemBuilder: (_) => [
-        item(Ic.lapis, 'Nome e tipo', _renomear),
-        item(Ic.baixar, 'Guardar como PNG', _exportar),
-        item(Ic.comentar, 'Publicar', () => publicarDesenho(context, d)),
-        item(Ic.pessoa, 'Usar como foto de perfil', () {
-          if (comConta(context, 'trocar a foto')) usarComoFoto(context, d);
+        item(Ic.lapis, tr('Nome e tipo'), _renomear),
+        item(Ic.baixar, tr('Guardar como PNG'), _exportar),
+        item(Ic.comentar, tr('Publicar'), () => publicarDesenho(context, d)),
+        item(Ic.pessoa, tr('Usar como foto de perfil'), () {
+          if (comConta(context, tr('trocar a foto'))) usarComoFoto(context, d);
         }),
         const PopupMenuDivider(),
-        item(Ic.virarH, 'Virar para o lado', () => _transformar((p) => p.virado(deitado: true))),
-        item(Ic.virarV, 'Virar de cabeça para baixo', () => _transformar((p) => p.virado(deitado: false))),
-        item(Ic.girar, 'Girar', () => _transformar((p) => p.girado())),
+        item(Ic.virarH, tr('Virar para o lado'), () => _transformar((p) => p.virado(deitado: true))),
+        item(Ic.virarV, tr('Virar de cabeça para baixo'), () => _transformar((p) => p.virado(deitado: false))),
+        item(Ic.girar, tr('Girar'), () => _transformar((p) => p.girado())),
         const PopupMenuDivider(),
-        item(Ic.virarH, 'Espelhar os lados ao pintar', () => setState(() => _espelhoX = !_espelhoX), ligado: _espelhoX),
-        item(Ic.virarV, 'Espelhar em cima e em baixo', () => setState(() => _espelhoY = !_espelhoY), ligado: _espelhoY),
-        if (!d.suave) item(Ic.grade, 'Grade', () => setState(() => _grade = !_grade), ligado: _grade),
+        item(Ic.virarH, tr('Espelhar os lados ao pintar'), () => setState(() => _espelhoX = !_espelhoX), ligado: _espelhoX),
+        item(Ic.virarV, tr('Espelhar em cima e em baixo'), () => setState(() => _espelhoY = !_espelhoY), ligado: _espelhoY),
+        if (!d.suave) item(Ic.grade, tr('Grade'), () => setState(() => _grade = !_grade), ligado: _grade),
         const PopupMenuDivider(),
-        item(Ic.lixo, 'Apagar desenho', _apagarDesenho, cor: Cores.erro),
+        item(Ic.lixo, tr('Apagar desenho'), _apagarDesenho, cor: Cores.erro),
       ],
     );
   }
@@ -748,7 +749,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
               setState(() => _f = Ferramenta.selecionar);
             }),
         LogicalKeyboardKey.keyS: () async {
-          if (await _guardar() && mounted) aviso(context, 'Guardado.');
+          if (await _guardar() && mounted) aviso(context, tr('Guardado.'));
         },
         LogicalKeyboardKey.digit0: _caber,
       } else ...{
@@ -796,7 +797,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
               _prender();
             },
             child: Semantics(
-              label: 'Desenho ${d.nome}, ${d.l} por ${d.a}',
+              label: tr('Desenho {0}, {1} por {2}', [d.nome, d.l, d.a]),
               child: ClipRect(
                 child: RepaintBoundary(
                   child: CustomPaint(size: Size.infinite, painter: _Pintor(this)),
@@ -811,9 +812,9 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
         color: Cores.cartao,
         borderRadius: BorderRadius.circular(12),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (largo) BotaoIcone(Ic.menos, 'Afastar', aoTocar: () => _aproximar(1 / 1.4, _area.center(Offset.zero))),
+          if (largo) BotaoIcone(Ic.menos, tr('Afastar'), aoTocar: () => _aproximar(1 / 1.4, _area.center(Offset.zero))),
           Tooltip(
-            message: 'Ver o desenho todo',
+            message: tr('Ver o desenho todo'),
             child: Toque(
               aoTocar: _caber,
               child: Padding(
@@ -822,19 +823,19 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
               ),
             ),
           ),
-          if (largo) BotaoIcone(Ic.mais, 'Aproximar', aoTocar: () => _aproximar(1.4, _area.center(Offset.zero))),
+          if (largo) BotaoIcone(Ic.mais, tr('Aproximar'), aoTocar: () => _aproximar(1.4, _area.center(Offset.zero))),
         ]),
       );
 
   Widget _ferramenta(Ferramenta f, {bool largo = false}) {
     final sim = f == _f;
     return Tooltip(
-      message: largo ? '${f.nome} (${f.tecla})' : f.nome,
+      message: largo ? '${tr(f.nome)} (${f.tecla})' : tr(f.nome),
       child: Semantics(
         selected: sim,
         child: Toque(
           aoTocar: () => _escolher(f),
-          nome: f.nome,
+          nome: tr(f.nome),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
             width: largo ? 48 : null,
@@ -864,7 +865,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
 
   /// O que se pode mudar na ferramenta escolhida.
   List<Widget> _opcoes(bool largo) {
-    Widget tam([String nome = 'Tamanho']) => _desliza(nome, _tamanho.toDouble(), 1, _maxTamanho.toDouble(), '$_tamanho', (v) => _mudarTamanho(v.round()), largura: largo ? 240 : null);
+    Widget tam([String? nome]) => _desliza(nome ?? tr('Tamanho'), _tamanho.toDouble(), 1, _maxTamanho.toDouble(), '$_tamanho', (v) => _mudarTamanho(v.round()), largura: largo ? 240 : null);
     Widget icone(String ic, String nome, bool sim, VoidCallback f) => Tooltip(
           message: nome,
           child: Semantics(
@@ -877,26 +878,26 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
           ),
         );
     return switch (_f) {
-      Ferramenta.pincel || Ferramenta.borracha => [largo ? tam() : Expanded(child: tam(d.suave ? '' : 'Tamanho')), if (d.suave) _Pilula('Macio', _macio, () => setState(() => _macio = !_macio))],
-      Ferramenta.balde => [largo ? Text('Toque na área para pintar', style: apagado) : Flexible(child: Text('Toque na área para pintar', maxLines: 2, style: apagado))],
-      Ferramenta.gotas => [largo ? Text('Toque numa cor do desenho', style: apagado) : Flexible(child: Text('Toque numa cor do desenho', maxLines: 2, style: apagado))],
+      Ferramenta.pincel || Ferramenta.borracha => [largo ? tam() : Expanded(child: tam(d.suave ? '' : tr('Tamanho'))), if (d.suave) _Pilula(tr('Macio'), _macio, () => setState(() => _macio = !_macio))],
+      Ferramenta.balde => [largo ? Text(tr('Toque na área para pintar'), style: apagado) : Flexible(child: Text(tr('Toque na área para pintar'), maxLines: 2, style: apagado))],
+      Ferramenta.gotas => [largo ? Text(tr('Toque numa cor do desenho'), style: apagado) : Flexible(child: Text(tr('Toque numa cor do desenho'), maxLines: 2, style: apagado))],
       Ferramenta.formas => [
-          icone(Ic.linha, 'Linha', _forma == _Forma.linha, () => setState(() => _forma = _Forma.linha)),
-          icone(Ic.retangulo, 'Retângulo', _forma == _Forma.retangulo, () => setState(() => _forma = _Forma.retangulo)),
-          icone(Ic.elipse, 'Elipse', _forma == _Forma.elipse, () => setState(() => _forma = _Forma.elipse)),
-          if (_forma != _Forma.linha) _Pilula('Cheia', _cheia, () => setState(() => _cheia = !_cheia)),
+          icone(Ic.linha, tr('Linha'), _forma == _Forma.linha, () => setState(() => _forma = _Forma.linha)),
+          icone(Ic.retangulo, tr('Retângulo'), _forma == _Forma.retangulo, () => setState(() => _forma = _Forma.retangulo)),
+          icone(Ic.elipse, tr('Elipse'), _forma == _Forma.elipse, () => setState(() => _forma = _Forma.elipse)),
+          if (_forma != _Forma.linha) _Pilula(tr('Cheia'), _cheia, () => setState(() => _cheia = !_cheia)),
           if (_forma == _Forma.linha || !_cheia) largo ? tam() : Expanded(child: tam('')),
         ],
       Ferramenta.selecionar => [
-          icone(Ic.selecionar, 'Selecionar um retângulo', !_varinha, () => setState(() => _varinha = false)),
-          icone(Ic.varinha, 'Varinha: selecionar a mesma cor', _varinha, () => setState(() => _varinha = true)),
+          icone(Ic.selecionar, tr('Selecionar um retângulo'), !_varinha, () => setState(() => _varinha = false)),
+          icone(Ic.varinha, tr('Varinha: selecionar a mesma cor'), _varinha, () => setState(() => _varinha = true)),
           SizedBox(height: 26, child: VerticalDivider(width: 8, color: Cores.linha)),
           if (d.sel != null) ...[
-            BotaoIcone(Ic.copiar, 'Copiar', aoTocar: _copiar),
-            BotaoIcone(Ic.lixo, 'Apagar o que está selecionado', aoTocar: _apagar),
-            BotaoIcone(Ic.fechar, 'Tirar a seleção', aoTocar: _desmarcar),
+            BotaoIcone(Ic.copiar, tr('Copiar'), aoTocar: _copiar),
+            BotaoIcone(Ic.lixo, tr('Apagar o que está selecionado'), aoTocar: _apagar),
+            BotaoIcone(Ic.fechar, tr('Tirar a seleção'), aoTocar: _desmarcar),
           ],
-          if (_copiado != null) TextButton(onPressed: _colar, child: const Text('Colar')),
+          if (_copiado != null) TextButton(onPressed: _colar, child: Text(tr('Colar'))),
         ],
     };
   }
@@ -909,7 +910,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
             depois?.call();
           },
           raio: 10,
-          nome: 'Cor ${_hex(c)}',
+          nome: tr('Cor {0}', [_hex(c)]),
           child: Container(
             width: largura,
             height: altura,
@@ -946,21 +947,21 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
           Container(width: 44, height: 44, decoration: BoxDecoration(color: Color(_cor), borderRadius: BorderRadius.circular(13), border: Border.all(width: 2, color: Cores.linha))),
           const SizedBox(width: 12),
           Expanded(child: Text(_hex(_cor), maxLines: 1, overflow: TextOverflow.ellipsis, style: forte)),
-          BotaoIcone(guardada ? Ic.lixo : Ic.guardar, guardada ? 'Tirar das minhas cores' : 'Guardar nas minhas cores', aoTocar: () {
-            if (!m.alternar(_cor)) return aviso(context, 'Já tem ${MinhasCores.maximo} cores guardadas.');
+          BotaoIcone(guardada ? Ic.lixo : Ic.guardar, guardada ? tr('Tirar das minhas cores') : tr('Guardar nas minhas cores'), aoTocar: () {
+            if (!m.alternar(_cor)) return aviso(context, tr('Já tem {0} cores guardadas.', [MinhasCores.maximo]));
             mudar(() {});
           }),
           // No painel estreito do PC so cabe o icone.
           if (!forca)
-            BotaoIcone(Ic.paleta, 'Misturar uma cor', cor: _misturar ? Cores.menta : null, aoTocar: () => mudar(() => _misturar = !_misturar))
+            BotaoIcone(Ic.paleta, tr('Misturar uma cor'), cor: _misturar ? Cores.menta : null, aoTocar: () => mudar(() => _misturar = !_misturar))
           else
-            TextButton(style: TextButton.styleFrom(backgroundColor: _misturar ? Cores.mentaFundo : null), onPressed: () => mudar(() => _misturar = !_misturar), child: const Text('Misturar')),
+            TextButton(style: TextButton.styleFrom(backgroundColor: _misturar ? Cores.mentaFundo : null), onPressed: () => mudar(() => _misturar = !_misturar), child: Text(tr('Misturar'))),
         ]),
         const SizedBox(height: 12),
         if (_misturar) ...[EscolheCor(_cor, (c) => mudar(() => _cor = c)), const SizedBox(height: 14)],
-        if (forca) ...[_desliza('Força', _forca, 0.05, 1, '${(_forca * 100).round()}', (v) => mudar(() => _forca = v)), const SizedBox(height: 12)],
-        if (_nele.isNotEmpty) seis('Neste desenho', _nele),
-        if (m.recentes.isNotEmpty) seis('Usadas há pouco', m.recentes),
+        if (forca) ...[_desliza(tr('Força'), _forca, 0.05, 1, '${(_forca * 100).round()}', (v) => mudar(() => _forca = v)), const SizedBox(height: 12)],
+        if (_nele.isNotEmpty) seis(tr('Neste desenho'), _nele),
+        if (m.recentes.isNotEmpty) seis(tr('Usadas há pouco'), m.recentes),
         const SizedBox(height: 4),
         Wrap(spacing: 7, runSpacing: 7, children: [
           for (final n in [...paletas.keys, MinhasCores.aba])
@@ -983,7 +984,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
         ]),
         const SizedBox(height: 10),
         if (minhas && m.guardadas.isEmpty)
-          Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text('Escolha uma cor e toque em guardar, ao lado do código, para a ter aqui em todos os desenhos.', style: apagado))
+          Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(tr('Escolha uma cor e toque em guardar, ao lado do código, para a ter aqui em todos os desenhos.'), style: apagado))
         else
           for (var i = 0; i < m.cores.length; i += 8)
             Row(children: [for (var k = i; k < i + 8; k++) Expanded(child: k < m.cores.length ? _quadrado(m.cores[k], forca ? 42 : 34, depois: () => mudar(() {})) : const SizedBox.shrink())]),
@@ -1001,7 +1002,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
             padding: EdgeInsets.fromLTRB(18, 14, 18, 18 + baseTapada(c)),
             child: SingleChildScrollView(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-                Row(children: [Expanded(child: Text(nome, style: titulo(20))), BotaoIcone(Ic.fechar, 'Fechar', aoTocar: () => Navigator.pop(c))]),
+                Row(children: [Expanded(child: Text(nome, style: titulo(20))), BotaoIcone(Ic.fechar, tr('Fechar'), aoTocar: () => Navigator.pop(c))]),
                 const SizedBox(height: 8),
                 corpo((f) {
                   setState(f);
@@ -1018,14 +1019,14 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
         builder: (context, versao, _) {
           void acao(void Function() f) => _fazer(f);
           void nova() {
-            if (d.camadas.length >= d.maxCamadas) return aviso(context, 'O máximo são ${d.maxCamadas} camadas.');
+            if (d.camadas.length >= d.maxCamadas) return aviso(context, tr('O máximo são {0} camadas.', [d.maxCamadas]));
             acao(d.novaCamada);
           }
 
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             Row(children: [
-              Expanded(child: titulado ? Text('Camadas', style: titulo(18)) : Text('A de cima tapa as de baixo.', style: apagado)),
-              BotaoIcone(Ic.mais, 'Nova camada', aoTocar: nova),
+              Expanded(child: titulado ? Text(tr('Camadas'), style: titulo(18)) : Text(tr('A de cima tapa as de baixo.'), style: apagado)),
+              BotaoIcone(Ic.mais, tr('Nova camada'), aoTocar: nova),
             ]),
             for (var i = d.camadas.length - 1; i >= 0; i--)
               Semantics(
@@ -1040,7 +1041,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
                       ClipRRect(borderRadius: BorderRadius.circular(8), child: ColoredBox(color: const Color(0xFFE3E8EF), child: CustomPaint(size: const Size.square(42), painter: _MiniCamada(d.camadas[i].px, d.l, d.a)))),
                       const SizedBox(width: 12),
                       Expanded(child: Text(d.camadas[i].nome, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: d.camadas[i].visivel ? null : Cores.texto2))),
-                      BotaoIcone(d.camadas[i].visivel ? Ic.olho : Ic.olhoFechado, d.camadas[i].visivel ? 'Esconder' : 'Mostrar', cor: d.camadas[i].visivel ? null : Cores.texto2, aoTocar: () => acao(() {
+                      BotaoIcone(d.camadas[i].visivel ? Ic.olho : Ic.olhoFechado, d.camadas[i].visivel ? tr('Esconder') : tr('Mostrar'), cor: d.camadas[i].visivel ? null : Cores.texto2, aoTocar: () => acao(() {
                         d.marcar();
                         d.mudarCamada(i, visivel: !d.camadas[i].visivel);
                       })),
@@ -1049,14 +1050,14 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
                 ),
               ),
             const SizedBox(height: 6),
-            _desliza('Opacidade', d.cam.opacidade, 0, 1, '${(d.cam.opacidade * 100).round()}', (v) => acao(() => d.mudarCamada(d.atual, opacidade: v)), antes: d.marcar),
+            _desliza(tr('Opacidade'), d.cam.opacidade, 0, 1, '${(d.cam.opacidade * 100).round()}', (v) => acao(() => d.mudarCamada(d.atual, opacidade: v)), antes: d.marcar),
             const SizedBox(height: 4),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              BotaoIcone(Ic.cima, 'Subir a camada', aoTocar: d.atual == d.camadas.length - 1 ? null : () => acao(() => d.moverCamada(1)), cor: d.atual == d.camadas.length - 1 ? Cores.linha : null),
-              BotaoIcone(Ic.baixo, 'Descer a camada', aoTocar: d.atual == 0 ? null : () => acao(() => d.moverCamada(-1)), cor: d.atual == 0 ? Cores.linha : null),
-              BotaoIcone(Ic.copiar, 'Duplicar a camada', aoTocar: d.camadas.length >= d.maxCamadas ? null : () => acao(d.duplicarCamada), cor: d.camadas.length >= d.maxCamadas ? Cores.linha : null),
-              BotaoIcone(Ic.juntar, 'Juntar com a de baixo', aoTocar: d.atual == 0 ? null : () => acao(d.juntarComABaixo), cor: d.atual == 0 ? Cores.linha : null),
-              BotaoIcone(Ic.lixo, 'Apagar a camada', aoTocar: d.camadas.length < 2 ? null : () => acao(d.apagarCamada), cor: d.camadas.length < 2 ? Cores.linha : null),
+              BotaoIcone(Ic.cima, tr('Subir a camada'), aoTocar: d.atual == d.camadas.length - 1 ? null : () => acao(() => d.moverCamada(1)), cor: d.atual == d.camadas.length - 1 ? Cores.linha : null),
+              BotaoIcone(Ic.baixo, tr('Descer a camada'), aoTocar: d.atual == 0 ? null : () => acao(() => d.moverCamada(-1)), cor: d.atual == 0 ? Cores.linha : null),
+              BotaoIcone(Ic.copiar, tr('Duplicar a camada'), aoTocar: d.camadas.length >= d.maxCamadas ? null : () => acao(d.duplicarCamada), cor: d.camadas.length >= d.maxCamadas ? Cores.linha : null),
+              BotaoIcone(Ic.juntar, tr('Juntar com a de baixo'), aoTocar: d.atual == 0 ? null : () => acao(d.juntarComABaixo), cor: d.atual == 0 ? Cores.linha : null),
+              BotaoIcone(Ic.lixo, tr('Apagar a camada'), aoTocar: d.camadas.length < 2 ? null : () => acao(d.apagarCamada), cor: d.camadas.length < 2 ? Cores.linha : null),
             ]),
           ]);
         },
@@ -1065,8 +1066,8 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
   Widget _voltas() => ValueListenableBuilder(
         valueListenable: _feito,
         builder: (_, __, ___) => Row(mainAxisSize: MainAxisSize.min, children: [
-          BotaoIcone(Ic.desfazer, 'Desfazer', aoTocar: d.podeDesfazer ? _desfazer : null, cor: d.podeDesfazer ? null : Cores.texto2.withValues(alpha: 0.5)),
-          BotaoIcone(Ic.refazer, 'Refazer', aoTocar: d.podeRefazer ? _refazer : null, cor: d.podeRefazer ? null : Cores.texto2.withValues(alpha: 0.5)),
+          BotaoIcone(Ic.desfazer, tr('Desfazer'), aoTocar: d.podeDesfazer ? _desfazer : null, cor: d.podeDesfazer ? null : Cores.texto2.withValues(alpha: 0.5)),
+          BotaoIcone(Ic.refazer, tr('Refazer'), aoTocar: d.podeRefazer ? _refazer : null, cor: d.podeRefazer ? null : Cores.texto2.withValues(alpha: 0.5)),
         ]),
       );
 
@@ -1098,11 +1099,11 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
           child: Row(children: [
-            BotaoIcone(Ic.voltar, 'Voltar', aoTocar: _sair),
+            BotaoIcone(Ic.voltar, tr('Voltar'), aoTocar: _sair),
             _voltas(),
-            BotaoIcone(Ic.camadas, 'Camadas', aoTocar: () => _folha('Camadas', (_) => _camadas(titulado: false))),
+            BotaoIcone(Ic.camadas, tr('Camadas'), aoTocar: () => _folha(tr('Camadas'), (_) => _camadas(titulado: false))),
             _menu(),
-            Expanded(child: Align(alignment: Alignment.centerRight, child: Botao('Guardar', altura: 42, compacto: true, aoTocar: _sair))),
+            Expanded(child: Align(alignment: Alignment.centerRight, child: Botao(tr('Guardar'), altura: 42, compacto: true, aoTocar: _sair))),
           ]),
         ),
         Expanded(
@@ -1124,7 +1125,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
                   ? ListView.separated(scrollDirection: Axis.horizontal, itemCount: _opcoes(false).length, separatorBuilder: (_, __) => const SizedBox(width: 6), itemBuilder: (_, i) => Center(child: _opcoes(false)[i]))
                   : _f == Ferramenta.formas
                   ? Row(children: [for (final (i, w) in _opcoes(false).indexed) ...[if (i > 0) const SizedBox(width: 6), w]])
-                  : Row(children: [SizedBox(width: 84, child: Text(_f.nome, style: forte)), ..._opcoes(false)]),
+                  : Row(children: [SizedBox(width: 84, child: Text(tr(_f.nome), style: forte)), ..._opcoes(false)]),
             ),
             const SizedBox(height: 8),
             SizedBox(
@@ -1133,10 +1134,10 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
                 Toque(
                   aoTocar: () {
                     _verCores();
-                    _folha('Cores', (mudar) => _escolheCor(mudar, forca: true));
+                    _folha(tr('Cores'), (mudar) => _escolheCor(mudar, forca: true));
                   },
                   raio: 15,
-                  nome: 'Escolher outra cor',
+                  nome: tr('Escolher outra cor'),
                   child: Container(width: 52, height: 52, decoration: BoxDecoration(color: Color(_cor), borderRadius: BorderRadius.circular(15), border: Border.all(width: 3, color: Cores.texto2))),
                 ),
                 const SizedBox(width: 12),
@@ -1159,7 +1160,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Cores.linha))),
           child: Row(children: [
-            BotaoIcone(Ic.voltar, 'Voltar', aoTocar: _sair),
+            BotaoIcone(Ic.voltar, tr('Voltar'), aoTocar: _sair),
             const SizedBox(width: 6),
             ConstrainedBox(constraints: const BoxConstraints(maxWidth: 250), child: _nome()),
             const SizedBox(width: 10),
@@ -1170,21 +1171,21 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(children: [
-                  Text(_f.nome, style: forte),
+                  Text(tr(_f.nome), style: forte),
                   const SizedBox(width: 18),
                   for (final w in _opcoes(true)) ...[w, const SizedBox(width: 8)],
                   if (const {Ferramenta.pincel, Ferramenta.balde, Ferramenta.formas}.contains(_f)) ...[
                     const SizedBox(width: 12),
-                    _desliza('Força', _forca, 0.05, 1, '${(_forca * 100).round()}', (v) => setState(() => _forca = v), largura: 230),
+                    _desliza(tr('Força'), _forca, 0.05, 1, '${(_forca * 100).round()}', (v) => setState(() => _forca = v), largura: 230),
                   ],
                 ]),
               ),
             ),
             _menu(),
             const SizedBox(width: 6),
-            Botao('Exportar', principal: false, altura: 42, aoTocar: _exportar),
+            Botao(tr('Exportar'), principal: false, altura: 42, aoTocar: _exportar),
             const SizedBox(width: 10),
-            Botao('Guardar', altura: 42, aoTocar: _sair),
+            Botao(tr('Guardar'), altura: 42, aoTocar: _sair),
           ]),
         ),
         Expanded(
@@ -1205,7 +1206,7 @@ class _EditorDesenhoState extends State<EditorDesenho> with WidgetsBindingObserv
               width: 292,
               decoration: BoxDecoration(border: Border(left: BorderSide(color: Cores.linha))),
               child: ListView(padding: const EdgeInsets.all(16), children: [
-                Text('Cores', style: titulo(18)),
+                Text(tr('Cores'), style: titulo(18)),
                 const SizedBox(height: 10),
                 ValueListenableBuilder(valueListenable: _feito, builder: (_, __, ___) => _escolheCor(setState, forca: false)),
                 const SizedBox(height: 20),
@@ -1307,7 +1308,7 @@ class _Pilula extends StatelessWidget {
             height: 40,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(color: sim ? Cores.mentaFundo : Cores.cartao2, borderRadius: BorderRadius.circular(10)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [Text(nome, style: TextStyle(fontWeight: FontWeight.w700, color: sim ? Cores.menta : Cores.texto))]),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [Text(tr(nome), style: TextStyle(fontWeight: FontWeight.w700, color: sim ? Cores.menta : Cores.texto))]),
           ),
         ),
       );
@@ -1365,9 +1366,9 @@ class _EscolheCorState extends State<EscolheCor> {
 
   @override
   Widget build(BuildContext context) => Column(children: [
-        _arrasta(150, _QuadroCor(_c), (x, y) => _por(_c.withSaturation(x).withValue(1 - y)), 'Força e brilho da cor'),
+        _arrasta(150, _QuadroCor(_c), (x, y) => _por(_c.withSaturation(x).withValue(1 - y)), tr('Força e brilho da cor')),
         const SizedBox(height: 12),
-        _arrasta(26, _BarraTom(_c.hue), (x, _) => _por(_c.withHue(min(359.9, x * 360))), 'Tom da cor'),
+        _arrasta(26, _BarraTom(_c.hue), (x, _) => _por(_c.withHue(min(359.9, x * 360))), tr('Tom da cor')),
         const SizedBox(height: 12),
         Row(children: [
           Container(width: 46, height: 46, decoration: BoxDecoration(color: Color(widget.cor), borderRadius: BorderRadius.circular(12), border: Border.all(color: Cores.linha))),

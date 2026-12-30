@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'config.dart';
 import 'icones.dart';
+import 'lingua.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'tema.dart';
@@ -51,16 +52,16 @@ class Textos extends StatelessWidget {
         largura: 680,
         child: ListView(padding: const EdgeInsets.fromLTRB(18, 10, 18, 40), children: [
           for (final (t, x) in partes) ...[
-            Semantics(header: true, child: Text(t, style: titulo(18))),
-            Padding(padding: const EdgeInsets.only(top: 4, bottom: 20), child: SelectableText(x, style: TextStyle(fontSize: 16, height: 1.5, color: Cores.texto2))),
+            Semantics(header: true, child: Text(tr(t), style: titulo(18))),
+            Padding(padding: const EdgeInsets.only(top: 4, bottom: 20), child: SelectableText(tr(x), style: TextStyle(fontSize: 16, height: 1.5, color: Cores.texto2))),
           ],
-          Text('Versão de 30/12/2026', style: apagado.copyWith(fontSize: 14)),
+          Text(tr('Versão de 30/12/2026'), style: apagado.copyWith(fontSize: 14)),
         ]),
       );
 }
 
-void verTermos(BuildContext c) => abrir<void>(c, const Textos('Termos de uso', termos));
-void verPrivacidade(BuildContext c) => abrir<void>(c, const Textos('Privacidade', privacidade));
+void verTermos(BuildContext c) => abrir<void>(c, Textos(tr('Termos de uso'), termos));
+void verPrivacidade(BuildContext c) => abrir<void>(c, Textos(tr('Privacidade'), privacidade));
 
 /// As duas ligacoes para os textos completos.
 class LerTextos extends StatelessWidget {
@@ -68,8 +69,8 @@ class LerTextos extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Wrap(alignment: WrapAlignment.center, children: [
-        TextButton(onPressed: () => verTermos(context), child: const Text('Termos de uso')),
-        TextButton(onPressed: () => verPrivacidade(context), child: const Text('Privacidade')),
+        TextButton(onPressed: () => verTermos(context), child: Text(tr('Termos de uso'))),
+        TextButton(onPressed: () => verPrivacidade(context), child: Text(tr('Privacidade'))),
       ]);
 }
 
@@ -101,11 +102,11 @@ class _RegrasState extends State<Regras> {
           padding: const EdgeInsets.only(bottom: 18),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SizedBox(width: 34, child: Text('${i + 1}', style: titulo(22).copyWith(color: Cores.menta))),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: forte.copyWith(fontSize: 16.5)), const SizedBox(height: 2), Text(x, style: TextStyle(height: 1.4, color: Cores.texto2))])),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(tr(t), style: forte.copyWith(fontSize: 16.5)), const SizedBox(height: 2), Text(tr(x), style: TextStyle(height: 1.4, color: Cores.texto2))])),
           ]),
         ),
     ];
-    if (!widget.aceitar) return Pagina(nome: 'Regras da Veyra', largura: 680, child: ListView(padding: const EdgeInsets.fromLTRB(18, 14, 18, 40), children: [...lista, const LerTextos()]));
+    if (!widget.aceitar) return Pagina(nome: tr('Regras da Veyra'), largura: 680, child: ListView(padding: const EdgeInsets.fromLTRB(18, 14, 18, 40), children: [...lista, const LerTextos()]));
     return PopScope(
       canPop: false,
       child: Scaffold(
@@ -116,8 +117,8 @@ class _RegrasState extends State<Regras> {
               child: Column(children: [
                 Expanded(
                   child: ListView(padding: const EdgeInsets.fromLTRB(22, 26, 22, 8), children: [
-                    Text('Antes de começar', style: titulo(29)),
-                    Padding(padding: const EdgeInsets.only(top: 4, bottom: 22), child: Text('São 9 regras, para todos estarem bem aqui.', style: apagado.copyWith(fontSize: 16))),
+                    Text(tr('Antes de começar'), style: titulo(29)),
+                    Padding(padding: const EdgeInsets.only(top: 4, bottom: 22), child: Text(tr('São 9 regras, para todos estarem bem aqui.'), style: apagado.copyWith(fontSize: 16))),
                     ...lista,
                     const LerTextos(),
                   ]),
@@ -132,12 +133,12 @@ class _RegrasState extends State<Regras> {
                       controlAffinity: ListTileControlAffinity.leading,
                       contentPadding: EdgeInsets.zero,
                       checkColor: Cores.sobreMenta,
-                      title: const Text('Tenho 13 anos ou mais. Li e aceito as regras, os termos e a privacidade.'),
+                      title: Text(tr('Tenho 13 anos ou mais. Li e aceito as regras, os termos e a privacidade.')),
                     ),
                     const SizedBox(height: 6),
-                    Botao('Aceitar e continuar', altura: 52, ocupado: _ocupado, aoTocar: _li ? _aceitar : null),
+                    Botao(tr('Aceitar e continuar'), altura: 52, ocupado: _ocupado, aoTocar: _li ? _aceitar : null),
                     const SizedBox(height: 4),
-                    TextButton(style: TextButton.styleFrom(foregroundColor: Cores.texto2), onPressed: _ocupado ? null : () => sairDaConta(context), child: const Text('Não aceito, sair da conta')),
+                    TextButton(style: TextButton.styleFrom(foregroundColor: Cores.texto2), onPressed: _ocupado ? null : () => sairDaConta(context), child: Text(tr('Não aceito, sair da conta'))),
                   ]),
                 ),
               ]),
@@ -174,8 +175,8 @@ class LinhaMenu extends StatelessWidget {
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(nome, style: TextStyle(fontWeight: FontWeight.w700, color: cor)),
-            if (texto != null) Text(texto!, style: TextStyle(fontSize: 14, color: Cores.texto2)),
+            Text(tr(nome), style: TextStyle(fontWeight: FontWeight.w700, color: cor)),
+            if (texto != null) Text(tr(texto!), style: TextStyle(fontSize: 14, color: Cores.texto2)),
           ]),
         ),
         if (valor != null) Padding(padding: const EdgeInsets.only(left: 10), child: Text(valor!, style: TextStyle(fontSize: 14, color: Cores.texto2))),

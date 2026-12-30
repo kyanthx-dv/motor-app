@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'lingua.dart';
 import 'nuvem.dart';
 import 'registro.dart';
 
@@ -82,7 +83,7 @@ class Posts extends ChangeNotifier {
     } on ParallelWaitError<Object?, (AsyncError?, AsyncError?, AsyncError?)> catch (e) {
       if (vez != _vez) return;
       final x = (e.errors.$1 ?? e.errors.$2 ?? e.errors.$3)?.error;
-      erro = x is ErroNuvem ? x.msg : 'Algo deu errado.';
+      erro = x is ErroNuvem ? x.msg : tr('Algo deu errado.');
     } on ErroNuvem catch (e) {
       if (vez != _vez) return;
       erro = e.msg;
@@ -171,7 +172,7 @@ class Posts extends ChangeNotifier {
 
   /// Muda na hora e desfaz se o servidor recusar.
   Future<void> curtir(Post p) async {
-    if (!Nuvem.i.logado) throw ErroNuvem('Entre na sua conta para curtir.');
+    if (!Nuvem.i.logado) throw ErroNuvem(tr('Entre na sua conta para curtir.'));
     void virar() {
       p.curti = !p.curti;
       p.curtidas = (p.curtidas + (p.curti ? 1 : -1)).clamp(0, 1 << 30);

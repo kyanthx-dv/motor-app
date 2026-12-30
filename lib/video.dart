@@ -7,6 +7,7 @@ import 'package:video_player/video_player.dart';
 import 'cartoes.dart';
 import 'comentarios.dart';
 import 'icones.dart';
+import 'lingua.dart';
 import 'nuvem.dart';
 import 'novo_post.dart';
 import 'pecas.dart';
@@ -68,9 +69,9 @@ class _TocaVideoState extends State<TocaVideo> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('Este vídeo não toca aqui.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            Text(tr('Este vídeo não toca aqui.'), textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
             const SizedBox(height: 14),
-            Botao('Ver no navegador', principal: false, icone: Ic.abrir, aoTocar: () => launchUrl(Uri.parse(widget.url), mode: LaunchMode.externalApplication)),
+            Botao(tr('Ver no navegador'), principal: false, icone: Ic.abrir, aoTocar: () => launchUrl(Uri.parse(widget.url), mode: LaunchMode.externalApplication)),
           ]),
         ),
       );
@@ -84,7 +85,7 @@ class _TocaVideoState extends State<TocaVideo> {
         return Toque(
           aoTocar: () => v.isPlaying ? c.pause() : c.play(),
           raio: 0,
-          nome: v.isPlaying ? 'Pausar' : 'Tocar',
+          nome: v.isPlaying ? tr('Pausar') : tr('Tocar'),
           child: Stack(fit: StackFit.expand, children: [
             ClipRect(child: FittedBox(fit: cobre ? BoxFit.cover : BoxFit.contain, child: SizedBox(width: v.size.width, height: v.size.height, child: VideoPlayer(c)))),
             if (!v.isPlaying)
@@ -141,8 +142,8 @@ class _VideosState extends State<Videos> {
           meio = Falhou(p.erro!, deNovo: p.carregar);
         } else if (l.isEmpty) {
           meio = _aba == 0
-              ? Vazio(titulo_: 'Nenhum vídeo de quem você segue', texto: 'Quando publicarem um vídeo, ele aparece aqui.', acao: 'Ver todos', aoTocar: () => _mudarAba(1))
-              : Vazio(titulo_: 'Ainda não há vídeos', texto: 'Mostre um pedaço do seu jogo em vídeo.', acao: 'Publicar', aoTocar: () => novoPost(context));
+              ? Vazio(titulo_: tr('Nenhum vídeo de quem você segue'), texto: tr('Quando publicarem um vídeo, ele aparece aqui.'), acao: tr('Ver todos'), aoTocar: () => _mudarAba(1))
+              : Vazio(titulo_: tr('Ainda não há vídeos'), texto: tr('Mostre um pedaço do seu jogo em vídeo.'), acao: tr('Publicar'), aoTocar: () => novoPost(context));
         } else {
           final folhas = PageView.builder(
             controller: _folhas,
@@ -173,7 +174,7 @@ class _VideosState extends State<Videos> {
                 left: 0,
                 right: 0,
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  for (final (i, n) in const ['Seguindo', 'Para você'].indexed)
+                  for (final (i, n) in [tr('Seguindo'), tr('Para você')].indexed)
                     Semantics(
                       selected: i == _aba,
                       child: Toque(
@@ -238,7 +239,7 @@ class _Folha extends StatelessWidget {
                 Flexible(
                   child: Toque(
                     aoTocar: () => abrirPerfil(context, p.autor),
-                    nome: 'Perfil de @${p.autor}',
+                    nome: tr('Perfil de @{0}', [p.autor]),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Foto(p.autor, Posts.i.fotoDe(p.autor)),
                       const SizedBox(width: 10),
@@ -250,7 +251,7 @@ class _Folha extends StatelessWidget {
                 if (p.autorId != Nuvem.i.usuarioId && !Posts.i.sigo.contains(p.autorId))
                   Toque(
                     aoTocar: () {
-                      if (comConta(context, 'seguir pessoas')) tentar(context, () => Posts.i.seguir(p.autor, p.autorId, true));
+                      if (comConta(context, tr('seguir pessoas'))) tentar(context, () => Posts.i.seguir(p.autor, p.autorId, true));
                     },
                     raio: 10,
                     child: Container(
@@ -258,7 +259,7 @@ class _Folha extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(border: Border.all(color: Colors.white, width: 1.5), borderRadius: BorderRadius.circular(10)),
-                      child: const Text('Seguir', style: TextStyle(fontWeight: FontWeight.w800, color: Colors.white)),
+                      child: Text(tr('Seguir'), style: TextStyle(fontWeight: FontWeight.w800, color: Colors.white)),
                     ),
                   ),
               ]),
@@ -274,9 +275,9 @@ class _Folha extends StatelessWidget {
             child: ListenableBuilder(
               listenable: Posts.i,
               builder: (context, _) => Column(children: [
-                lado(Ic.coracao, p.curti ? 'Descurtir' : 'Curtir', curto(p.curtidas), () => curtir(context, p), cheio: p.curti),
-                lado(Ic.comentar, 'Comentários, ${p.comentarios}', curto(p.comentarios), () => _comentarios(context)),
-                lado(Ic.guardar, p.guardei ? 'Tirar dos guardados' : 'Guardar', p.guardei ? 'Guardado' : 'Guardar', () => guardar(context, p), cheio: p.guardei),
+                lado(Ic.coracao, p.curti ? tr('Descurtir') : tr('Curtir'), curto(p.curtidas), () => curtir(context, p), cheio: p.curti),
+                lado(Ic.comentar, tr('Comentários, {0}', [p.comentarios]), curto(p.comentarios), () => _comentarios(context)),
+                lado(Ic.guardar, p.guardei ? tr('Tirar dos guardados') : tr('Guardar'), p.guardei ? tr('Guardado') : tr('Guardar'), () => guardar(context, p), cheio: p.guardei),
               ]),
             ),
           ),

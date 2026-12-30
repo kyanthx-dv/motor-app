@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'icones.dart';
 import 'imagem.dart';
+import 'lingua.dart';
 import 'nuvem.dart';
 import 'registro.dart';
 import 'tema.dart';
@@ -237,7 +238,7 @@ class Falhou extends StatelessWidget {
   final VoidCallback deNovo;
 
   @override
-  Widget build(BuildContext context) => Vazio(triste: true, titulo_: 'Não deu para carregar', texto: texto, acao: 'Tentar de novo', aoTocar: deNovo);
+  Widget build(BuildContext context) => Vazio(triste: true, titulo_: tr('Não deu para carregar'), texto: tr(texto), acao: tr('Tentar de novo'), aoTocar: deNovo);
 }
 
 /// Botao so com icone. [sobreImagem]: fundo escuro, para se ler por cima de fotos.
@@ -288,7 +289,7 @@ class Abas extends StatelessWidget {
                       constraints: const BoxConstraints(minHeight: 46),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(border: Border(bottom: BorderSide(width: 3, color: i == atual ? Cores.menta : Colors.transparent))),
-                      child: Text(n, style: TextStyle(fontWeight: FontWeight.w800, color: i == atual ? Cores.texto : Cores.texto2)),
+                      child: Text(tr(n), style: TextStyle(fontWeight: FontWeight.w800, color: i == atual ? Cores.texto : Cores.texto2)),
                     ),
                   ),
                 ),
@@ -332,7 +333,7 @@ class BotaoOpcoes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<VoidCallback>(
-        tooltip: 'Mais opções',
+        tooltip: tr('Mais opções'),
         icon: Icone(Ic.pontos, cor: sobreImagem ? Colors.white : Cores.texto),
         style: IconButton.styleFrom(backgroundColor: sobreImagem ? Cores.vidro : null),
         color: Cores.cartao,
@@ -357,7 +358,7 @@ Future<bool> confirmar(BuildContext c, String pergunta, String texto, String sim
         title: Text(pergunta, style: titulo(20)),
         content: Text(texto),
         actions: [
-          TextButton(style: TextButton.styleFrom(foregroundColor: Cores.texto2), onPressed: () => Navigator.pop(d, false), child: const Text('Cancelar')),
+          TextButton(style: TextButton.styleFrom(foregroundColor: Cores.texto2), onPressed: () => Navigator.pop(d, false), child: Text(tr('Cancelar'))),
           TextButton(style: TextButton.styleFrom(foregroundColor: Cores.erro), onPressed: () => Navigator.pop(d, true), child: Text(sim)),
         ],
       ),
@@ -372,7 +373,7 @@ Future<T?> folha<T>(BuildContext c, String nome, Widget Function(BuildContext) c
   Widget dentro(BuildContext d) => SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(18, 14, 18, 20 + baseTapada(d)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Row(children: [Expanded(child: Text(nome, style: titulo(21))), BotaoIcone(Ic.fechar, 'Fechar', aoTocar: () => Navigator.pop(d))]),
+          Row(children: [Expanded(child: Text(nome, style: titulo(21))), BotaoIcone(Ic.fechar, tr('Fechar'), aoTocar: () => Navigator.pop(d))]),
           const SizedBox(height: 8),
           corpo(d),
         ]),
@@ -390,7 +391,7 @@ Future<T?> folha<T>(BuildContext c, String nome, Widget Function(BuildContext) c
 
 void aviso(BuildContext c, String texto) => ScaffoldMessenger.of(c)
   ..hideCurrentSnackBar()
-  ..showSnackBar(SnackBar(content: Text(texto), width: telaLarga(c) ? 420 : null));
+  ..showSnackBar(SnackBar(content: Text(tr(texto)), width: telaLarga(c) ? 420 : null));
 
 /// Faz uma acao na nuvem; se falhar, mostra o motivo. Devolve true se deu certo.
 Future<bool> tentar(BuildContext context, Future<void> Function() acao) async {
@@ -406,17 +407,17 @@ Future<bool> tentar(BuildContext context, Future<void> Function() acao) async {
 
 String haQuanto(DateTime d) {
   final t = DateTime.now().difference(d);
-  if (t.inMinutes < 1) return 'agora';
-  if (t.inMinutes < 60) return 'há ${t.inMinutes} min';
-  if (t.inHours < 24) return 'há ${t.inHours} h';
-  if (t.inDays == 1) return 'ontem';
-  if (t.inDays < 30) return 'há ${t.inDays} dias';
+  if (t.inMinutes < 1) return tr('agora');
+  if (t.inMinutes < 60) return tr('há {0} min', [t.inMinutes]);
+  if (t.inHours < 24) return tr('há {0} h', [t.inHours]);
+  if (t.inDays == 1) return tr('ontem');
+  if (t.inDays < 30) return tr('há {0} dias', [t.inDays]);
   final l = d.toLocal();
   return '${l.day.toString().padLeft(2, '0')}/${l.month.toString().padLeft(2, '0')}/${l.year}';
 }
 
 /// 1234 -> 1,2 mil
-String curto(int n) => n < 1000 ? '$n' : (n < 1000000 ? '${(n / 1000).toStringAsFixed(n < 10000 ? 1 : 0).replaceAll('.', ',').replaceAll(',0', '')} mil' : '${(n / 1000000).toStringAsFixed(1).replaceAll('.', ',')} mi');
+String curto(int n) => n < 1000 ? '$n' : (n < 1000000 ? tr('{0} mil', [(n / 1000).toStringAsFixed(n < 10000 ? 1 : 0).decimal.replaceAll(',0', '')]) : tr('{0} mi', [(n / 1000000).toStringAsFixed(1).decimal]));
 
 /// Abre uma tela com um desvanecer curto, igual no PC e no celular.
 Future<T?> abrir<T>(BuildContext c, Widget tela) => Navigator.of(c).push<T>(PageRouteBuilder<T>(
@@ -448,7 +449,7 @@ class Pagina extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 10, 12, 6),
                   child: Row(children: [
-                    BotaoIcone(Ic.voltar, 'Voltar', aoTocar: () => Navigator.of(context).maybePop()),
+                    BotaoIcone(Ic.voltar, tr('Voltar'), aoTocar: () => Navigator.of(context).maybePop()),
                     const SizedBox(width: 6),
                     Expanded(child: Text(nome, maxLines: 1, overflow: TextOverflow.ellipsis, style: titulo(23))),
                     if (acao != null) acao!,

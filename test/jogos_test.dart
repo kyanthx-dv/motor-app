@@ -12,13 +12,27 @@ import 'package:veyra/carregar_jogo.dart';
 import 'package:veyra/casca.dart';
 import 'package:veyra/jogo.dart';
 import 'package:veyra/jogos.dart';
+import 'package:veyra/config.dart';
+import 'package:veyra/criar.dart';
+import 'package:veyra/desenho.dart';
+import 'package:veyra/desenho_nucleo.dart';
+import 'package:veyra/entrar.dart';
+import 'package:veyra/lingua.dart';
+import 'package:veyra/linguas/en.dart';
+import 'package:veyra/linguas/es.dart';
 import 'package:veyra/main.dart';
 import 'package:veyra/motor.dart';
 import 'package:veyra/nuvem.dart';
 import 'package:veyra/pacote.dart';
 import 'package:veyra/pecas.dart';
+import 'package:veyra/novo_post.dart';
+import 'package:veyra/perfil.dart';
+import 'package:veyra/post.dart';
 import 'package:veyra/posts.dart';
+import 'package:veyra/prefs.dart';
+import 'package:veyra/privacidade.dart';
 import 'package:veyra/publicar.dart';
+import 'package:veyra/regras.dart';
 
 import 'servidor.dart';
 
@@ -261,6 +275,42 @@ void main() {
       expect(abriu, isFalse); // cancelado: o jogo nao salta para a frente
       expect(t.takeException(), isNull);
     });
+  }
+
+  for (final lg in ['en', 'es']) {
+    for (final (nome, tam) in [('pc', pc), ('celular', cel)]) {
+      testWidgets('nada fica em portugues, e tudo cabe ($lg, $nome)', (t) async {
+        Prefs.i.lingua = lg;
+        porLingua(lg, lg);
+        addTearDown(() {
+          Prefs.i.lingua = 'pt';
+          porLingua('pt', 'pt');
+        });
+        s.posts = [Servidor.post('p1', Servidor.nia, 'nia', 'Zzz', texto: 'Zzz', curtidas: 2, comentarios: 1)];
+        s.comentarios = [
+          {'id': 'c1', 'pai': null, 'autor': Servidor.eu, 'texto': 'Zzz', 'criado_em': DateTime.now().toIso8601String(), 'perfis': {'usuario': 'kyan'}},
+        ];
+        Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+        final mapa = lg == 'en' ? en : es;
+        final telas = <Widget>[
+          for (var a = 0; a < 7; a++) Casca(aba: a),
+          for (var a = 0; a < 5; a++) Config(parte: a),
+          const Config(), const Busca(), const Avisos(), const MeusJogos(), const Regras(aceitar: true), const SeusDados(), const Entrar(), const Entrar(criar: true), const NovoDesenho(), const NovoPost(), const PerfilTela('nia'), //
+          JogoTela(Jogo(s.jogos[1])), Publicar(jogo: Jogo(s.jogos[2])), const Publicar(), const ListaJogos(modelos: true), PostTela(Post(s.posts.first)), Textos('x', privacidade), EditorDesenho(Documento('Zzz', 16, 16), 'z'),
+        ];
+        final restos = <String>{};
+        for (final w in telas) {
+          await t.pumpWidget(const SizedBox());
+          await tela(t, w, tam);
+          expect(t.takeException(), isNull, reason: '$w');
+          for (final x in t.widgetList<Text>(find.byType(Text, skipOffstage: false))) {
+            final v = x.data;
+            if (v != null && mapa.containsKey(v) && mapa[v] != v && !mapa.containsValue(v)) restos.add('$w: $v');
+          }
+        }
+        expect(restos, isEmpty);
+      });
+    }
   }
 
   test('publicar envia o arquivo com o nome da soma, e um limite cheio explica-se', () async {

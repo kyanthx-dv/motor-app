@@ -20,6 +20,7 @@ import 'package:veyra/desenhos.dart';
 import 'package:veyra/entrar.dart';
 import 'package:veyra/jogo.dart';
 import 'package:veyra/jogos.dart';
+import 'package:veyra/lingua.dart';
 import 'package:veyra/main.dart';
 import 'package:veyra/menu_app.dart';
 import 'package:veyra/motor.dart';
@@ -222,6 +223,18 @@ void main() {
     Cores.tema = Prefs.i.tema = Tema.claro;
     await foto(t, 'desenho_claro', EditorDesenho(monstro(), 'm0'));
     Cores.tema = Prefs.i.tema = Tema.noite;
+    for (final lg in ['en', 'es']) {
+      Prefs.i.lingua = lg;
+      porLingua(lg, lg);
+      await foto(t, 'inicio_$lg', const Casca(), hora: Prefs.i.paisagem);
+      await foto(t, 'jogo_$lg', JogoTela(Jogo(s.jogos.first)));
+      await foto(t, 'publicar_$lg', Publicar(rascunho: rasc));
+      await foto(t, 'menu_$lg', const _Folha());
+      await foto(t, 'config_$lg', const Config());
+      await foto(t, 'perfil_$lg', const Casca(aba: Casca.perfil));
+    }
+    Prefs.i.lingua = 'pt';
+    porLingua('pt', 'pt');
     s.posts = [];
     s.jogos = [];
     Jogos.i.limpar();

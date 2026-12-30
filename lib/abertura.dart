@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'casca.dart';
 import 'entrar.dart';
+import 'lingua.dart';
 import 'nuvem.dart';
 import 'paisagem.dart';
 import 'pecas.dart';
@@ -106,7 +107,7 @@ class _AberturaState extends State<Abertura> with SingleTickerProviderStateMixin
                             ),
                         ]),
                       ),
-                      Opacity(opacity: _entre(800, 1200), child: const Text('crie · jogue · compartilhe', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, shadows: sombra))),
+                      Opacity(opacity: _entre(800, 1200), child: Text(tr('crie · jogue · compartilhe'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, shadows: sombra))),
                     ]),
                   ),
                   Positioned(left: 0, right: 0, top: tam.height * 0.37, child: Center(child: voo)),
@@ -114,7 +115,7 @@ class _AberturaState extends State<Abertura> with SingleTickerProviderStateMixin
                     left: 0,
                     right: 0,
                     bottom: tam.height * 0.022,
-                    child: Opacity(opacity: 0.65 + 0.35 * cos(_c.value * 3 * 2 * pi), child: const Text('Carregando…', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
+                    child: Opacity(opacity: 0.65 + 0.35 * cos(_c.value * 3 * 2 * pi), child: Text(tr('Carregando…'), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
                   ),
                 ]),
                 child: Voo(largura: min(tam.width * 0.48, tam.height * 0.29)),

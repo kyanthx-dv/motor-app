@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'lingua.dart';
 import 'nuvem.dart';
 import 'posts.dart';
 import 'registro.dart';
@@ -47,8 +48,8 @@ class Jogo extends Post {
   final DateTime? jogado;
 
   /// Um so ponto de entrada: todo o jogo tem codigo, e a busca da app abre-o.
-  String get convite => 'Jogue $titulo na Veyra! Na app, toque em Buscar e escreva o código $codigo';
-  String get megas => '${(tamanho / 1048576).toStringAsFixed(1).replaceAll('.', ',')} MB';
+  String get convite => tr('Jogue {0} na Veyra! Na app, toque em Buscar e escreva o código {1}', [titulo, codigo]);
+  String get megas => '${(tamanho / 1048576).toStringAsFixed(1).decimal} MB';
 }
 
 /// Os jogos do Inicio e os que joguei neste aparelho.

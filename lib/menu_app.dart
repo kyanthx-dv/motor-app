@@ -5,6 +5,7 @@ import 'cartoes.dart';
 import 'config.dart';
 import 'criar.dart';
 import 'icones.dart';
+import 'lingua.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'perfil.dart';
@@ -18,7 +19,7 @@ import 'tema.dart';
 Future<void> abrirMenu(BuildContext c) => showGeneralDialog<void>(
       context: c,
       barrierDismissible: true,
-      barrierLabel: 'Fechar o menu',
+      barrierLabel: tr('Fechar o menu'),
       barrierColor: const Color(0x99000000),
       transitionDuration: Duration(milliseconds: semMovimento(c) ? 0 : 240),
       transitionBuilder: (_, a, __, filho) => SlideTransition(position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic)), child: filho),
@@ -42,7 +43,7 @@ class _Menu extends StatelessWidget {
     Widget quadro(String icone, String nome, void Function(BuildContext) f, {int ponto = 0}) => Toque(
           aoTocar: () => ir(f),
           raio: 16,
-          nome: ponto == 0 ? nome : '$nome, $ponto por ler',
+          nome: ponto == 0 ? nome : tr('{0}, {1} por ler', [nome, ponto]),
           child: ExcludeSemantics(
             child: Container(
               constraints: const BoxConstraints(minHeight: 88),
@@ -72,27 +73,27 @@ class _Menu extends StatelessWidget {
           child: ListView(padding: const EdgeInsets.fromLTRB(18, 10, 18, 20), children: [
             Row(children: [
               if (u != null) ...[Foto(u, Posts.i.fotoDe(u), tamanho: 40), const SizedBox(width: 12)],
-              Expanded(child: Text(u == null ? 'Menu' : '@$u', maxLines: 1, overflow: TextOverflow.ellipsis, style: titulo(20))),
-              BotaoIcone(Ic.fechar, 'Fechar o menu', aoTocar: () => Navigator.of(context).pop()),
+              Expanded(child: Text(u == null ? tr('Menu') : '@$u', maxLines: 1, overflow: TextOverflow.ellipsis, style: titulo(20))),
+              BotaoIcone(Ic.fechar, tr('Fechar o menu'), aoTocar: () => Navigator.of(context).pop()),
             ]),
             const SizedBox(height: 14),
             if (u != null) ...[
-              par(quadro(Ic.controle, 'Os seus jogos', meusJogos), quadro(Ic.guardar, 'Guardados', (c) => abrir<void>(c, const Guardados()))),
+              par(quadro(Ic.controle, tr('Os seus jogos'), meusJogos), quadro(Ic.guardar, tr('Guardados'), (c) => abrir<void>(c, const Guardados()))),
               const SizedBox(height: 12),
               par(
-                quadro(Ic.lapis, 'Desenhos', (c) => abrir<void>(c, const MeusDesenhos())),
-                ValueListenableBuilder<int>(valueListenable: Nuvem.i.naoLidas, builder: (_, n, __) => quadro(Ic.sino, 'Notificações', (c) => abrir<void>(c, const Avisos()), ponto: n)),
+                quadro(Ic.lapis, tr('Desenhos'), (c) => abrir<void>(c, const MeusDesenhos())),
+                ValueListenableBuilder<int>(valueListenable: Nuvem.i.naoLidas, builder: (_, n, __) => quadro(Ic.sino, tr('Notificações'), (c) => abrir<void>(c, const Avisos()), ponto: n)),
               ),
               const SizedBox(height: 16),
             ] else ...[
-              Botao('Entrar ou criar conta', aoTocar: () => ir(entrarNaConta)),
+              Botao(tr('Entrar ou criar conta'), aoTocar: () => ir(entrarNaConta)),
               const SizedBox(height: 16),
             ],
-            LinhaMenu(Ic.config, 'Configurações', margem: 2, aoTocar: () => ir((c) => abrir<void>(c, const Config()))),
-            if (u != null) LinhaMenu(Ic.escudo, 'Regras e dados', margem: 2, aoTocar: () => ir((c) => abrir<void>(c, const Config(parte: 2)))),
-            LinhaMenu(Ic.comunidade, 'Discord da Veyra', margem: 2, aoTocar: () => ir(abrirDiscord)),
-            LinhaMenu(Ic.ajuda, 'Ajuda', margem: 2, aoTocar: () => ir((c) => abrir<void>(c, const Config(parte: 4)))),
-            if (u != null) LinhaMenu(Ic.sair, 'Sair da conta', cor: Cores.erro, margem: 2, fim: const SizedBox.shrink(), aoTocar: () => ir(sairDaConta)),
+            LinhaMenu(Ic.config, tr('Configurações'), margem: 2, aoTocar: () => ir((c) => abrir<void>(c, const Config()))),
+            if (u != null) LinhaMenu(Ic.escudo, tr('Regras e dados'), margem: 2, aoTocar: () => ir((c) => abrir<void>(c, const Config(parte: 2)))),
+            LinhaMenu(Ic.comunidade, tr('Discord da Veyra'), margem: 2, aoTocar: () => ir(abrirDiscord)),
+            LinhaMenu(Ic.ajuda, tr('Ajuda'), margem: 2, aoTocar: () => ir((c) => abrir<void>(c, const Config(parte: 4)))),
+            if (u != null) LinhaMenu(Ic.sair, tr('Sair da conta'), cor: Cores.erro, margem: 2, fim: const SizedBox.shrink(), aoTocar: () => ir(sairDaConta)),
           ]),
         ),
       ),

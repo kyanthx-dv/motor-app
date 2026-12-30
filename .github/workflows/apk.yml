@@ -7,7 +7,7 @@ permissions:
   contents: read
 env:
   # O motor que vai dentro da app. Muda aqui quando houver um novo.
-  MOTOR_RUNTIME_REF: ec7389669c58dc6004289299910edbc8ac5ef9c7
+  MOTOR_RUNTIME_REF: 6f606d98220cd91f7f5ae182e7435fed394171b4
 concurrency:
   group: app-${{ github.ref }}
   cancel-in-progress: true
@@ -21,7 +21,7 @@ jobs:
         with: { channel: stable, cache: true }
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
-      - run: flutter test test/desenho_nucleo_test.dart test/pacote_test.dart test/app_test.dart test/desenho_test.dart test/jogos_test.dart
+      - run: flutter test test/desenho_nucleo_test.dart test/pacote_test.dart test/lingua_test.dart test/app_test.dart test/desenho_test.dart test/jogos_test.dart
       - name: Fotos das telas
         # As linhas IMG deixam ver as fotos pelo registro, sem baixar o artefato (como no motor-editor).
         run: |

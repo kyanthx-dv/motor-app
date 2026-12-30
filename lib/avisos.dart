@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'cartoes.dart';
 import 'jogo.dart';
 import 'jogos.dart';
+import 'lingua.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'posts.dart';
@@ -62,7 +63,7 @@ class _AvisosState extends State<Avisos> {
       if (l.any((n) => n['lida'] != true)) await Nuvem.i.marcarTodasLidas();
     } on ParallelWaitError<Object?, (AsyncError?, AsyncError?, AsyncError?)> catch (e) {
       final x = (e.errors.$1 ?? e.errors.$2 ?? e.errors.$3)?.error;
-      if (mounted && _lista == null) setState(() => _erro = x is ErroNuvem ? x.msg : 'Algo deu errado.');
+      if (mounted && _lista == null) setState(() => _erro = x is ErroNuvem ? x.msg : tr('Algo deu errado.'));
     } on ErroNuvem catch (e) {
       if (mounted && _lista == null) setState(() => _erro = e.msg);
     }
@@ -73,10 +74,10 @@ class _AvisosState extends State<Avisos> {
   static String _quem(Map<String, dynamic> n) => ((n['perfis'] as Map?)?['usuario'] as String?) ?? '?';
 
   static String _oque(Map<String, dynamic> n) => switch (n['tipo']) {
-        'curtida' => 'curtiu o seu ${n['alvo_tipo'] == 'jogo' ? 'jogo' : 'post'}',
-        'comentario' => 'comentou no seu ${n['alvo_tipo'] == 'jogo' ? 'jogo' : 'post'}',
-        'resposta' => 'respondeu ao seu comentário',
-        _ => 'começou a seguir você',
+        'curtida' => tr('curtiu o seu {0}', [n['alvo_tipo'] == 'jogo' ? tr('jogo') : tr('post')]),
+        'comentario' => tr('comentou no seu {0}', [n['alvo_tipo'] == 'jogo' ? tr('jogo') : tr('post')]),
+        'resposta' => tr('respondeu ao seu comentário'),
+        _ => tr('começou a seguir você'),
       };
 
   Future<void> _abrir(Map<String, dynamic> n) async {
@@ -84,7 +85,7 @@ class _AvisosState extends State<Avisos> {
     final jogo = n['alvo_tipo'] == 'jogo';
     if (id == null || (n['alvo_tipo'] != 'post' && !jogo)) return abrirPerfil(context, _quem(n));
     final p = _posts[id];
-    p == null ? aviso(context, jogo ? 'Esse jogo já não está na Veyra.' : 'Esse post foi apagado.') : abrirPublicacao(context, p);
+    p == null ? aviso(context, jogo ? tr('Esse jogo já não está na Veyra.') : tr('Esse post foi apagado.')) : abrirPublicacao(context, p);
   }
 
   /// Curtidas seguidas no mesmo post viram uma linha so.
@@ -103,8 +104,8 @@ class _AvisosState extends State<Avisos> {
 
   Widget _linha(Map<String, dynamic> n, int mais) {
     final q = _quem(n), p = _posts[n['alvo_id']];
-    final outros = mais == 0 ? '' : (mais == 1 ? 'e mais 1 pessoa ' : 'e mais $mais pessoas ');
-    final oque = mais > 0 ? 'curtiram o seu ${n['alvo_tipo'] == 'jogo' ? 'jogo' : 'post'}' : _oque(n);
+    final outros = mais == 0 ? '' : (mais == 1 ? tr('e mais 1 pessoa ') : tr('e mais {0} pessoas ', [mais]));
+    final oque = mais > 0 ? tr('curtiram o seu {0}', [n['alvo_tipo'] == 'jogo' ? tr('jogo') : tr('post')]) : _oque(n);
     return Toque(
       aoTocar: () => _abrir(n),
       child: Container(
@@ -126,9 +127,9 @@ class _AvisosState extends State<Avisos> {
   }
 
   Widget _corpo() {
-    if (!Nuvem.i.logado) return Vazio(titulo_: 'Entre para ver o que há de novo', texto: 'Curtidas, comentários e novos seguidores aparecem aqui.', acao: 'Entrar ou criar conta', aoTocar: () => entrarNaConta(context));
+    if (!Nuvem.i.logado) return Vazio(titulo_: tr('Entre para ver o que há de novo'), texto: tr('Curtidas, comentários e novos seguidores aparecem aqui.'), acao: tr('Entrar ou criar conta'), aoTocar: () => entrarNaConta(context));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Abas(const ['Tudo', 'Curtidas', 'Comentários', 'Seguidores'], _aba, (n) => setState(() => _aba = n)),
+      Abas([tr('Tudo'), tr('Curtidas'), tr('Comentários'), tr('Seguidores')], _aba, (n) => setState(() => _aba = n)),
       Expanded(child: _avisos()),
     ]);
   }
@@ -140,18 +141,18 @@ class _AvisosState extends State<Avisos> {
     final l = _aba == 0 ? todas : [for (final n in todas) if (_tipos[_aba].contains(n['tipo'])) n];
     if (l.isEmpty) {
       return switch (_aba) {
-        1 => const Vazio(titulo_: 'Nenhuma curtida ainda', texto: 'Quando alguém curtir um post ou jogo seu, aparece aqui.'),
-        2 => const Vazio(titulo_: 'Nenhum comentário ainda', texto: 'O que escreverem nos seus posts e jogos, e as respostas, aparece aqui.'),
-        3 => const Vazio(titulo_: 'Ninguém novo ainda', texto: 'Quem começar a seguir você aparece aqui.'),
-        _ => const Vazio(titulo_: 'Nada novo', texto: 'Curtidas, comentários e novos seguidores aparecem aqui.'),
+        1 => Vazio(titulo_: tr('Nenhuma curtida ainda'), texto: tr('Quando alguém curtir um post ou jogo seu, aparece aqui.')),
+        2 => Vazio(titulo_: tr('Nenhum comentário ainda'), texto: tr('O que escreverem nos seus posts e jogos, e as respostas, aparece aqui.')),
+        3 => Vazio(titulo_: tr('Ninguém novo ainda'), texto: tr('Quem começar a seguir você aparece aqui.')),
+        _ => Vazio(titulo_: tr('Nada novo'), texto: tr('Curtidas, comentários e novos seguidores aparecem aqui.')),
       };
     }
     final semana = DateTime.now().subtract(const Duration(days: 7));
     bool recente(Map<String, dynamic> n) => (DateTime.tryParse('${n['criado_em']}') ?? DateTime.now()).isAfter(semana);
     final partes = {
-      'Novas': [for (final n in l) if (n['lida'] != true) n],
-      'Esta semana': [for (final n in l) if (n['lida'] == true && recente(n)) n],
-      'Antes': [for (final n in l) if (n['lida'] == true && !recente(n)) n],
+      tr('Novas'): [for (final n in l) if (n['lida'] != true) n],
+      tr('Esta semana'): [for (final n in l) if (n['lida'] == true && recente(n)) n],
+      tr('Antes'): [for (final n in l) if (n['lida'] == true && !recente(n)) n],
     };
     return ListView(padding: const EdgeInsets.only(bottom: 32), children: [
       for (final e in partes.entries)
@@ -168,11 +169,11 @@ class _AvisosState extends State<Avisos> {
       return Padding(
         padding: const EdgeInsets.fromLTRB(18, 30, 36, 0),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(padding: const EdgeInsets.only(left: 18), child: Text('Notificações', style: titulo(32))),
+          Padding(padding: const EdgeInsets.only(left: 18), child: Text(tr('Notificações'), style: titulo(32))),
           Expanded(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 740), child: _corpo())),
         ]),
       );
     }
-    return widget.naCasca ? SafeArea(child: _corpo()) : Pagina(nome: 'Notificações', largura: 680, child: _corpo());
+    return widget.naCasca ? SafeArea(child: _corpo()) : Pagina(nome: tr('Notificações'), largura: 680, child: _corpo());
   }
 }

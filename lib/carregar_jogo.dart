@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'cartoes.dart';
 import 'icones.dart';
 import 'jogos.dart';
+import 'lingua.dart';
 import 'motor.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
@@ -112,14 +113,14 @@ class _CarregarJogoState extends State<CarregarJogo> {
                     const SizedBox(height: 12),
                     Semantics(
                       liveRegion: true,
-                      child: Text(_abrindo || _por == 0 ? 'Carregando' : 'Carregando ${(_por * 100).floor()}%${widget.megas == null ? '' : ' de ${widget.megas}'}', style: const TextStyle(color: Color(0xFFC3CCDC), fontWeight: FontWeight.w700)),
+                      child: Text(_abrindo || _por == 0 ? tr('Carregando') : tr('Carregando {0}%{1}', [(_por * 100).floor(), widget.megas == null ? '' : tr(' de {0}', [widget.megas])]), style: const TextStyle(color: Color(0xFFC3CCDC), fontWeight: FontWeight.w700)),
                     ),
                   ]),
                 ),
               ),
             ),
           ),
-          if (!_abrindo) SafeArea(child: Align(alignment: Alignment.topLeft, child: Padding(padding: const EdgeInsets.all(12), child: BotaoIcone(Ic.fechar, 'Cancelar', sobreImagem: true, aoTocar: () => Navigator.of(context).maybePop())))),
+          if (!_abrindo) SafeArea(child: Align(alignment: Alignment.topLeft, child: Padding(padding: const EdgeInsets.all(12), child: BotaoIcone(Ic.fechar, tr('Cancelar'), sobreImagem: true, aoTocar: () => Navigator.of(context).maybePop())))),
         ]),
       ),
     );

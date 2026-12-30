@@ -7,6 +7,7 @@ import 'casca.dart';
 import 'icones.dart';
 import 'jogo.dart';
 import 'jogos.dart';
+import 'lingua.dart';
 import 'nuvem.dart';
 import 'paisagem.dart';
 import 'pecas.dart';
@@ -22,16 +23,16 @@ class Inicio extends StatelessWidget {
 
   Widget _topo(BuildContext context, bool largo, Jogo? j) {
     final alto = MediaQuery.paddingOf(context).top, h = DateTime.now().hour;
-    final ola = h >= 5 && h < 12 ? 'Bom dia' : (h >= 12 && h < 18 ? 'Boa tarde' : 'Boa noite');
+    final ola = h >= 5 && h < 12 ? tr('Bom dia') : (h >= 12 && h < 18 ? tr('Boa tarde') : tr('Boa noite'));
     final u = Nuvem.i.usuario;
     void buscar() => abrir<void>(context, const Busca());
     final nome = j?.titulo ?? (u == null ? ola : '$ola, $u');
-    final frase = j == null ? (u == null ? 'Crie a sua conta para publicar e seguir pessoas.' : 'O que você está criando hoje?') : j.texto.split('\n').first.trim();
+    final frase = j == null ? (u == null ? tr('Crie a sua conta para publicar e seguir pessoas.') : tr('O que você está criando hoje?')) : j.texto.split('\n').first.trim();
     final textos = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text(nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(largo ? 42 : 32).copyWith(color: Colors.white, shadows: _sombra)),
       if (frase.isNotEmpty) Text(frase, maxLines: j == null ? 2 : 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: largo ? 18 : 16, fontWeight: FontWeight.w700, color: Colors.white, shadows: _sombra)),
     ]);
-    final botao = j == null ? Botao(u == null ? 'Entrar ou criar conta' : 'Publicar um jogo', sobreImagem: true, icone: u == null ? null : Ic.mais, aoTocar: () => u == null ? entrarNaConta(context) : meusJogos(context)) : BotaoJogar(j, key: ValueKey('jogar ${j.id}'), sobreImagem: true, altura: 50);
+    final botao = j == null ? Botao(u == null ? tr('Entrar ou criar conta') : tr('Publicar um jogo'), sobreImagem: true, icone: u == null ? null : Ic.mais, aoTocar: () => u == null ? entrarNaConta(context) : meusJogos(context)) : BotaoJogar(j, key: ValueKey('jogar ${j.id}'), sobreImagem: true, altura: 50);
     return SizedBox(
       height: largo ? 360 : 330 + alto,
       child: Stack(fit: StackFit.expand, children: [
@@ -50,12 +51,12 @@ class Inicio extends StatelessWidget {
                 constraints: const BoxConstraints(maxWidth: 340),
                 child: Toque(
                   aoTocar: buscar,
-                  nome: 'Buscar jogos e pessoas',
+                  nome: tr('Buscar jogos e pessoas'),
                   child: Container(
                     height: 46,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(color: Cores.vidro, borderRadius: BorderRadius.circular(12)),
-                    child: const Row(children: [Icone(Ic.buscar, cor: Colors.white), SizedBox(width: 12), Expanded(child: Text('Buscar jogos e pessoas', overflow: TextOverflow.ellipsis, style: TextStyle(color: Color(0xFFC3CCDC))))]),
+                    child: Row(children: [Icone(Ic.buscar, cor: Colors.white), SizedBox(width: 12), Expanded(child: Text(tr('Buscar jogos e pessoas'), overflow: TextOverflow.ellipsis, style: TextStyle(color: Color(0xFFC3CCDC))))]),
                   ),
                 ),
               ),
@@ -68,11 +69,11 @@ class Inicio extends StatelessWidget {
             right: 14,
             child: Row(children: [
               Expanded(child: Text('veyra', style: titulo(26).copyWith(color: Colors.white, shadows: _sombra))),
-              BotaoIcone(Ic.buscar, 'Buscar', sobreImagem: true, aoTocar: buscar),
+              BotaoIcone(Ic.buscar, tr('Buscar'), sobreImagem: true, aoTocar: buscar),
               const SizedBox(width: 8),
               ValueListenableBuilder<int>(
                 valueListenable: Nuvem.i.naoLidas,
-                builder: (_, n, __) => BotaoIcone(Ic.sino, n == 0 ? 'Notificações' : 'Notificações, $n por ler', sobreImagem: true, ponto: n > 0, aoTocar: () {
+                builder: (_, n, __) => BotaoIcone(Ic.sino, n == 0 ? tr('Notificações') : tr('Notificações, {0} por ler', [n]), sobreImagem: true, ponto: n > 0, aoTocar: () {
                   abrir<void>(context, const Avisos());
                 }),
               ),
@@ -109,7 +110,7 @@ class Inicio extends StatelessWidget {
                 height: 44,
                 child: Row(children: [
                   Expanded(child: Semantics(header: true, child: Text(t, style: titulo(largo ? 22 : 20)))),
-                  if (tudo != null) TextButton(onPressed: () => abrir<void>(context, tudo), child: const Text('Ver todos')),
+                  if (tudo != null) TextButton(onPressed: () => abrir<void>(context, tudo), child: Text(tr('Ver todos'))),
                 ]),
               ),
             );
@@ -125,7 +126,7 @@ class Inicio extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   // Fica mesmo sem internet: sao os que ja estao no aparelho.
                   if (g.continuar.isNotEmpty) ...[
-                    tit('Continuar jogando'),
+                    tit(tr('Continuar jogando')),
                     SizedBox(
                       height: (largo ? 210 : 176) + 46 * (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0, 2),
                       child: ListView.separated(
@@ -143,10 +144,10 @@ class Inicio extends StatelessWidget {
                   else if (g.erro != null && !g.carregou)
                     Falhou(g.erro!, deNovo: g.carregar)
                   else if (g.novos.isEmpty)
-                    Vazio(titulo_: 'Ainda não há jogos por aqui', texto: 'O primeiro pode ser o seu. Exporte no editor e publique aqui.', acao: 'Ir para a Comunidade', aoTocar: () => Casca.irPara(context, Casca.comunidade))
+                    Vazio(titulo_: tr('Ainda não há jogos por aqui'), texto: tr('O primeiro pode ser o seu. Exporte no editor e publique aqui.'), acao: tr('Ir para a Comunidade'), aoTocar: () => Casca.irPara(context, Casca.comunidade))
                   else ...[
                     if (novos.isNotEmpty) ...[
-                      tit('Novos', tudo: const ListaJogos(modelos: false)),
+                      tit(tr('Novos'), tudo: const ListaJogos(modelos: false)),
                       Padding(padding: EdgeInsets.symmetric(horizontal: m), child: GradeJogos(novos)),
                       const SizedBox(height: 26),
                     ],
@@ -159,14 +160,14 @@ class Inicio extends StatelessWidget {
                           child: Row(children: [
                             Image.asset('assets/voo.png', width: 64, excludeFromSemantics: true),
                             const SizedBox(width: 16),
-                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('O próximo pode ser o seu', style: titulo(18)), Text('Exporte no editor e publique aqui.', style: apagado)])),
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(tr('O próximo pode ser o seu'), style: titulo(18)), Text(tr('Exporte no editor e publique aqui.'), style: apagado)])),
                             const SizedBox(width: 10),
-                            BotaoIcone(Ic.mais, 'Publicar um jogo', aoTocar: () => meusJogos(context)),
+                            BotaoIcone(Ic.mais, tr('Publicar um jogo'), aoTocar: () => meusJogos(context)),
                           ]),
                         ),
                       ),
                     if (modelos.isNotEmpty) ...[
-                      tit('Comece de um modelo', tudo: const ListaJogos(modelos: true)),
+                      tit(tr('Comece de um modelo'), tudo: const ListaJogos(modelos: true)),
                       Padding(
                         padding: EdgeInsets.symmetric(horizontal: m),
                         child: LayoutBuilder(builder: (_, c) {
@@ -186,7 +187,7 @@ class Inicio extends StatelessWidget {
     );
   }
 
-  static String _jogou(Jogo j) => j.jogado == null ? 'Pronto para jogar' : 'Jogou ${haQuanto(j.jogado!)}';
+  static String _jogou(Jogo j) => j.jogado == null ? tr('Pronto para jogar') : tr('Jogou {0}', [haQuanto(j.jogado!)]);
 
   // Curtidas e quem jogou contam, mas um jogo perde lugar com os dias.
   static double _peso(Jogo j) => (j.curtidas * 3 + j.jogadas + 4) / (1 + DateTime.now().difference(j.atualizado).inHours / 72);

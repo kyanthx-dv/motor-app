@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'entrar.dart';
 import 'icones.dart';
 import 'jogos.dart';
+import 'lingua.dart';
 import 'motor.dart';
 import 'imagem.dart';
 import 'nuvem.dart';
@@ -19,7 +20,7 @@ import 'registro.dart';
 import 'regras.dart';
 import 'tema.dart';
 
-const versaoApp = '0.6.2';
+const versaoApp = '0.7.0';
 
 /// As paginas oficiais da Veyra. O convite do Discord nao expira; se for apagado la, muda-se aqui.
 const discordVeyra = 'https://discord.gg/rZAhG6cr5K';
@@ -27,7 +28,7 @@ const youtubeVeyra = 'https://www.youtube.com/channel/UC387rSdhx-6kWI6JaOmambw';
 const tiktokVeyra = 'https://www.tiktok.com/@veyra.editor';
 
 Future<void> _abrirFora(BuildContext c, String endereco) async {
-  if (!await launchUrl(Uri.parse(endereco), mode: LaunchMode.externalApplication) && c.mounted) aviso(c, 'Não deu para abrir o navegador.');
+  if (!await launchUrl(Uri.parse(endereco), mode: LaunchMode.externalApplication) && c.mounted) aviso(c, tr('Não deu para abrir o navegador.'));
 }
 
 Future<void> sairDaConta(BuildContext context) async {
@@ -109,7 +110,7 @@ class _ConfigState extends State<Config> {
   Widget _temas() => Row(children: [
         for (final (i, t) in Tema.values.indexed) ...[
           if (i > 0) const SizedBox(width: 12),
-          _escolha(ligada: Prefs.i.tema == t, nome: const ['Noite', 'Escuro', 'Claro'][i], child: _amostra(Paleta.de[t]!), aoTocar: () => Prefs.i.mudar(() => Prefs.i.tema = t)),
+          _escolha(ligada: Prefs.i.tema == t, nome: [tr('Noite'), tr('Escuro'), tr('Claro')][i], child: _amostra(Paleta.de[t]!), aoTocar: () => Prefs.i.mudar(() => Prefs.i.tema = t)),
         ],
       ]);
 
@@ -120,36 +121,51 @@ class _ConfigState extends State<Config> {
     return [
       _temas(),
       const SizedBox(height: 14),
-      LinhaMenu(Ic.letra, 'Letra, animações e paisagem', margem: 2, aoTocar: () => ver(0)),
-      if (logado) LinhaMenu(Ic.pessoa, 'E-mail e senha', margem: 2, aoTocar: () => abrir<void>(context, const _Senha())) else LinhaMenu(Ic.pessoa, 'Entrar ou criar conta', margem: 2, aoTocar: () => abrir<void>(context, const Entrar())),
-      LinhaMenu(Ic.escudo, 'Regras e dados', margem: 2, aoTocar: () => ver(2)),
-      LinhaMenu(Ic.imagem, 'Guardado no aparelho', valor: _mb(_bytes == null ? null : _bytes! + (_dosJogos ?? 0)), margem: 2, aoTocar: () => ver(3)),
-      LinhaMenu(Ic.ajuda, 'Ajuda', margem: 2, aoTocar: () => ver(4)),
-      if (logado) LinhaMenu(Ic.sair, 'Sair da conta', cor: Cores.erro, margem: 2, fim: const SizedBox.shrink(), aoTocar: () => sairDaConta(context)),
+      LinhaMenu(Ic.letra, tr('Letra, animações e paisagem'), margem: 2, aoTocar: () => ver(0)),
+      if (logado) LinhaMenu(Ic.pessoa, tr('E-mail e senha'), margem: 2, aoTocar: () => abrir<void>(context, const _Senha())) else LinhaMenu(Ic.pessoa, tr('Entrar ou criar conta'), margem: 2, aoTocar: () => abrir<void>(context, const Entrar())),
+      LinhaMenu(Ic.globo, tr('Língua'), valor: _lingua, margem: 2, aoTocar: _trocarLingua),
+      LinhaMenu(Ic.escudo, tr('Regras e dados'), margem: 2, aoTocar: () => ver(2)),
+      LinhaMenu(Ic.imagem, tr('Guardado no aparelho'), valor: _mb(_bytes == null ? null : _bytes! + (_dosJogos ?? 0)), margem: 2, aoTocar: () => ver(3)),
+      LinhaMenu(Ic.ajuda, tr('Ajuda'), margem: 2, aoTocar: () => ver(4)),
+      if (logado) LinhaMenu(Ic.sair, tr('Sair da conta'), cor: Cores.erro, margem: 2, fim: const SizedBox.shrink(), aoTocar: () => sairDaConta(context)),
     ];
   }
 
   /// O sinal de que a linha abre fora da app.
   Widget get _sai => Padding(padding: const EdgeInsets.only(left: 8), child: Icone(Ic.abrir, tamanho: 18, cor: Cores.texto2));
 
-  static String _mb(int? n) => n == null ? '…' : (n < 100000 ? '${(n / 1000).round()} KB' : '${(n / 1e6).toStringAsFixed(1).replaceAll('.', ',')} MB');
+  static String _mb(int? n) => n == null ? '…' : (n < 100000 ? '${(n / 1000).round()} KB' : '${(n / 1e6).toStringAsFixed(1).decimal} MB');
 
-  List<Widget> _regras() => [_titulo('Regras e dados'), _caixa(linhasPrivacidade(context))];
+  String get _lingua => Prefs.i.lingua.isEmpty ? tr('A do aparelho') : linguas[Prefs.i.lingua]!;
+
+  Future<void> _trocarLingua() async {
+    final v = await folha<String>(
+      context,
+      tr('Língua da app'),
+      (d) => Column(children: [
+        for (final e in {'': tr('A do aparelho'), ...linguas}.entries)
+          LinhaMenu(Ic.globo, e.value, margem: 2, fim: e.key == Prefs.i.lingua ? Icone(Ic.certo, cor: Cores.menta) : const SizedBox.shrink(), aoTocar: () => Navigator.pop(d, e.key)),
+      ]),
+    );
+    if (v != null) await Prefs.i.mudar(() => Prefs.i.lingua = v);
+  }
+
+  List<Widget> _regras() => [_titulo(tr('Regras e dados')), _caixa(linhasPrivacidade(context))];
 
   List<Widget> _aparencia() {
     final p = Prefs.i;
     return [
-      if (telaLarga(context)) ...[_titulo('Tema'), _temas()],
-      _titulo('Leitura e movimento'),
+      if (telaLarga(context)) ...[_titulo(tr('Tema')), _temas()],
+      _titulo(tr('Leitura e movimento')),
       _caixa([
-        LinhaMenu(Ic.animar, 'Menos animações',
-            texto: 'Para a paisagem e poupa bateria',
+        LinhaMenu(Ic.animar, tr('Menos animações'),
+            texto: tr('Para a paisagem e poupa bateria'),
             aoTocar: () => p.mudar(() => p.menosAnimacoes = !p.menosAnimacoes),
             fim: ExcludeSemantics(child: IgnorePointer(child: Switch(value: p.menosAnimacoes, onChanged: (_) {})))),
-        LinhaMenu(Ic.letra, 'Tamanho da letra', valor: Prefs.letras[p.letra], aoTocar: () async {
+        LinhaMenu(Ic.letra, tr('Tamanho da letra'), valor: Prefs.letras[p.letra], aoTocar: () async {
           final v = await showDialog<double>(
             context: context,
-            builder: (d) => SimpleDialog(title: Text('Tamanho da letra', style: titulo(20)), children: [
+            builder: (d) => SimpleDialog(title: Text(tr('Tamanho da letra'), style: titulo(20)), children: [
               for (final e in Prefs.letras.entries)
                 SimpleDialogOption(
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 13),
@@ -161,13 +177,15 @@ class _ConfigState extends State<Config> {
           if (v != null) await p.mudar(() => p.letra = v);
         }),
       ]),
-      _titulo('Paisagem do topo e da abertura'),
+      _titulo(tr('Língua')),
+      _caixa([LinhaMenu(Ic.globo, tr('Língua da app'), valor: _lingua, aoTocar: _trocarLingua)]),
+      _titulo(tr('Paisagem do topo e da abertura')),
       Row(children: [
         for (final (i, h) in const <Hora?>[null, Hora.amanhecer, Hora.dia, Hora.entardecer, Hora.noite].indexed) ...[
           if (i > 0) const SizedBox(width: 8),
           _escolha(
             ligada: p.hora == h,
-            nome: const ['Pela hora', 'Manhã', 'Dia', 'Tarde', 'Noite'][i],
+            nome: [tr('Pela hora'), tr('Manhã'), tr('Dia'), tr('Tarde'), tr('Noite')][i],
             child: Image.asset('assets/banners/${(h ?? Hora.agora()).name}.jpg', fit: BoxFit.cover, excludeFromSemantics: true),
             aoTocar: () => p.mudar(() => p.hora = h),
           ),
@@ -180,24 +198,24 @@ class _ConfigState extends State<Config> {
     final u = Nuvem.i.usuario;
     if (!Nuvem.i.logado || u == null) {
       return [
-        _titulo('Conta'),
-        _caixa([LinhaMenu(Ic.pessoa, 'Entrar ou criar conta', texto: 'A mesma conta serve no PC e no celular', aoTocar: () => abrir<void>(context, const Entrar()))]),
+        _titulo(tr('Conta')),
+        _caixa([LinhaMenu(Ic.pessoa, tr('Entrar ou criar conta'), texto: tr('A mesma conta serve no PC e no celular'), aoTocar: () => abrir<void>(context, const Entrar()))]),
       ];
     }
     return [
-      _titulo('Conta'),
+      _titulo(tr('Conta')),
       _caixa([
-        LinhaMenu(Ic.cadeado, 'E-mail e senha', aoTocar: () => abrir<void>(context, const _Senha())),
-        LinhaMenu(Ic.sair, 'Sair da conta', cor: Cores.erro, fim: const SizedBox.shrink(), aoTocar: () => sairDaConta(context)),
+        LinhaMenu(Ic.cadeado, tr('E-mail e senha'), aoTocar: () => abrir<void>(context, const _Senha())),
+        LinhaMenu(Ic.sair, tr('Sair da conta'), cor: Cores.erro, fim: const SizedBox.shrink(), aoTocar: () => sairDaConta(context)),
       ]),
     ];
   }
 
   List<Widget> _armazenamento() => [
-        _titulo('Armazenamento'),
+        _titulo(tr('Armazenamento')),
         _caixa([
-          LinhaMenu(Ic.imagem, 'Imagens guardadas',
-              texto: 'Deixam a app abrir mais depressa',
+          LinhaMenu(Ic.imagem, tr('Imagens guardadas'),
+              texto: tr('Deixam a app abrir mais depressa'),
               valor: _mb(_bytes),
               fim: _bytes == null || _bytes == 0
                   ? null
@@ -206,9 +224,9 @@ class _ConfigState extends State<Config> {
                         await ImagemNuvem.limpar();
                         await _medir();
                       },
-                      child: const Text('Limpar'))),
-          LinhaMenu(Ic.controle, 'Jogos baixados',
-              texto: 'Abrem sem internet. O seu progresso não se apaga',
+                      child: Text(tr('Limpar')))),
+          LinhaMenu(Ic.controle, tr('Jogos baixados'),
+              texto: tr('Abrem sem internet. O seu progresso não se apaga'),
               valor: _mb(_dosJogos),
               fim: _dosJogos == null || _dosJogos == 0
                   ? null
@@ -217,27 +235,27 @@ class _ConfigState extends State<Config> {
                         await Motor.limpar();
                         await _medir();
                       },
-                      child: const Text('Limpar'))),
+                      child: Text(tr('Limpar')))),
         ]),
       ];
 
   List<Widget> _ajuda() => [
-        _titulo('Ajuda'),
+        _titulo(tr('Ajuda')),
         _caixa([
-          LinhaMenu(Ic.comentar, 'Pedir ajuda', texto: 'Falar com quem cuida da Veyra', aoTocar: () => pedirAjuda(context)),
-          LinhaMenu(Ic.aviso, 'Erros da app', texto: 'O que falhou desde que abriu', aoTocar: () => abrir<void>(context, const _Erros())),
+          LinhaMenu(Ic.comentar, tr('Pedir ajuda'), texto: tr('Falar com quem cuida da Veyra'), aoTocar: () => pedirAjuda(context)),
+          LinhaMenu(Ic.aviso, tr('Erros da app'), texto: tr('O que falhou desde que abriu'), aoTocar: () => abrir<void>(context, const _Erros())),
         ]),
-        _titulo('Siga a Veyra'),
+        _titulo(tr('Siga a Veyra')),
         _caixa([
-          for (final (ic, nome, texto, endereco) in const [
-            (Ic.comunidade, 'Discord', 'Novidades, ideias e conversa', discordVeyra),
+          for (final (ic, nome, texto, endereco) in [
+            (Ic.comunidade, 'Discord', tr('Novidades, ideias e conversa'), discordVeyra),
             (Ic.videos, 'YouTube', '@VeyraEditor', youtubeVeyra),
             (Ic.tocar, 'TikTok', '@veyra.editor', tiktokVeyra),
           ])
             LinhaMenu(ic, nome, texto: texto, fim: _sai, aoTocar: () => _abrirFora(context, endereco)),
         ]),
         const SizedBox(height: 14),
-        Center(child: Text('Veyra $versaoApp', style: TextStyle(fontSize: 14, color: Cores.texto2))),
+        Center(child: Text(tr('Veyra {0}', [versaoApp]), style: TextStyle(fontSize: 14, color: Cores.texto2))),
       ];
 
   @override
@@ -245,12 +263,12 @@ class _ConfigState extends State<Config> {
         listenable: Listenable.merge([Prefs.i, Nuvem.i, Posts.i]),
         builder: (context, _) {
           final partes = [_aparencia, _conta, _regras, _armazenamento, _ajuda];
-          if (widget.parte != null) return Pagina(nome: _partes[widget.parte!].$1, largura: 680, child: ListView(padding: const EdgeInsets.fromLTRB(18, 0, 18, 40), children: partes[widget.parte!]()));
+          if (widget.parte != null) return Pagina(nome: tr(_partes[widget.parte!].$1), largura: 680, child: ListView(padding: const EdgeInsets.fromLTRB(18, 0, 18, 40), children: partes[widget.parte!]()));
           if (widget.naCasca && telaLarga(context)) {
             return Padding(
               padding: const EdgeInsets.fromLTRB(36, 30, 36, 0),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Configurações', style: titulo(32)),
+                Text(tr('Configurações'), style: titulo(32)),
                 const SizedBox(height: 14),
                 Expanded(
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -270,7 +288,7 @@ class _ConfigState extends State<Config> {
                                 child: Row(children: [
                                   Icone(ic, cor: i == _parte ? Cores.menta : Cores.texto2),
                                   const SizedBox(width: 14),
-                                  Expanded(child: Text(n, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: i == _parte ? Cores.menta : Cores.texto2))),
+                                  Expanded(child: Text(tr(n), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: i == _parte ? Cores.menta : Cores.texto2))),
                                 ]),
                               ),
                             ),
@@ -285,9 +303,9 @@ class _ConfigState extends State<Config> {
             );
           }
           // Aberta pelo menu do Perfil: uma tela so dela, com o voltar.
-          if (!widget.naCasca) return Pagina(nome: 'Configurações', largura: 680, child: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 40), children: _menu()));
+          if (!widget.naCasca) return Pagina(nome: tr('Configurações'), largura: 680, child: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 40), children: _menu()));
           // Uma janela de PC que ficou estreita: o mesmo menu do celular.
-          return SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 40), children: [Text('Configurações', style: titulo(25)), const SizedBox(height: 16), ..._menu()]));
+          return SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 40), children: [Text(tr('Configurações'), style: titulo(25)), const SizedBox(height: 16), ..._menu()]));
         },
       );
 }
@@ -328,7 +346,7 @@ class _SenhaState extends State<_Senha> {
 
   Future<void> _trocar() async {
     if (_email == null) return;
-    if (_atual.text.isEmpty || _nova.text.isEmpty) return setState(() => _erro = 'Preencha as duas senhas.');
+    if (_atual.text.isEmpty || _nova.text.isEmpty) return setState(() => _erro = tr('Preencha as duas senhas.'));
     setState(() {
       _ocupado = true;
       _erro = null;
@@ -336,7 +354,7 @@ class _SenhaState extends State<_Senha> {
     try {
       await Nuvem.i.trocarSenha(_email!, _atual.text, _nova.text);
       if (!mounted) return;
-      aviso(context, 'Senha trocada.');
+      aviso(context, tr('Senha trocada.'));
       Navigator.of(context).pop();
     } on ErroNuvem catch (e) {
       if (mounted) setState(() => _erro = e.msg);
@@ -347,24 +365,24 @@ class _SenhaState extends State<_Senha> {
 
   @override
   Widget build(BuildContext context) => Pagina(
-        nome: 'E-mail e senha',
+        nome: tr('E-mail e senha'),
         largura: 520,
         child: AutofillGroup(
           child: ListView(padding: const EdgeInsets.fromLTRB(18, 10, 18, 32), children: [
-            const Text('E-mail', style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(tr('E-mail'), style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             SelectableText(_email ?? '…', style: apagado.copyWith(fontSize: 16)),
             const SizedBox(height: 24),
-            const Text('Senha atual', style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(tr('Senha atual'), style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 7),
             TextField(controller: _atual, obscureText: true, autofillHints: const [AutofillHints.password]),
             const SizedBox(height: 16),
-            const Text('Senha nova', style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(tr('Senha nova'), style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 7),
-            TextField(controller: _nova, obscureText: true, autofillHints: const [AutofillHints.newPassword], decoration: const InputDecoration(hintText: '8 caracteres ou mais'), onSubmitted: (_) => _trocar()),
-            if (_erro != null) Padding(padding: const EdgeInsets.only(top: 14), child: Text(_erro!, style: TextStyle(color: Cores.erro, fontWeight: FontWeight.w700))),
+            TextField(controller: _nova, obscureText: true, autofillHints: const [AutofillHints.newPassword], decoration: InputDecoration(hintText: tr('8 caracteres ou mais')), onSubmitted: (_) => _trocar()),
+            if (_erro != null) Padding(padding: const EdgeInsets.only(top: 14), child: Text(tr(_erro!), style: TextStyle(color: Cores.erro, fontWeight: FontWeight.w700))),
             const SizedBox(height: 22),
-            Botao('Trocar senha', aoTocar: _email == null ? null : _trocar, ocupado: _ocupado, altura: 52),
+            Botao(tr('Trocar senha'), aoTocar: _email == null ? null : _trocar, ocupado: _ocupado, altura: 52),
           ]),
         ),
       );
@@ -377,15 +395,15 @@ class _Erros extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder<List<String>>(
         valueListenable: Registro.linhas,
         builder: (context, l, _) => Pagina(
-          nome: 'Erros da app',
+          nome: tr('Erros da app'),
           acao: l.isEmpty
               ? null
-              : BotaoIcone(Ic.copiar, 'Copiar tudo', aoTocar: () {
+              : BotaoIcone(Ic.copiar, tr('Copiar tudo'), aoTocar: () {
                   Clipboard.setData(ClipboardData(text: 'Veyra $versaoApp\n${l.join('\n')}'));
-                  aviso(context, 'Copiado.');
+                  aviso(context, tr('Copiado.'));
                 }),
           child: l.isEmpty
-              ? const Vazio(titulo_: 'Nenhum erro', texto: 'Se algo falhar, aparece aqui para você copiar e enviar.')
+              ? Vazio(titulo_: tr('Nenhum erro'), texto: tr('Se algo falhar, aparece aqui para você copiar e enviar.'))
               : ListView.separated(padding: const EdgeInsets.fromLTRB(18, 8, 18, 32), itemCount: l.length, separatorBuilder: (_, __) => const Divider(height: 24), itemBuilder: (_, i) => SelectableText(l[i])),
         ),
       );

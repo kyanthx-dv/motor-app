@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'entrar.dart';
 import 'icones.dart';
 import 'imagem.dart';
+import 'lingua.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'perfil.dart';
@@ -16,16 +17,16 @@ bool comConta(BuildContext c, String para) {
   showDialog<void>(
     context: c,
     builder: (d) => AlertDialog(
-      title: Text('Entre para $para', style: titulo(20)),
-      content: const Text('Você precisa de uma conta Veyra. É grátis e serve no PC e no celular.'),
+      title: Text(tr('Entre para {0}', [para]), style: titulo(20)),
+      content: Text(tr('Você precisa de uma conta Veyra. É grátis e serve no PC e no celular.')),
       actions: [
-        TextButton(style: TextButton.styleFrom(foregroundColor: Cores.texto2), onPressed: () => Navigator.pop(d), child: const Text('Agora não')),
+        TextButton(style: TextButton.styleFrom(foregroundColor: Cores.texto2), onPressed: () => Navigator.pop(d), child: Text(tr('Agora não'))),
         TextButton(
           onPressed: () {
             Navigator.pop(d);
             abrir<void>(c, const Entrar());
           },
-          child: const Text('Entrar'),
+          child: Text(tr('Entrar')),
         ),
       ],
     ),
@@ -39,11 +40,11 @@ void abrirPost(BuildContext c, Post p) => abrir<void>(c, PostTela(p));
 void abrirPerfil(BuildContext c, String usuario) => abrir<void>(c, PerfilTela(usuario));
 
 void curtir(BuildContext c, Post p) {
-  if (comConta(c, 'curtir')) tentar(c, () => Posts.i.curtir(p));
+  if (comConta(c, tr('curtir'))) tentar(c, () => Posts.i.curtir(p));
 }
 
 void guardar(BuildContext c, Post p) {
-  if (comConta(c, 'guardar posts')) tentar(c, () => Posts.i.guardar(p));
+  if (comConta(c, tr('guardar posts'))) tentar(c, () => Posts.i.guardar(p));
 }
 
 /// Coracao que salta ao curtir.
@@ -83,7 +84,7 @@ class _CurtirState extends State<Curtir> with SingleTickerProviderStateMixin {
           final cor = p.curti ? Cores.menta : Cores.texto2;
           return Toque(
             aoTocar: _tocar,
-            nome: p.curti ? 'Descurtir, ${p.curtidas}' : 'Curtir, ${p.curtidas}',
+            nome: p.curti ? tr('Descurtir, {0}', [p.curtidas]) : tr('Curtir, {0}', [p.curtidas]),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
               child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.end, children: [
@@ -109,19 +110,19 @@ class AcoesPost extends StatelessWidget {
         builder: (_, __) => Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Curtir(p, grande: true),
           Semantics(
-            label: '${p.comentarios} comentários',
+            label: tr('{0} comentários', [p.comentarios]),
             excludeSemantics: true,
             child: Row(mainAxisSize: MainAxisSize.min, children: [Icone(Ic.comentar, cor: Cores.texto2), const SizedBox(width: 8), Text(curto(p.comentarios), style: TextStyle(fontWeight: FontWeight.w700, color: Cores.texto2))]),
           ),
           Toque(
             aoTocar: () => guardar(context, p),
-            nome: p.guardei ? 'Tirar dos guardados' : 'Guardar',
+            nome: p.guardei ? tr('Tirar dos guardados') : tr('Guardar'),
             child: SizedBox(
               height: 44,
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icone(Ic.guardar, cor: p.guardei ? Cores.menta : Cores.texto2, cheio: p.guardei),
                 const SizedBox(width: 8),
-                Text(p.guardei ? 'Guardado' : 'Guardar', style: TextStyle(fontWeight: FontWeight.w700, color: p.guardei ? Cores.menta : Cores.texto2)),
+                Text(p.guardei ? tr('Guardado') : tr('Guardar'), style: TextStyle(fontWeight: FontWeight.w700, color: p.guardei ? Cores.menta : Cores.texto2)),
               ]),
             ),
           ),
@@ -138,7 +139,7 @@ class AutorPost extends StatelessWidget {
         alignment: Alignment.centerLeft,
         child: Toque(
           aoTocar: () => abrirPerfil(context, p.autor),
-          nome: 'Perfil de @${p.autor}',
+          nome: tr('Perfil de @{0}', [p.autor]),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Foto(p.autor, Posts.i.fotoDe(p.autor), tamanho: 44),
             const SizedBox(width: 12),
@@ -168,7 +169,7 @@ class CapaPost extends StatelessWidget {
       fit: BoxFit.cover,
       width: double.infinity,
       height: double.infinity,
-      semanticLabel: 'Imagem de ${p.titulo}',
+      semanticLabel: tr('Imagem de {0}', [p.titulo]),
       errorBuilder: (_, __, ___) => ColoredBox(color: Cores.cartao2, child: Center(child: Icone(Ic.imagem, cor: Cores.texto2, tamanho: 30))),
       frameBuilder: (c, child, quadro, ja) => ja ? child : ColoredBox(color: Cores.cartao, child: AnimatedOpacity(opacity: quadro == null ? 0 : 1, duration: const Duration(milliseconds: 250), child: child)),
     );
@@ -196,7 +197,7 @@ class CartaoPost extends StatelessWidget {
       aoTocar: () => abrirPost(context, p),
       sobe: true,
       raio: 16,
-      nome: '${p.titulo}, de @${p.autor}',
+      nome: tr('{0}, de @{1}', [p.titulo, p.autor]),
       child: soTexto
           ? Container(
               padding: const EdgeInsets.fromLTRB(14, 14, 10, 4),
@@ -243,7 +244,7 @@ class MuralVazio extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: 'Carregando',
+        label: tr('Carregando'),
         child: LayoutBuilder(builder: (context, c) {
           final n = (c.maxWidth / 280).round().clamp(2, 5);
           return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -264,7 +265,7 @@ class LinhaPost extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Toque(
         aoTocar: () => abrirPost(context, p),
-        nome: '${p.titulo}, de @${p.autor}',
+        nome: tr('{0}, de @{1}', [p.titulo, p.autor]),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(children: [
@@ -292,7 +293,7 @@ class LinhaPessoa extends StatelessWidget {
         Expanded(
           child: Toque(
             aoTocar: () => abrirPerfil(context, usuario),
-            nome: 'Perfil de @$usuario',
+            nome: tr('Perfil de @{0}', [usuario]),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(children: [
@@ -327,12 +328,12 @@ class BotaoSeguir extends StatelessWidget {
           if (id == Nuvem.i.usuarioId) return const SizedBox.shrink();
           final sigo = Posts.i.sigo.contains(id);
           return Botao(
-            sigo ? 'Seguindo' : 'Seguir',
+            sigo ? tr('Seguindo') : tr('Seguir'),
             principal: principal && !sigo,
             altura: altura,
             icone: sigo ? Ic.certo : null,
             aoTocar: () async {
-              if (!comConta(context, 'seguir pessoas')) return;
+              if (!comConta(context, tr('seguir pessoas'))) return;
               if (await tentar(context, () => Posts.i.seguir(usuario, id, !sigo))) aoMudar?.call(!sigo);
             },
           );

@@ -6,6 +6,8 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import 'lingua.dart';
+
 class ErroPacote implements Exception {
   ErroPacote(this.msg);
   final String msg;
@@ -69,7 +71,7 @@ ArquivoJogo lerJogo(String caminho) {
   throw ErroPacote('Isto não é um jogo da Veyra. Escolha o .zip ou o .motor exportado pelo editor.');
 }
 
-String _grande(int n) => 'O jogo tem ${(n / 1048576).toStringAsFixed(1).replaceAll('.', ',')} MB e o máximo é 20 MB. Diminua as imagens ou os sons.';
+String _grande(int n) => tr('O jogo tem {0} MB e o máximo é 20 MB. Diminua as imagens ou os sons.', [(n / 1048576).toStringAsFixed(1).decimal]);
 bool _comeca(List<int> b, List<int> m) => b.length >= m.length && [for (var i = 0; i < m.length; i++) b[i] == m[i]].every((x) => x);
 
 ArquivoJogo _montar(String nome, Map<String, Uint8List> tudo) {
@@ -198,7 +200,7 @@ Uint8List fazerPacote(Map<String, Uint8List> arquivos) {
   final corpo = BytesBuilder();
   final nomes = arquivos.keys.toList()..sort();
   for (final n in nomes) {
-    if (!nomeValido(n)) throw ErroPacote('O nome "$n" não serve dentro de um jogo.');
+    if (!nomeValido(n)) throw ErroPacote(tr('O nome "{0}" não serve dentro de um jogo.', [n]));
     final nome = utf8.encode(n), dados = arquivos[n]!;
     corpo
       ..add((ByteData(2)..setUint16(0, nome.length, Endian.little)).buffer.asUint8List())
