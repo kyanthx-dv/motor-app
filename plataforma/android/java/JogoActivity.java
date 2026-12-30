@@ -27,7 +27,7 @@ public class JogoActivity extends SDLActivity {
 
     @Override
     protected String[] getArguments() {
-        return new String[] { "--jogo", extra("arquivo"), "--app", extra("nome"), "--id-jogo", extra("id"), "--pasta-save", extra("saves") };
+        return new String[] { "--jogo", extra("arquivo"), "--app", extra("nome"), "--id-jogo", extra("id"), "--pasta-save", extra("saves"), "--lingua", extra("lingua") };
     }
 
     private int orientacao() {

@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'janela.dart';
+import 'lingua.dart';
 import 'nuvem.dart';
 import 'registro.dart';
 
@@ -86,7 +87,7 @@ class Motor {
     final saves = await pastaDoProgresso(id);
     if (Platform.isAndroid) {
       try {
-        await canal.invokeMethod<void>('abrir', {'arquivo': arquivo.path, 'nome': nome, 'id': id, 'saves': saves.path, 'convite': convite, 'vertical': vertical});
+        await canal.invokeMethod<void>('abrir', {'arquivo': arquivo.path, 'nome': nome, 'id': id, 'saves': saves.path, 'convite': convite, 'vertical': vertical, 'lingua': linguaAtual});
       } on PlatformException catch (e) {
         Registro.erro('Abrir jogo: $e');
         throw ErroNuvem('O jogo não abriu.');
@@ -97,7 +98,7 @@ class Motor {
     // O jogo desenha-se dentro da janela da app e fecha com ela.
     final janela = JanelaApp.achar();
     try {
-      final p = _aberto = await Process.start(_exe, ['--jogo', arquivo.path, '--app', nome, '--convite', convite, '--id-jogo', id, '--pasta-save', saves.path, if (janela != null) ...['--dentro', '$janela']]);
+      final p = _aberto = await Process.start(_exe, ['--jogo', arquivo.path, '--app', nome, '--convite', convite, '--id-jogo', id, '--pasta-save', saves.path, '--lingua', linguaAtual, if (janela != null) ...['--dentro', '$janela']]);
       p.stdout.transform(const Utf8Decoder(allowMalformed: true)).transform(const LineSplitter()).listen((l) {
         if (l == 'player: à vista') aoVer?.call();
       });

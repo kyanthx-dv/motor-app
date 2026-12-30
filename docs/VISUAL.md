@@ -67,3 +67,8 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - As listas renovam-se ao voltar à app, ao mudar de aba e a cada 45 s, só com a tela no topo.
 - Folhas que sobem de baixo: usar `baseTapada`, senão a barra do Android tapa o fundo. Há um teste.
 - Servidor: `servidor/0.6.1.sql`.
+
+## 0.7.0, parte 1: línguas
+- A app fala português, inglês e espanhol: a do aparelho, ou a escolhida em Configurações (`Prefs.lingua`). Todo texto passa por `tr('...')` (`lingua.dart`); as traduções estão em `lib/linguas/en.dart` e `es.dart`, e a chave é o texto em português. `lingua_test` falha se faltar uma, e `jogos_test` abre as telas todas nas duas línguas.
+- Listas `const` guardam o texto em português e traduzem ao mostrar.
+- O jogo recebe a língua da app (`--lingua`). Os textos dele vêm do `assets/linguas.json`, que o Dev preenche no editor (☰ → Línguas).
