@@ -313,7 +313,9 @@ void main() {
     await foto(t, 'recados', const RecadosTela());
     await foto(t, 'amigos', const ConversaTela('d', 'davi'));
     await foto(t, 'inicio_amigos', const Casca(), hora: Prefs.i.paisagem);
+    s.avisos.first['visto'] = true;
     Nuvem.i.avisosNovos.value = 0;
+    await foto(t, 'inicio_fila', const Casca(), hora: Prefs.i.paisagem);
     for (var i = 0; i < 3; i++) {
       await foto(t, 'bemvindo$i', BemVindo(passo: i), hora: Hora.noite);
     }

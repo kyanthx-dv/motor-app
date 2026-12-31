@@ -253,7 +253,7 @@ class _Lateral extends StatelessWidget {
             Padding(padding: const EdgeInsets.only(bottom: 4), child: Entra(deLado: true, ordem: n + 1, child: _Item(nome: tr(nome), icone: icone, ligado: i == aba, aoTocar: () => ir(i)))),
           ListenableBuilder(listenable: Nuvem.i.conversasNovas, builder: (_, __) => Entra(deLado: true, ordem: 5, child: _Item(nome: tr('Conversas'), icone: Ic.conversa, conta: Nuvem.i.porVer, ligado: aba == Casca.conversas, aoTocar: () => ir(Casca.conversas)))),
           const Spacer(),
-          ValueListenableBuilder<int?>(valueListenable: Nuvem.i.moderador, builder: (context, n, _) => n == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(bottom: 4), child: _Item(nome: tr('Painel da equipe'), icone: Ic.escudo, conta: n, ligado: false, aoTocar: () => abrirPainel(dentro.currentContext!)))),
+          ValueListenableBuilder<int?>(valueListenable: Nuvem.i.moderador, builder: (context, n, _) => n == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(bottom: 4), child: _Item(nome: tr('Equipe'), icone: Ic.escudo, conta: n, ligado: false, aoTocar: () => abrirPainel(dentro.currentContext!)))),
           ListenableBuilder(listenable: Nuvem.i, builder: (context, _) => Nuvem.i.logado ? Padding(padding: const EdgeInsets.only(bottom: 4), child: _Item(nome: tr('Carteira'), icone: Ic.pluma, ligado: false, aoTocar: () => abrirCarteira(dentro.currentContext!))) : const SizedBox.shrink()),
           ValueListenableBuilder<int>(
             valueListenable: Nuvem.i.naoLidas,

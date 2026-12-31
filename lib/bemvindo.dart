@@ -75,7 +75,7 @@ class _BemVindoState extends State<BemVindo> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(9).copyWith(topLeft: Radius.circular(chapeu ? 18 : 9), topRight: Radius.circular(chapeu ? 18 : 9))),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(t, style: _branco),
+            Flexible(child: Text(t, style: _branco)),
             if (valor != null) Container(margin: const EdgeInsets.only(left: 9), padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 2), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)), child: Text(valor, style: _branco.copyWith(color: const Color(0xFF14161B)))),
           ]),
         );

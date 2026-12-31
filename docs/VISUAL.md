@@ -131,3 +131,13 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - `CoresDosBlocos` (`frases.dart`): formato e cores escolhidos em Opções do editor. Quem pinta por cima de um bloco usa `letra(cor)`, nunca branco fixo. Um tema novo entra em `temas` e em `categoria`.
 - `sons.dart` e `assets/sons/` (feitos por `ferramentas/sons.py`): tocam no Android pelo canal `veyra/som` (SoundPool, volume do sistema). No Windows ainda não tocam.
 - Mudar o tamanho leva a hitbox atrás (`corpoAcompanha`, em `hitbox.dart`), mesmo uma feita à mão. Por número, quem se move fica com a base no mesmo sítio; a puxar um canto, prende-se o oposto.
+
+## 0.11: app arrumada e equipe
+
+- Barra do celular: Início, Comunidade, Criar, Conversas e Perfil. Os vídeos são uma aba da Comunidade; tocar num abre `Videos`, a tela toda, a começar nele.
+- `topo.dart`: nome, saldo, buscar e sino, sempre no mesmo canto. No perfil, `TopoPerfil` por cima da capa, com o menu.
+- Cada coisa num só lugar: a conta e a carteira no menu, o tema e a privacidade em Configurações. `TituloCaixa` + `CaixaLinhas` para grupos de linhas; `Conta` para qualquer número por ver.
+- Cargos em `cargos.dart` (só mostra). Quem pode o quê decide-se em `servidor/0.11.0.sql` (`privado.nivel`): esconder um botão na app é só conforto.
+- A conta Veyra não conversa: manda avisos (`oficial.dart`), que aparecem uma vez, com a app à vista e nunca durante um jogo. A moderação escreve em recados que não se respondem, só se contestam uma vez.
+- O que a equipe remove sai logo das listas (`Posts.tirar`) e o arquivo sai da nuvem (`Nuvem.apagarRemovidos`).
+- `bemvindo.dart`: três passos, só para quem nunca aceitou nenhuma versão das regras.

@@ -55,7 +55,7 @@ class _PainelEquipeState extends State<PainelEquipe> {
         nome: conta > 0 ? tr('{0}, {1} por ler', [nome, conta]) : '$nome, $texto',
         child: ExcludeSemantics(
           child: Container(
-            constraints: const BoxConstraints(minHeight: 122),
+            constraints: const BoxConstraints(minHeight: 138),
             padding: const EdgeInsets.all(15),
             decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

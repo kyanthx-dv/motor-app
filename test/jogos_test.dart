@@ -544,7 +544,7 @@ void main() {
         }
       };
       await tela(t, const ConversasTela(), tam);
-      expect(find.text('Diga olá'), findsOneWidget);
+      expect(find.text('Agora vocês são amigos'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
       await t.tap(find.text('@nia'));
       await passar(t);

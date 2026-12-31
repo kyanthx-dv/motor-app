@@ -62,6 +62,12 @@ void main() {
     }
   }
 
+  /// A sessao guarda-se num arquivo de verdade: da tempo ao disco.
+  Future<void> aSerio(WidgetTester t) async {
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await passar(t);
+  }
+
   List<Map<String, dynamic>> exemplos() => [
         Servidor.post('p1', Servidor.nia, 'nia', 'Os gatos agora miam', texto: 'Usei o bloco de som.', curtidas: 204, comentarios: 1),
         Servidor.post('p2', Servidor.zed, 'zed', 'Plataformas que se mexem', video: true, m: '${Nuvem.pastaPublica}z/v.mp4', curtidas: 12),
@@ -165,6 +171,7 @@ void main() {
     t.view.viewPadding = const FakeViewPadding(top: 30, bottom: 48);
     s.posts = [Servidor.post('p2', Servidor.zed, 'zed', 'Vídeo', video: true, m: '${Nuvem.pastaPublica}z/v.mp4')];
     Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    await t.runAsync(Posts.i.carregar);
     await tela(t, const Videos(), cel);
     await t.tap(find.bySemanticsLabel(RegExp('comentário', caseSensitive: false)).hitTestable().first);
     await passar(t);
@@ -652,6 +659,7 @@ void main() {
       s.avisos = [{'id': 'a1', 'titulo': 'Saiu a versão nova', 'texto': 'Venha ver.', 'botoes': [{'t': 'Ver já', 'a': 'comunidade'}, {'t': 'Mau', 'a': 'apagar'}], 'em': DateTime.now().toIso8601String()}];
       Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
       await tela(t, const Casca(), tam);
+      await aSerio(t);
       Nuvem.i.avisosNovos.value = 1;
       await passar(t);
       expect(find.text('Saiu a versão nova'), findsOneWidget);
@@ -670,6 +678,7 @@ void main() {
       s.avisos = [{'id': 'a1', 'titulo': 'Saiu a versão nova', 'texto': '', 'botoes': [{'t': 'Ok', 'a': 'fechar'}], 'em': DateTime.now().toIso8601String()}];
       Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
       await tela(t, const Casca(), tam);
+      await aSerio(t);
       abrirPerfil(t.element(find.byType(Inicio)), 'nia');
       await passar(t);
       Nuvem.i.avisosNovos.value = 1;
@@ -684,7 +693,10 @@ void main() {
       await tela(t, const Casca(), tam);
       await t.tap(find.byType(Checkbox));
       await passar(t);
-      await t.tap(find.text('Aceitar e continuar'));
+      await t.runAsync(() async {
+        await t.tap(find.text('Aceitar e continuar'));
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
       await passar(t);
       expect(find.text('Jogue o que outras pessoas criaram').hitTestable(), findsOneWidget);
       await t.tap(find.text('Continuar'));
@@ -704,7 +716,10 @@ void main() {
       await tela(t, const Casca(), tam);
       await t.tap(find.byType(Checkbox));
       await passar(t);
-      await t.tap(find.text('Aceitar e continuar'));
+      await t.runAsync(() async {
+        await t.tap(find.text('Aceitar e continuar'));
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
       await passar(t);
       expect(find.byType(BemVindo), findsNothing);
       expect(find.byType(Regras), findsNothing);
@@ -746,7 +761,7 @@ void main() {
       await t.tap(find.text('Enviar a 14 pessoas'));
       await passar(t);
       final x = s.pedidos.singleWhere((x) => x.$2.endsWith('rpc/mandar_aviso')).$3! as Map;
-      expect((x['titulo_'], x['grupo_'], (x['botoes_'] as List).single), ('Saiu a 0.11', 'testador', {'t': 'Entendi', 'a': 'fechar'}));
+      expect((x['titulo_'], x['grupo_'], jsonEncode(x['botoes_'])), ('Saiu a 0.11', 'testador', '[{"t":"Entendi","a":"fechar"}]'));
       expect(t.takeException(), isNull);
     });
   }

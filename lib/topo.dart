@@ -88,8 +88,7 @@ class TopoPerfil extends StatelessWidget {
   Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.1,
         child: Row(children: [
-          const Flexible(child: Saldo(sobreImagem: true)),
-          const Spacer(),
+          const Expanded(child: Align(alignment: Alignment.centerLeft, child: Saldo(sobreImagem: true))),
           const BuscarESino(sobreImagem: true),
           const SizedBox(width: 8),
           BotaoIcone(Ic.menu, tr('Menu'), sobreImagem: true, aoTocar: () => abrirMenu(context)),
