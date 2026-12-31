@@ -481,7 +481,9 @@ void main() {
 
     testWidgets('o agradecimento e a faixa de aviso ($nome)', (t) async {
       Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
-      await tela(t, const AgradecimentoTela(Agradecimento('', 'ouro', 'plumas')), tam);
+      await tela(t, Builder(builder: (c) => TextButton(onPressed: () => abrir<void>(c, const AgradecimentoTela(Agradecimento('', 'ouro', 'plumas'))), child: const Text('ir'))), tam);
+      await t.tap(find.text('ir'));
+      await passar(t);
       await t.enterText(find.byType(TextField), 'vai a site.com');
       await t.tap(find.text('Guardar'));
       await passar(t);
