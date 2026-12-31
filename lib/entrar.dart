@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'casca.dart';
@@ -15,18 +16,24 @@ import 'regras.dart';
 import 'tema.dart';
 
 class Entrar extends StatefulWidget {
-  const Entrar({super.key, this.criar = false});
+  const Entrar({super.key, this.criar = false, this.confirmar});
   final bool criar;
+
+  /// Um e-mail que ja se sabe que falta confirmar.
+  final String? confirmar;
 
   @override
   State<Entrar> createState() => _EntrarState();
 }
 
 class _EntrarState extends State<Entrar> {
-  final _email = TextEditingController(), _senha = TextEditingController(), _nome = TextEditingController();
+  final _email = TextEditingController(), _senha = TextEditingController(), _nome = TextEditingController(), _codigo = TextEditingController();
   late bool _criar = widget.criar;
   bool _ver = false, _idade = false, _ocupado = false;
   String? _erro, _recado;
+
+  /// O e-mail que falta confirmar: a tela passa a pedir o codigo.
+  late String? _confirmar = widget.confirmar;
   List<String> _contas = [];
 
   @override
@@ -44,6 +51,7 @@ class _EntrarState extends State<Entrar> {
     _email.dispose();
     _senha.dispose();
     _nome.dispose();
+    _codigo.dispose();
     super.dispose();
   }
 
@@ -92,10 +100,7 @@ class _EntrarState extends State<Entrar> {
       if (_criar) {
         final entrou = await Nuvem.i.criarConta(_email.text, _senha.text, _nome.text);
         if (!entrou) {
-          setState(() {
-            _criar = false;
-            _recado = tr('Conta criada. Confirme pelo link que enviamos para o seu e-mail e depois entre aqui.');
-          });
+          _pedirCodigo();
           return;
         }
       } else {
@@ -103,11 +108,86 @@ class _EntrarState extends State<Entrar> {
       }
       if (mounted) _seguir();
     } on ErroNuvem catch (e) {
+      if (!mounted) return;
+      e.msg == Nuvem.faltaConfirmar ? _pedirCodigo() : setState(() => _erro = e.msg);
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  void _pedirCodigo() {
+    if (!mounted) return;
+    setState(() {
+      _confirmar = _email.text.trim();
+      _codigo.clear();
+      _erro = _recado = null;
+    });
+  }
+
+  Future<void> _comCodigo(Future<void> Function() f) async {
+    if (_ocupado) return;
+    setState(() {
+      _ocupado = true;
+      _erro = _recado = null;
+    });
+    try {
+      await f();
+    } on ErroNuvem catch (e) {
       if (mounted) setState(() => _erro = e.msg);
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
   }
+
+  void _valer() {
+    if (_codigo.text.length < 6) return setState(() => _erro = 'Escreva os números do código.');
+    _comCodigo(() async {
+      await Nuvem.i.confirmarEmail(_confirmar!, _codigo.text);
+      if (mounted) _seguir();
+    });
+  }
+
+  List<Widget> _pedido(bool largo) => [
+        Text(tr('Confirme o seu e-mail'), style: titulo(largo ? 34 : 28)),
+        const SizedBox(height: 6),
+        Text(tr('Mandámos um e-mail para {0}. Escreva aqui o código que está nele. Se vier um link, toque no link e depois entre com a senha.', [_confirmar]), style: apagado.copyWith(height: 1.45)),
+        const SizedBox(height: 22),
+        if (_recado != null) _faixa(_recado!, Cores.menta, Ic.certo),
+        TextField(
+          controller: _codigo,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+          autofillHints: const [AutofillHints.oneTimeCode],
+          textAlign: TextAlign.center,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _valer(),
+          style: titulo(30).copyWith(letterSpacing: 8),
+          decoration: InputDecoration(hintText: '000000', hintStyle: titulo(30).copyWith(letterSpacing: 8, color: Cores.linha), semanticCounterText: '', labelText: null),
+        ),
+        const SizedBox(height: 16),
+        if (_erro != null) _faixa(tr(_erro!), Cores.erro, Ic.aviso),
+        Botao(tr('Confirmar'), aoTocar: _valer, ocupado: _ocupado, altura: 54),
+        const SizedBox(height: 8),
+        TextButton(
+            onPressed: _ocupado
+                ? null
+                : () => _comCodigo(() async {
+                      await Nuvem.i.outroCodigo(_confirmar!);
+                      if (mounted) setState(() => _recado = tr('Mandámos outro. Veja também a pasta de spam.'));
+                    }),
+            child: Text(tr('Não chegou? Mandar outro'))),
+        TextButton(
+            style: TextButton.styleFrom(foregroundColor: Cores.texto2),
+            onPressed: _ocupado
+                ? null
+                : () => setState(() {
+                      _confirmar = null;
+                      _criar = false;
+                      _erro = _recado = null;
+                    }),
+            child: Text(tr('Voltar'))),
+      ];
 
   Widget _campo(String nome, TextEditingController c, {bool senha = false, TextInputType? tipo, String? dica, List<String>? auto, bool ultimo = false}) => Padding(
         padding: const EdgeInsets.only(bottom: 16),
@@ -146,6 +226,7 @@ class _EntrarState extends State<Entrar> {
     final form = AutofillGroup(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         if (largo) ...[Align(alignment: Alignment.centerLeft, child: Entra(child: Image.asset('assets/logo.png', width: 180))), const SizedBox(height: 18)],
+        if (_confirmar != null) ..._pedido(largo) else ...[
         Text(_criar ? tr('Crie sua conta') : tr('Bom te ver de novo'), style: titulo(largo ? 34 : 28)),
         const SizedBox(height: 4),
         Text(tr('A mesma conta serve no PC e no celular.'), style: apagado),
@@ -206,6 +287,7 @@ class _EntrarState extends State<Entrar> {
         else
           TextButton(style: TextButton.styleFrom(foregroundColor: Cores.texto2), onPressed: _ocupado ? null : _seguir, child: Text(tr('Entrar sem conta'))),
         const LerTextos(),
+        ],
       ]),
     );
     final centrado = ConstrainedBox(constraints: const BoxConstraints(maxWidth: 400), child: form);

@@ -553,6 +553,33 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('conta por confirmar pede o codigo, diz se esta errado e entra', (t) async {
+    s.login = (400, {'code': 400, 'error_code': 'email_not_confirmed', 'msg': 'Email not confirmed'});
+    await tela(t, const Entrar(), cel);
+    await t.enterText(find.byType(TextField).at(0), 'a@b.cv');
+    await t.enterText(find.byType(TextField).at(1), 'segredo123');
+    await t.tap(find.widgetWithText(Botao, 'Entrar'));
+    await passar(t);
+    expect(find.text('Confirme o seu e-mail'), findsOneWidget);
+    await t.tap(find.text('Confirmar'));
+    await passar(t);
+    expect(find.text('Escreva os números do código.'), findsOneWidget);
+    await t.enterText(find.byType(TextField), '000000');
+    await t.tap(find.text('Confirmar'));
+    await passar(t);
+    expect(find.textContaining('Código errado'), findsOneWidget);
+    await t.tap(find.text('Não chegou? Mandar outro'));
+    await passar(t);
+    expect(find.textContaining('Mandámos outro'), findsOneWidget);
+    await t.enterText(find.byType(TextField), '123456');
+    await t.tap(find.text('Confirmar'));
+    await passar(t);
+    await passar(t);
+    expect(find.byType(Casca), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.runAsync(Nuvem.i.sair);
+  });
+
   testWidgets('a abertura termina sozinha no login', (t) async {
     await tela(t, Abertura(preparar: () async {}), cel);
     for (var i = 0; i < 60; i++) {

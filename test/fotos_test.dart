@@ -154,6 +154,7 @@ void main() {
     s.contas = {'google': true, 'discord': true, 'github': true};
     await foto(t, 'contas', const Entrar(), hora: Hora.agora());
     await foto(t, 'criar', const Entrar(criar: true), hora: Hora.agora());
+    await foto(t, 'codigo', const Entrar(confirmar: 'kyan@exemplo.cv'), hora: Hora.agora());
     s.notificacoes = [
       for (final (i, (q, tipo, alvo)) in const [('nia', 'curtida', 'p6'), ('zed', 'curtida', 'p6'), ('zed', 'comentario', 'p3'), ('nia', 'seguir', null)].indexed)
         {'id': 'n$i', 'tipo': tipo, 'alvo_tipo': alvo == null ? null : 'post', 'alvo_id': alvo, 'lida': i > 2, 'criado_em': DateTime.now().subtract(Duration(hours: i * 7 + 1)).toIso8601String(), 'perfis': {'usuario': q, 'nome': null}},

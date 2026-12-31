@@ -372,13 +372,16 @@ class Nuvem extends ChangeNotifier {
     notifyListeners();
   }
 
+  static const faltaConfirmar = 'Falta confirmar o seu e-mail.';
+
   String _traduzir(dynamic j, int status) {
     final m = j is Map ? '${j['msg'] ?? j['error_description'] ?? j['message'] ?? ''}' : '';
     final cod = j is Map ? '${j['code'] ?? j['error_code'] ?? ''}' : '';
     final baixo = m.toLowerCase();
     if (baixo.contains('invalid login')) return 'E-mail ou senha incorretos.';
     if (baixo.contains('already registered') || cod == 'user_already_exists') return 'Esse e-mail já tem conta. Use Entrar.';
-    if (baixo.contains('email not confirmed') || cod == 'email_not_confirmed') return 'Confirme seu e-mail (veja a caixa de entrada) e entre de novo.';
+    if (baixo.contains('email not confirmed') || cod == 'email_not_confirmed') return faltaConfirmar;
+    if (cod == 'otp_expired' || baixo.contains('token has expired')) return 'Código errado ou vencido. Confira os números ou peça outro.';
     if (baixo.contains('password') && (baixo.contains('least') || baixo.contains('weak'))) return 'Senha fraca: use 8 caracteres ou mais.';
     if (baixo.contains('rate limit') || status == 429) return 'Muitas tentativas. Espere um pouco e tente de novo.';
     if (baixo.contains('valid email') || baixo.contains('invalid email') || cod == 'validation_failed') return 'E-mail inválido.';
@@ -397,6 +400,15 @@ class Nuvem extends ChangeNotifier {
   /// Entra e garante que o perfil exista (criado com o @ guardado no cadastro).
   Future<void> entrar(String email, String senha) async {
     final j = await _req('POST', '/auth/v1/token?grant_type=password', corpo: {'email': email.trim(), 'password': senha}, auth: false) as Map<String, dynamic>;
+    await _comSessao(j);
+  }
+
+  /// O codigo que chegou por e-mail confirma a conta nova e entra logo.
+  Future<void> confirmarEmail(String email, String codigo) async => _comSessao(await _req('POST', '/auth/v1/verify', corpo: {'type': 'signup', 'email': email.trim(), 'token': codigo.trim()}, auth: false) as Map<String, dynamic>);
+
+  Future<void> outroCodigo(String email) => _req('POST', '/auth/v1/resend', corpo: {'type': 'signup', 'email': email.trim()}, auth: false);
+
+  Future<void> _comSessao(Map<String, dynamic> j) async {
     final antes = _deixar();
     _aplicar(j);
     final meta = ((j['user'] as Map<String, dynamic>?)?['user_metadata'] as Map<String, dynamic>?)?['usuario'] as String?;
@@ -430,7 +442,7 @@ class Nuvem extends ChangeNotifier {
     if (_reReservado.hasMatch(u)) throw ErroNuvem('Esse nome é reservado. Escolha outro.');
     if (senha.length < 8) throw ErroNuvem('Senha fraca: use 8 caracteres ou mais.');
     if (!await usuarioLivre(u)) throw ErroNuvem('Esse nome de usuário já existe.');
-    final j = await _req('POST', '/auth/v1/signup', corpo: {'email': email.trim(), 'password': senha, 'data': {'usuario': u}}, auth: false) as Map<String, dynamic>;
+    final j = await _req('POST', '/auth/v1/signup', corpo: {'email': email.trim(), 'password': senha, 'data': {'usuario': u, 'lingua': linguaAtual}}, auth: false) as Map<String, dynamic>;
     if (j['access_token'] == null) return false;
     final antes = _deixar();
     _aplicar(j);

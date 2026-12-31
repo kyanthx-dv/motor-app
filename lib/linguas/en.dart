@@ -1636,4 +1636,12 @@ const en = <String, String>{
   '… > …': '… > …',
   '… = …': '… = …',
   'y': 'y',
+  'Falta confirmar o seu e-mail.': 'Your e-mail is not confirmed yet.',
+  'Código errado ou vencido. Confira os números ou peça outro.': 'Wrong or expired code. Check the numbers or ask for another.',
+  'Escreva os números do código.': 'Type the numbers of the code.',
+  'Confirme o seu e-mail': 'Confirm your e-mail',
+  'Mandámos um e-mail para {0}. Escreva aqui o código que está nele. Se vier um link, toque no link e depois entre com a senha.': 'We sent an e-mail to {0}. Type the code in it here. If it has a link instead, tap it and then sign in with your password.',
+  'Mandámos outro. Veja também a pasta de spam.': 'We sent another. Check your spam folder too.',
+  'Não chegou? Mandar outro': 'Did not arrive? Send another',
+  'Confirmar': 'Confirm',
 };

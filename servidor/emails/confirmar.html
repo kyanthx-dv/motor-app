@@ -1,0 +1,12 @@
+{{ $l := printf "%v" .Data.lingua }}<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="dark light"></head>
+<body style="margin:0;background:#0B1220">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#0B1220"><tr><td align="center" style="padding:36px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px">
+<tr><td align="center" style="padding-bottom:22px;font:700 30px/36px 'Trebuchet MS',Verdana,sans-serif;color:#6BE8BB">Veyra</td></tr>
+<tr><td align="center" bgcolor="#121C30" style="border-radius:20px;padding:34px 26px">
+<p style="margin:0 0 10px;font:700 24px/30px 'Trebuchet MS',Verdana,sans-serif;color:#F1F4F9">{{ if eq $l "en" }}One last step{{ else if eq $l "es" }}Solo falta un paso{{ else }}Falta só um passo{{ end }}</p>
+<p style="margin:0 0 24px;font:400 16px/24px Verdana,Arial,sans-serif;color:#A3B0C6">{{ if eq $l "en" }}Type this code in Veyra to confirm your e-mail:{{ else if eq $l "es" }}Escribe este código en Veyra para confirmar tu correo:{{ else }}Escreva este código na Veyra para confirmar o seu e-mail:{{ end }}</p>
+<p style="margin:0 0 24px;padding:18px 8px;background:#0B1220;border-radius:14px;font:700 34px/40px 'Courier New',monospace;letter-spacing:8px;color:#6BE8BB">{{ .Token }}</p>
+<p style="margin:0;font:400 13px/20px Verdana,Arial,sans-serif;color:#A3B0C6">{{ if eq $l "en" }}The code only lasts a short while. If you did not create this account, ignore this e-mail.{{ else if eq $l "es" }}El código dura poco tiempo. Si no creaste esta cuenta, ignora este correo.{{ else }}O código vale por pouco tempo. Se não foi você que criou a conta, ignore este e-mail.{{ end }}</p>
+</td></tr></table></td></tr></table></body></html>

@@ -112,6 +112,11 @@ class Servidor {
     pedidos.add((metodo, caminho, corpo == null ? null : jsonDecode(corpo)));
     if (semInternet) throw ErroNuvem('Sem internet.');
     if (caminho == '/auth/v1/settings') return (200, jsonEncode({'external': contas}));
+    if (caminho == '/auth/v1/resend') return (200, '{}');
+    if (caminho == '/auth/v1/verify') {
+      if (!'$corpo'.contains('123456')) return (403, jsonEncode({'code': 403, 'error_code': 'otp_expired', 'msg': 'Token has expired or is invalid'}));
+      return (200, jsonEncode({'access_token': 'a', 'refresh_token': 'b', 'expires_in': 3600, 'user': {'id': eu, 'user_metadata': {'usuario': 'kyan'}}}));
+    }
     if (caminho == '/auth/v1/user' && metodo == 'GET') return (200, jsonEncode({'email': 'kyan@exemplo.cv', 'app_metadata': {'providers': ['email']}}));
     if (caminho.startsWith('/auth/v1/token')) {
       final (c, j) = login ?? (200, {'access_token': 'a', 'refresh_token': 'b', 'expires_in': 3600, 'user': {'id': eu, 'user_metadata': {'usuario': 'kyan'}}});
