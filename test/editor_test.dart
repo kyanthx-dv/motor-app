@@ -15,6 +15,7 @@ import 'package:veyra/motor.dart';
 import 'package:veyra/nucleo/modelos_projeto.dart';
 import 'package:veyra/nuvem.dart';
 import 'package:veyra/pacote.dart';
+import 'package:veyra/pecas.dart';
 import 'package:veyra/prefs.dart';
 import 'package:veyra/projetos.dart';
 import 'package:veyra/tema.dart';
@@ -249,7 +250,7 @@ void main() {
     expect(find.text('Continuar a criar'), findsOneWidget);
     expect(find.text('Ilha'), findsOneWidget);
     expect(Projetos.i.lista.single.capa.existsSync(), isTrue);
-    await t.tap(find.bySemanticsLabel('Continuar Ilha'));
+    await t.tap(find.byWidgetPredicate((w) => w is Toque && w.nome == 'Continuar Ilha'));
     await passar(t, 12);
     expect(t.widget<EditorJogo>(find.byType(EditorJogo)).mesa.nomes, contains('Gato'));
     await t.tap(find.byTooltip('Sair do editor'));
