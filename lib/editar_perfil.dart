@@ -127,7 +127,7 @@ class _EditarPerfilState extends State<EditarPerfil> {
                 Expanded(child: _pronta(par.$2, 88, () => Navigator.pop(d, () => _porCapa(par.$2)))),
               ]),
             ),
-          _duas(d, (Ic.imagem, tr('Galeria'), _capaDaGaleria), (Ic.controle, tr('Capa de um jogo'), _capaDeJogo)),
+          _duas(d, (Ic.imagem, tr('Galeria'), _capaDaGaleria), (Ic.controle, tr('De um jogo'), _capaDeJogo)),
         ]));
     f?.call();
   }
