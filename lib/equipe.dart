@@ -539,7 +539,7 @@ class _CargosTelaState extends State<CargosTela> {
                       CaixaLinhas([
                         for (final p in quem)
                           Toque(
-                            aoTocar: () => manda && !EtiquetasCargos.de(p).contains('fundador') ? mudarCargos(context, p, _ler) : abrirPerfil(context, '${p['usuario']}'),
+                            aoTocar: () => manda ? mudarCargos(context, p, _ler) : abrirPerfil(context, '${p['usuario']}'),
                             nome: '@${p['usuario']}',
                             child: Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
