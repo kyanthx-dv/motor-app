@@ -1706,4 +1706,6 @@ const es = <String, String>{
   'Jogo salvo': 'Partida guardada',
   'Efeitos': 'Efectos',
   'Avisos': 'Avisos',
+  'Ajustar ao desenho': 'Ajustar al dibujo',
+  'O corpo é de outro tamanho': 'El cuerpo es de otro tamaño',
 };

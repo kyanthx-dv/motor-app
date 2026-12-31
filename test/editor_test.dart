@@ -116,6 +116,28 @@ void main() {
     }
   }, skip: nucleo == null);
 
+  testWidgets('mudar o tamanho leva o corpo atras, sem enterrar no chao', (t) async {
+    final m = await mesa(t, 'plataforma'), id = m.quadro.id(m.nomes.indexOf('jogador'));
+    m.escolher(id);
+    final b = m.comp(id, 'Body')!, y = m.ed.propriedades(id).y;
+    double de(String k) => (m.comp(id, 'Body')![k] as num).toDouble();
+    m.escala(id, 2 * m.sprites[id]!.escala);
+    expect((de('w'), de('h')), ((b['w'] as num) * 2, (b['h'] as num) * 2));
+    // A base do corpo fica onde estava.
+    expect(m.ed.propriedades(id).y + de('h') / 2, closeTo(y + (b['h'] as num) / 2, 0.01));
+    m.desfazer();
+    expect((m.comp(id, 'Body')!['h'], m.ed.propriedades(id).y), (b['h'], y));
+    // Ao puxar um canto tambem.
+    final r = m.caixa(id)!;
+    m
+      ..comecarGesto()
+      ..puxar(true, true, r.bottomRight + Offset(r.width, r.height))
+      ..acabarGesto();
+    expect(de('w'), closeTo((b['w'] as num) * m.caixa(id)!.width / r.width, 0.1));
+    await t.pump(const Duration(seconds: 1));
+    m.dispose();
+  }, skip: nucleo == null);
+
   testWidgets('mover, puxar, desfazer e ficar guardado', (t) async {
     final m = await mesa(t, 'vazio');
     m.juntar('chao', const Offset(400, 200));

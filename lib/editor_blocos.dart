@@ -875,13 +875,13 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
         width: double.infinity,
         // A roda fica sempre a vista; so as fichas rolam.
         child: Row(children: [
-          Padding(padding: const EdgeInsets.fromLTRB(8, 4, 0, 8), child: SizedBox(height: 44, child: Tooltip(
+          Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 8), child: SizedBox(height: 44, child: Tooltip(
             message: tr('Momentos'),
             child: Toque(aoTocar: () => folhaMomentos(context, r), nome: tr('Momentos'), child: Container(width: 44, decoration: BoxDecoration(color: Cx.cabeca, borderRadius: BorderRadius.circular(9)), child: Center(child: Icone(Ic.config, tamanho: 22)))),
           ))),
           Expanded(child: SingleChildScrollView(controller: _tira, scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(0, 4, 12, 8), child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (final b in r.acordados) ...[
-            const SizedBox(width: 8),
+          for (final (i, b) in r.acordados.indexed) ...[
+            if (i > 0) const SizedBox(width: 8),
             Semantics(
               key: identical(b, r.atual) ? _ficha : null,
               selected: identical(b, r.atual),

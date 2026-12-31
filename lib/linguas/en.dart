@@ -1706,4 +1706,6 @@ const en = <String, String>{
   'Jogo salvo': 'Saved game',
   'Efeitos': 'Effects',
   'Avisos': 'Messages',
+  'Ajustar ao desenho': 'Fit to the drawing',
+  'O corpo é de outro tamanho': 'The body has another size',
 };

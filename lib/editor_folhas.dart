@@ -12,6 +12,7 @@ import 'editor_blocos.dart';
 import 'icones.dart';
 import 'lingua.dart';
 import 'mesa.dart';
+import 'nucleo/hitbox.dart';
 import 'pecas.dart';
 import 'registro.dart';
 import 'tema.dart';
@@ -481,12 +482,19 @@ class _PainelAjustesState extends State<PainelAjustes> {
   }
 
   Widget _corpo() {
-    final b = m.comp(id, 'Body'), r = m.caixa(id)!, parado = _n(b?['massa'], 1) == 0;
+    final b = m.comp(id, 'Body'), r = m.caixa(id)!, parado = _n(b?['massa']) == 0;
     return Secao(Ch.cubo, Cx.barro, tr('Corpo'), aberta: false, resumo: tr(b == null ? 'Não tem' : (b['sensor'] == true ? 'Deixa passar' : (parado ? 'Fica parado' : 'Mexe-se'))), [
       LinhaSim(tr('Tem corpo'), b != null, (v) => m.fazer(() => m.definir(id, 'Body', v ? {'w': r.width, 'h': r.height, 'massa': 0} : null)), texto: tr('Bate nos outros objetos')),
       if (b != null) ...[
         LinhaSim(tr('Fica parado'), parado, (v) => m.mudar(id, 'Body', {'massa': v ? 0 : 1}), texto: tr('Como o chão e as paredes')),
         LinhaSim(tr('Deixa passar'), b['sensor'] == true, (v) => m.mudar(id, 'Body', {'sensor': v ? true : null}), texto: tr('Só sente quem encosta, como uma moeda')),
+        if (!corpoIgualAoDesenho(b, r.width, r.height, aparencia: m.comp(id, 'Aparencia'), temSprite: m.sprites.containsKey(id)))
+          Linha(
+            tr('Ajustar ao desenho'),
+            texto: tr('O corpo é de outro tamanho'),
+            aoTocar: () => m.fazer(() => m.definir(id, 'Body', corpoDoDesenho(b, r.width, r.height, aparencia: m.comp(id, 'Aparencia'), temSprite: m.sprites.containsKey(id)))),
+            fim: const Icone(Ic.formas, tamanho: 20, cor: Cx.fraco),
+          ),
       ],
     ]);
   }

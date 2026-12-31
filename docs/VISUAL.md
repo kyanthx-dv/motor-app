@@ -130,3 +130,4 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - `Puxavel`: painel com pega. O tamanho fica em `Prefs.paineis` (parte da tela); dois toques na pega voltam ao normal.
 - `CoresDosBlocos` (`frases.dart`): formato e cores escolhidos em Opções do editor. Quem pinta por cima de um bloco usa `letra(cor)`, nunca branco fixo. Um tema novo entra em `temas` e em `categoria`.
 - `sons.dart` e `assets/sons/` (feitos por `ferramentas/sons.py`): tocam no Android pelo canal `veyra/som` (SoundPool, volume do sistema). No Windows ainda não tocam.
+- Mudar o tamanho leva a hitbox atrás (`corpoAcompanha`, em `hitbox.dart`), mesmo uma feita à mão. Por número, quem se move fica com a base no mesmo sítio; a puxar um canto, prende-se o oposto.

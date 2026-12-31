@@ -565,7 +565,6 @@ class Mesa extends ChangeNotifier {
   late Propriedades _p0;
   late Rect _r0;
   double _e0 = 1;
-  bool _corpoSegue = false;
 
   void comecarGesto() {
     final id = sel;
@@ -573,8 +572,6 @@ class Mesa extends ChangeNotifier {
     _p0 = ed.propriedades(id);
     _r0 = caixa(id)!;
     _e0 = sprites[id]?.escala ?? 1;
-    final corpo = comp(id, 'Body');
-    _corpoSegue = corpo != null && corpoIgualAoDesenho(corpo, _r0.width, _r0.height, aparencia: comp(id, 'Aparencia'), temSprite: sprites.containsKey(id));
     ed.iniciarHistorico();
     _gesto = true;
   }
@@ -617,11 +614,11 @@ class Mesa extends ChangeNotifier {
     }
   }
 
-  void acabarGesto() {
+  void acabarGesto({bool noChao = false}) {
     if (!_gesto) return;
     _gesto = false;
     try {
-      _seguirCorpo(sel!);
+      _seguirCorpo(sel!, noChao: noChao);
     } on ErroEditor catch (e) {
       aoFalhar?.call(e.mensagem);
     } finally {
@@ -631,34 +628,30 @@ class Mesa extends ChangeNotifier {
     _guardarLogo();
   }
 
-  void _seguirCorpo(int id) {
+  /// A hitbox cresce com o desenho. Quem se move e mudou de tamanho por um numero fica com a base no mesmo sitio
+  /// ([noChao]); a puxar um canto, o canto oposto ja esta preso.
+  void _seguirCorpo(int id, {bool noChao = false}) {
     final corpo = comp(id, 'Body'), r = caixa(id);
-    if (!_corpoSegue || corpo == null || r == null || r.size == _r0.size) return;
-    definir(id, 'Body', corpoDoDesenho(corpo, r.width, r.height, aparencia: comp(id, 'Aparencia'), temSprite: sprites.containsKey(id)));
+    if (corpo == null || r == null || r.size == _r0.size) return;
+    final novo = corpoAcompanha(corpo, _r0.size, r.size, aparencia: comp(id, 'Aparencia'), temSprite: sprites.containsKey(id));
+    definir(id, 'Body', novo);
+    final massa = corpo['massa'];
+    if (noChao && massa is num && massa > 0) ed.mover(id, _p0.x, _p0.y + baseDoCorpo(corpo) - baseDoCorpo(novo));
   }
 
-  /// Largura e altura escritas a mao; o corpo vai atras, se era do tamanho do desenho.
-  void tamanho(int id, int w, int h) {
+  void _medir(void Function() f) {
     comecarGesto();
     try {
-      ed.tamanho(id, w, h);
+      f();
       quadro = ed.itensDocumento();
     } on ErroEditor catch (e) {
       aoFalhar?.call(e.mensagem);
     }
-    acabarGesto();
+    acabarGesto(noChao: true);
   }
 
-  void escala(int id, double e) {
-    comecarGesto();
-    try {
-      ed.spriteEscala(id, e);
-      quadro = ed.itensDocumento();
-    } on ErroEditor catch (e) {
-      aoFalhar?.call(e.mensagem);
-    }
-    acabarGesto();
-  }
+  void tamanho(int id, int w, int h) => _medir(() => ed.tamanho(id, w, h));
+  void escala(int id, double e) => _medir(() => ed.spriteEscala(id, e));
 
   // ------------------------------------------------------------ juntar
   static const _nomes = {'chao': 'chão', 'coletavel': 'moeda', 'circulo': 'círculo'};
