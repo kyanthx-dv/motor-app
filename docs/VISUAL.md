@@ -78,3 +78,10 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - `rankings.dart`: seção da página do jogo, os 100 primeiros e a página do dono (limite, apagar, recomeçar). O nome e quem ganha vêm do jogo (`assets/rankings.json`) e entram ao publicar.
 - Servidor: `0.7.0.sql`. Os pontos podem ser falsificados: um ranking nunca dá plumas.
 - Capa pequena não se estica: `CapaGrande` mostra-a no tamanho dela, sobre ela própria desfocada.
+
+## 0.8.0: plumas
+- Uma moeda só para quem usa. O servidor guarda de onde veio cada pluma (`privado.carteiras.tipo`): comprada, ganha, oferecida, gastar. A app só mostra o total e quanto se pode doar.
+- `plumas.dart`: carteira, doar, quem doou, agradecimento, dar plumas (conta oficial) e a faixa que desce quando chegam plumas. Doar leva um `pedido` (UUID): repetir o mesmo não doa duas vezes.
+- Regras no servidor: 10 a 1000 por doação, 1000 por dia, conta com 3 dias, 10% para a Veyra, não a si mesmo nem a quem bloqueou.
+- Conta oficial: linha em `privado.oficiais`, posta à mão por SQL. Nomes como `veyra`, `admin` e `suporte` são reservados (o servidor recusa).
+- Servidor: `servidor/0.8.0.sql`.

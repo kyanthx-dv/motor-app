@@ -26,15 +26,15 @@ const termos = [
   ('O que você publica', 'Continua sendo seu. Ao publicar, você nos autoriza a guardar e mostrar esse conteúdo dentro da Veyra, sem pagamento, até você o apagar. Um jogo só pode ser copiado e mudado por outras pessoas se você deixar usá-lo como modelo; os que já o copiaram continuam com ele, e o seu nome aparece neles. Não o vendemos nem o usamos para treinar inteligência artificial.'),
   ('O que não é permitido', 'Está nas regras. Se forem quebradas, podemos remover o conteúdo, suspender ou fechar a conta. Se achar que erramos, conteste em Configurações, Ajuda.'),
   ('Direitos autorais', 'Se alguém publicou algo seu sem autorização, denuncie esse conteúdo e escolha "Copiou o meu trabalho".'),
-  ('Dinheiro', 'Nesta versão não se compra nem se vende nada. Quando houver compras, estes termos mudam e você terá de aceitar outra vez.'),
+  ('Plumas', 'São a moeda da Veyra e só servem dentro dela. Nesta versão não se compram, não se vendem e não se trocam por dinheiro: vêm dos eventos da Veyra e das doações. Doar não se desfaz, e a Veyra fica com 10%. Podemos retirar plumas conseguidas com contas falsas ou truques. Quando houver compras, estes termos mudam e você terá de aceitar outra vez.'),
   ('Sair', 'Pode apagar a conta quando quiser, em Configurações, Os seus dados.'),
   ('Mudanças', 'Se mudarmos algo importante, a app mostra os textos novos e pede para os aceitar.'),
 ];
 
 const privacidade = [
-  ('O que guardamos no servidor', 'O seu e-mail, o nome de usuário, o que puser no perfil, os posts, os jogos que publica, comentários, curtidas, itens guardados, que jogos abriu e jogou (só para contar visitas), quem segue, quem bloqueou, as denúncias que faz e a data em que aceitou as regras. A senha é guardada codificada: não conseguimos ler.'),
+  ('O que guardamos no servidor', 'O seu e-mail, o nome de usuário, o que puser no perfil, os posts, os jogos que publica, comentários, curtidas, itens guardados, que jogos abriu e jogou (só para contar visitas), quem segue, quem bloqueou, as denúncias que faz, as suas plumas e a quem doou, e a data em que aceitou as regras. A senha é guardada codificada: não conseguimos ler.'),
   ('O que fica só no seu aparelho', 'Os desenhos, as cores guardadas, os jogos baixados, o progresso neles e as configurações. Se apagar a app, perdem-se.'),
-  ('O que os outros veem', 'O perfil, os posts, os jogos públicos, os comentários, as curtidas e quem segue. O seu e-mail, os itens guardados na app, os jogos que jogou, os bloqueios e as denúncias não aparecem a outras pessoas.'),
+  ('O que os outros veem', 'O perfil, os posts, os jogos públicos, os comentários, as curtidas, quem segue e quantas plumas doou a cada jogo ou pessoa. O seu saldo, o seu e-mail, os itens guardados na app, os jogos que jogou, os bloqueios e as denúncias não aparecem a outras pessoas.'),
   ('Para que serve', 'Para a app funcionar e para manter as pessoas seguras. Não vendemos dados, não há anúncios nem rastreadores nesta versão.'),
   ('Que empresas recebem os dados', 'O Supabase, que guarda a base de dados e os arquivos e faz o login. Como qualquer servidor, registra por algum tempo o endereço de internet e a hora dos pedidos. Se entrar com Google, Discord ou GitHub, essa empresa também sabe que entrou.'),
   ('Por quanto tempo', 'Até você apagar o conteúdo ou a conta. As denúncias ficam enquanto forem precisas para a segurança, sem o seu nome se apagar a conta, e com uma cópia do que foi denunciado. As cópias de segurança do servidor podem demorar algum tempo a desaparecer.'),
@@ -55,7 +55,7 @@ class Textos extends StatelessWidget {
             Semantics(header: true, child: Text(tr(t), style: titulo(18))),
             Padding(padding: const EdgeInsets.only(top: 4, bottom: 20), child: SelectableText(tr(x), style: TextStyle(fontSize: 16, height: 1.5, color: Cores.texto2))),
           ],
-          Text(tr('Versão de 30/12/2026'), style: apagado.copyWith(fontSize: 14)),
+          Text(tr('Versão de 31/12/2026'), style: apagado.copyWith(fontSize: 14)),
         ]),
       );
 }

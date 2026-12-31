@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'lingua.dart';
 import 'pacote.dart';
+import 'plumas.dart';
 import 'rankings.dart';
 import 'registro.dart';
 
@@ -59,10 +60,22 @@ String? nomeNaRede(String rede, String texto) {
   return _reRede.hasMatch(t) ? t : null;
 }
 
+/// Um nome que podia passar por quem cuida da Veyra. O servidor tambem recusa.
+final _reReservado = RegExp(r'^_*(veyra|admin|moderador|moderator|suporte|support|oficial|official)');
+
+/// Identificador ao acaso (UUID v4) para um pedido que nao se pode repetir.
+String novoId() {
+  final r = Random.secure(), b = [for (var i = 0; i < 16; i++) r.nextInt(256)];
+  b[6] = b[6] & 0x0f | 0x40;
+  b[8] = b[8] & 0x3f | 0x80;
+  final h = [for (final x in b) x.toRadixString(16).padLeft(2, '0')].join();
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+}
+
 bool temLink(String t) => _reLink.hasMatch(t);
 
 /// A data das regras em vigor. Ao mudar as regras muda-se isto, e todos voltam a aceitar.
-const versaoRegras = '2026-12-31';
+const versaoRegras = '2026-12-31-2';
 
 /// Cliente do Supabase (REST puro, sem pacotes): login, sessao guardada no aparelho e perfil.
 class Nuvem extends ChangeNotifier {
@@ -136,6 +149,8 @@ class Nuvem extends ChangeNotifier {
     _sondagem?.cancel();
     aoVivo.desligar();
     naoLidas.value = 0;
+    plumas.value = null;
+    chegou.value = null;
     _token = _refresh = usuarioId = usuario = _aceitou = null;
     _expira = null;
   }
@@ -275,6 +290,7 @@ class Nuvem extends ChangeNotifier {
   Future<bool> criarConta(String email, String senha, String nome) async {
     final u = nome.trim().toLowerCase();
     if (!usuarioValido(u)) throw ErroNuvem('Usuário: 3 a 20 letras minúsculas, números ou _.');
+    if (_reReservado.hasMatch(u)) throw ErroNuvem('Esse nome é reservado. Escolha outro.');
     if (senha.length < 8) throw ErroNuvem('Senha fraca: use 8 caracteres ou mais.');
     if (!await usuarioLivre(u)) throw ErroNuvem('Esse nome de usuário já existe.');
     final j = await _req('POST', '/auth/v1/signup', corpo: {'email': email.trim(), 'password': senha, 'data': {'usuario': u}}, auth: false) as Map<String, dynamic>;
@@ -360,6 +376,7 @@ class Nuvem extends ChangeNotifier {
     final u = nome.trim().toLowerCase();
     if (usuarioId == null) throw ErroNuvem('Entre de novo.');
     if (!usuarioValido(u)) throw ErroNuvem('Usuário: 3 a 20 letras minúsculas, números ou _.');
+    if (_reReservado.hasMatch(u)) throw ErroNuvem('Esse nome é reservado. Escolha outro.');
     await _req('POST', '/rest/v1/perfis', corpo: {'id': usuarioId, 'usuario': u}, extra: {'Prefer': 'return=minimal'});
     usuario = u;
     await _entrou();
@@ -517,6 +534,40 @@ class Nuvem extends ChangeNotifier {
 
   /// Sem pessoa, recomeca o ranking.
   Future<void> apagarPontos(String ranking, String? pessoa) => _rpc('apagar_pontos', {'id_': ranking, 'usuario_': pessoa});
+
+  // ------------------------------------------------------------ plumas
+  /// O saldo, como se viu da ultima vez. Nulo = ainda nao se sabe.
+  final plumas = ValueNotifier<int?>(null);
+
+  /// Um aviso de plumas acabado de chegar, para mostrar por cima da tela.
+  final chegou = ValueNotifier<Map<String, dynamic>?>(null);
+
+  Future<DadosCarteira> carteira() async {
+    if (!logado) throw ErroNuvem('Entre na sua conta.');
+    final r = await _rpc('carteira', const {});
+    if (r is! Map) throw ErroNuvem('Entre de novo.');
+    final d = DadosCarteira(r);
+    plumas.value = d.oficial ? null : d.total;
+    return d;
+  }
+
+  /// [pedido]: repetir o mesmo nao doa duas vezes.
+  Future<Map> doar(String pedido, {String? jogo, String? pessoa, required int quanto}) async => await _rpc('doar', {'pedido_': pedido, 'jogo_': jogo, 'pessoa_': pessoa, 'quanto_': quanto}) as Map;
+  Future<void> darPlumas(String pedido, String usuario, int quanto, String texto) => _rpc('dar_plumas', {'pedido_': pedido, 'usuario_': usuario, 'quanto_': quanto, 'texto_': texto});
+  Future<void> porAgradecimento(Agradecimento a) => _rpc('por_agradecimento', {'texto_': a.texto, 'cor_': a.cor, 'efeito_': a.efeito});
+  Future<Doadores> doadores({String? jogo, String? pessoa}) async {
+    final r = await _req('POST', '/rest/v1/rpc/doadores', corpo: {'jogo_': jogo, 'pessoa_': pessoa}, auth: logado);
+    return Doadores(r is Map ? r : const {});
+  }
+
+  Future<void> _chegaramPlumas(String id) async {
+    try {
+      final l = await _req('GET', '/rest/v1/notificacoes?id=eq.$id&select=id,tipo,alvo_tipo,alvo_id,quanto,perfis!origem(usuario,nome,avatar)') as List;
+      if (l.isNotEmpty) chegou.value = Map<String, dynamic>.from(l.first as Map);
+    } on ErroNuvem {
+      // fica no sino
+    }
+  }
 
   /// Tira do ar ou volta a por, e escreve o que ha de novo. O que for null fica como esta.
   Future<void> mudarJogo(String id, {bool? noAr, String? novidades}) => _req('POST', '/rest/v1/rpc/mudar_jogo', corpo: {'id_': id, 'no_ar_': noAr, 'novidades_': novidades});
@@ -879,7 +930,7 @@ class Nuvem extends ChangeNotifier {
 
   Future<List<Map<String, dynamic>>> notificacoes() async {
     if (!logado) return [];
-    final l = await _req('GET', '/rest/v1/notificacoes?select=id,tipo,alvo_tipo,alvo_id,lida,criado_em,perfis!origem(usuario,nome)&order=criado_em.desc&limit=80') as List;
+    final l = await _req('GET', '/rest/v1/notificacoes?select=id,tipo,alvo_tipo,alvo_id,quanto,lida,criado_em,perfis!origem(usuario,nome)&order=criado_em.desc&limit=80') as List;
     return [for (final e in l) Map<String, dynamic>.from(e as Map)];
   }
 
@@ -978,7 +1029,11 @@ class AoVivo {
     if (m is! String) return;
     try {
       final j = jsonDecode(m) as Map;
-      if (j['event'] == 'postgres_changes') unawaited(_n.atualizarNaoLidas());
+      if (j['event'] == 'postgres_changes') {
+        unawaited(_n.atualizarNaoLidas());
+        final p = j['payload'], d = p is Map ? p['data'] : null, r = d is Map ? d['record'] : null;
+        if (r is Map && (r['tipo'] == 'doacao' || r['tipo'] == 'plumas') && r['id'] is String) unawaited(_n._chegaramPlumas(r['id'] as String));
+      }
       // O que chegou enquanto a ligacao esteve em baixo.
       if (j['event'] == 'phx_reply' && j['topic'] == _canal) {
         _falhas = 0;

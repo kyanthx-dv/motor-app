@@ -7,6 +7,7 @@ import 'jogos.dart';
 import 'lingua.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
+import 'plumas.dart';
 import 'posts.dart';
 import 'tema.dart';
 
@@ -45,9 +46,11 @@ class Ranking {
 class AoVivoDoJogo {
   AoVivoDoJogo(Map j)
       : jogando = (j['jogando'] as num?)?.toInt() ?? 0,
-        rankings = [for (final r in j['rankings'] as List? ?? const []) Ranking(r as Map)];
+        rankings = [for (final r in j['rankings'] as List? ?? const []) Ranking(r as Map)],
+        doadores = Doadores(j['doadores'] as Map? ?? const {});
   final int jogando;
   final List<Ranking> rankings;
+  final Doadores doadores;
 }
 
 /// 1840 -> "1 840"; 8.25 -> "8,25".

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'avisos.dart';
@@ -9,14 +11,19 @@ import 'lingua.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'perfil.dart';
+import 'plumas.dart';
 import 'posts.dart';
 import 'publicar.dart';
+import 'rankings.dart';
 import 'regras.dart';
 import 'tema.dart';
 
 /// O menu do Perfil, no celular: entra pela direita com o que e da pessoa, e as configuracoes ficam numa tela sua.
 /// O que vier depois (plumas, amigos, estatisticas) entra aqui, e o Perfil continua limpo.
-Future<void> abrirMenu(BuildContext c) => showGeneralDialog<void>(
+Future<void> abrirMenu(BuildContext c) {
+  // O saldo aparece assim que chega; sem internet fica o ultimo.
+  if (Nuvem.i.logado) unawaited(Nuvem.i.carteira().then((_) {}, onError: (Object _) {}));
+  return showGeneralDialog<void>(
       context: c,
       barrierDismissible: true,
       barrierLabel: tr('Fechar o menu'),
@@ -25,6 +32,7 @@ Future<void> abrirMenu(BuildContext c) => showGeneralDialog<void>(
       transitionBuilder: (_, a, __, filho) => SlideTransition(position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic)), child: filho),
       pageBuilder: (d, _, __) => Align(alignment: Alignment.centerRight, child: _Menu(c)),
     );
+}
 
 class _Menu extends StatelessWidget {
   const _Menu(this.fora);
@@ -78,6 +86,22 @@ class _Menu extends StatelessWidget {
             ]),
             const SizedBox(height: 14),
             if (u != null) ...[
+              Toque(
+                aoTocar: () => ir(abrirCarteira),
+                raio: 16,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 64),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(color: Cores.cartao2, borderRadius: BorderRadius.circular(16)),
+                  child: Row(children: [
+                    const Pluma(tamanho: 34),
+                    const SizedBox(width: 13),
+                    Expanded(child: Text(tr('Carteira'), style: forte)),
+                    ValueListenableBuilder<int?>(valueListenable: Nuvem.i.plumas, builder: (_, n, __) => Text(n == null ? '' : pontosBonitos(n), style: titulo(20).copyWith(color: ouro))),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 12),
               par(quadro(Ic.controle, tr('Os seus jogos'), meusJogos), quadro(Ic.guardar, tr('Guardados'), (c) => abrir<void>(c, const Guardados()))),
               const SizedBox(height: 12),
               par(

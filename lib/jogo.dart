@@ -16,6 +16,7 @@ import 'nuvem.dart';
 import 'pacote.dart';
 import 'partida.dart';
 import 'pecas.dart';
+import 'plumas.dart';
 import 'posts.dart';
 import 'privacidade.dart';
 import 'publicar.dart';
@@ -116,6 +117,13 @@ class _JogoTelaState extends State<JogoTela> {
 
   bool get _meu => _j.autorId == Nuvem.i.usuarioId;
 
+  void _doar() => doar(context, jogo: _j, pessoaId: _j.autorId, usuario: _j.autor, aoDoar: _verAgora);
+  void _quemDoou() => quemDoou(context, jogo: _j.id, doar_: _meu || !_podeDoar ? null : _doar);
+  bool get _podeDoar => !_saiu && !_j.retirado && _j.noAr;
+
+  /// Os que mais doaram, por cima da capa.
+  Widget _flutuantes() => _agora == null || _agora!.doadores.postos.isEmpty ? const SizedBox.shrink() : DoadoresFlutuantes(_agora!.doadores, aoTocar: _quemDoou);
+
   Future<void> _semInternet() async {
     if (await Motor.baixado(_j.arquivo)) {
       if (mounted) aviso(context, tr('Este jogo já está no aparelho. Abre sem internet.'));
@@ -188,7 +196,7 @@ class _JogoTelaState extends State<JogoTela> {
     });
   }
 
-  Widget _acao(String icone, String texto, String nome, VoidCallback? f, {bool ligado = false}) => Expanded(
+  Widget _acao(String icone, String texto, String nome, VoidCallback? f, {bool ligado = false, bool moeda = false}) => Expanded(
         child: Toque(
           aoTocar: f,
           nome: nome,
@@ -196,9 +204,9 @@ class _JogoTelaState extends State<JogoTela> {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Column(children: [
-                Icone(icone, cor: ligado ? Cores.menta : Cores.texto, cheio: ligado),
+                moeda ? const Pluma() : Icone(icone, cor: ligado ? Cores.menta : Cores.texto, cheio: ligado),
                 const SizedBox(height: 5),
-                Text(texto, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ligado ? Cores.menta : Cores.texto)),
+                Text(texto, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: moeda ? ouro : (ligado ? Cores.menta : Cores.texto))),
               ]),
             ),
           ),
@@ -255,6 +263,7 @@ class _JogoTelaState extends State<JogoTela> {
             builder: (_, __) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               _acao(Ic.coracao, curto(_j.curtidas), _j.curti ? tr('Descurtir, {0}', [_j.curtidas]) : tr('Curtir, {0}', [_j.curtidas]), () => curtir(context, _j), ligado: _j.curti),
               _acao(Ic.guardar, _j.guardei ? tr('Guardado') : tr('Guardar'), _j.guardei ? tr('Tirar dos guardados') : tr('Guardar'), () => guardar(context, _j), ligado: _j.guardei),
+              if (_meu) _acao(Ic.pluma, curto(_agora?.doadores.total ?? 0), tr('Quem doou'), _quemDoou, moeda: true) else if (_podeDoar) _acao(Ic.pluma, tr('Doar'), tr('Doar a este jogo'), _doar, moeda: true),
               _acao(Ic.comentar, curto(_j.comentarios), tr('{0} comentários', [_j.comentarios]), null),
               _acao(Ic.compartilhar, tr('Enviar'), tr('Enviar o jogo a alguém'), () => enviarConvite(context, _j)),
             ]),
@@ -292,6 +301,7 @@ class _JogoTelaState extends State<JogoTela> {
           Expanded(
             child: Stack(fit: StackFit.expand, children: [
               CapaGrande(_j, largura: 1400),
+              _flutuantes(),
               Positioned(left: 18, top: 18, child: voltar),
               Positioned(right: 18, top: 18, child: mais),
             ]),
@@ -309,7 +319,7 @@ class _JogoTelaState extends State<JogoTela> {
             key: ValueKey(_j.id),
             topo: 0,
             cabeca: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              SizedBox(height: 250 + alto, child: CapaGrande(_j, largura: 900)),
+              SizedBox(height: 250 + alto, child: Stack(fit: StackFit.expand, children: [CapaGrande(_j, largura: 900), Padding(padding: EdgeInsets.only(top: alto), child: _flutuantes())])),
               Transform.translate(offset: const Offset(0, -22), child: DecoratedBox(decoration: BoxDecoration(color: Cores.fundo, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))), child: _corpo())),
             ]),
           ),

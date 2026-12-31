@@ -8,6 +8,8 @@ import 'jogos.dart';
 import 'lingua.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
+import 'plumas.dart';
+import 'rankings.dart';
 import 'posts.dart';
 import 'tema.dart';
 
@@ -44,7 +46,7 @@ class _AvisosState extends State<Avisos> {
   }
 
   int _aba = 0;
-  static const _tipos = <Set<String>>[{}, {'curtida'}, {'comentario', 'resposta'}, {'seguir'}];
+  static const _tipos = <Set<String>>[{}, {'curtida'}, {'comentario', 'resposta'}, {'seguir'}, {'doacao', 'plumas'}];
 
   Future<void> _carregar() async {
     if (!Nuvem.i.logado) return;
@@ -77,12 +79,15 @@ class _AvisosState extends State<Avisos> {
         'curtida' => tr('curtiu o seu {0}', [n['alvo_tipo'] == 'jogo' ? tr('jogo') : tr('post')]),
         'comentario' => tr('comentou no seu {0}', [n['alvo_tipo'] == 'jogo' ? tr('jogo') : tr('post')]),
         'resposta' => tr('respondeu ao seu comentário'),
+        'doacao' => n['alvo_tipo'] == 'jogo' ? tr('doou {0} plumas ao seu jogo', [pontosBonitos((n['quanto'] as num?) ?? 0)]) : tr('doou {0} plumas a você', [pontosBonitos((n['quanto'] as num?) ?? 0)]),
+        'plumas' => tr('deu {0} plumas a você', [pontosBonitos((n['quanto'] as num?) ?? 0)]),
         _ => tr('começou a seguir você'),
       };
 
   Future<void> _abrir(Map<String, dynamic> n) async {
     final id = n['alvo_id'] as String?;
     final jogo = n['alvo_tipo'] == 'jogo';
+    if (n['tipo'] == 'plumas') return abrirCarteira(context);
     if (id == null || (n['alvo_tipo'] != 'post' && !jogo)) return abrirPerfil(context, _quem(n));
     final p = _posts[id];
     p == null ? aviso(context, jogo ? tr('Esse jogo já não está na Veyra.') : tr('Esse post foi apagado.')) : abrirPublicacao(context, p);
@@ -120,7 +125,7 @@ class _AvisosState extends State<Avisos> {
               TextSpan(text: haQuanto(DateTime.tryParse('${n['criado_em']}') ?? DateTime.now()), style: TextStyle(fontWeight: FontWeight.w400, fontSize: 14, color: Cores.texto2)),
             ])),
           ),
-          if (p != null && p.midia != null) Padding(padding: const EdgeInsets.only(left: 12), child: ClipRRect(borderRadius: BorderRadius.circular(10), child: SizedBox.square(dimension: 46, child: CapaPost(p, largura: 150, sinal: 20)))),
+          if (n['tipo'] == 'doacao' || n['tipo'] == 'plumas') const Padding(padding: EdgeInsets.only(left: 12), child: Pluma(tamanho: 34)) else if (p != null && p.midia != null) Padding(padding: const EdgeInsets.only(left: 12), child: ClipRRect(borderRadius: BorderRadius.circular(10), child: SizedBox.square(dimension: 46, child: CapaPost(p, largura: 150, sinal: 20)))),
         ]),
       ),
     );
@@ -129,7 +134,7 @@ class _AvisosState extends State<Avisos> {
   Widget _corpo() {
     if (!Nuvem.i.logado) return Vazio(titulo_: tr('Entre para ver o que há de novo'), texto: tr('Curtidas, comentários e novos seguidores aparecem aqui.'), acao: tr('Entrar ou criar conta'), aoTocar: () => entrarNaConta(context));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Abas([tr('Tudo'), tr('Curtidas'), tr('Comentários'), tr('Seguidores')], _aba, (n) => setState(() => _aba = n)),
+      Abas([tr('Tudo'), tr('Curtidas'), tr('Comentários'), tr('Seguidores'), tr('Plumas')], _aba, (n) => setState(() => _aba = n)),
       Expanded(child: _avisos()),
     ]);
   }
@@ -144,6 +149,7 @@ class _AvisosState extends State<Avisos> {
         1 => Vazio(titulo_: tr('Nenhuma curtida ainda'), texto: tr('Quando alguém curtir um post ou jogo seu, aparece aqui.')),
         2 => Vazio(titulo_: tr('Nenhum comentário ainda'), texto: tr('O que escreverem nos seus posts e jogos, e as respostas, aparece aqui.')),
         3 => Vazio(titulo_: tr('Ninguém novo ainda'), texto: tr('Quem começar a seguir você aparece aqui.')),
+        4 => Vazio(titulo_: tr('Nenhuma pluma ainda'), texto: tr('Quando alguém doar a você ou a um jogo seu, aparece aqui.')),
         _ => Vazio(titulo_: tr('Nada novo'), texto: tr('Curtidas, comentários e novos seguidores aparecem aqui.')),
       };
     }

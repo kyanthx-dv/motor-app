@@ -29,6 +29,7 @@ final _numero = RegExp(r'-?[\d.]+');
 /// Os icones da Veyra, num quadro de 24.
 class Ic {
   static const coracao = 'M12 20C5 15 3.5 12 3.5 9C3.53 6.93 4.96 5.15 6.97 4.68C8.98 4.21 11.05 5.16 12 7C12.95 5.16 15.02 4.21 17.03 4.68C19.04 5.15 20.47 6.93 20.5 9C20.5 12 19 15 12 20Z';
+  static const pluma = 'M20.9 2.7C9.7 3.6 4.7 9.2 6.2 15.7C6.4 16.5 6.8 17.2 7.3 17.3C15 18 20.6 12.5 20.9 2.7ZM3.3 20.8L14 10';
   static const comentar = 'M4 5L20 5L20 16L10 16L6 19.5L6 16L4 16L4 5Z';
   static const tocar = 'M7 4.5L7 19.5L19 12L7 4.5Z';
   static const mais = 'M12 5L12 19M5 12L19 12';

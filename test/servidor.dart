@@ -22,6 +22,17 @@ class Servidor {
   Map<String, dynamic> nuvem = {};
   bool recusa = false;
 
+  /// As plumas. [doacao] nula = recusada.
+  Map<String, dynamic> carteira = {'total': 185, 'doar': 185, 'hoje': 1000, 'oficial': false, 'agradecimento': {'texto': '', 'cor': 'ouro', 'efeito': 'plumas'}, 'movimentos': const <Object>[]};
+  Map<String, dynamic> doadores = const {};
+  Map<String, dynamic>? agradecimento = {'texto': 'Valeu! Já compro ração para os lobos.', 'cor': 'roxo', 'efeito': 'estrelas'};
+  static Map<String, dynamic> quemDoou(List<(String, String, int)> l, {(int, int)? eu, int? total}) => {
+        'pessoas': l.length + (eu == null ? 0 : 1),
+        'total': total ?? l.fold<int>(0, (a, x) => a + x.$3),
+        'linhas': [for (final (i, (id, u, p)) in l.indexed) {'n': i + 1, 'usuario': id, 'nome': u, 'avatar': null, 'pontos': p, 'eu': id == Servidor.eu}],
+        'eu': eu == null ? null : {'n': eu.$1, 'pontos': eu.$2},
+      };
+
   static Map<String, dynamic> ranking(String nome, List<(String, String, num)> l, {bool maior = true, num? limite, (int, num)? eu}) => {
         'id': 'r-$nome',
         'nome': nome,
@@ -104,6 +115,12 @@ class Servidor {
     }
     final id = corpo == null || !caminho.startsWith('/rest/v1/rpc/') ? null : (jsonDecode(corpo) as Map)['id_'];
     if (caminho == '/rest/v1/rpc/ao_vivo_do_jogo') return (200, jsonEncode(aoVivo[id]));
+    if (caminho == '/rest/v1/rpc/carteira') return (200, jsonEncode(carteira));
+    if (caminho == '/rest/v1/rpc/doadores') return (200, jsonEncode(doadores));
+    if (caminho == '/rest/v1/rpc/doar') {
+      final q = (jsonDecode(corpo!) as Map)['quanto_'] as int;
+      return agradecimento == null ? (400, '{"code":"P0001","message":"Você não pode doar a esta pessoa."}') : (200, jsonEncode({'quanto': q, 'recebe': q - q ~/ 10, 'agradecimento': agradecimento}));
+    }
     if (caminho == '/rest/v1/rpc/abrir_jogo') return (200, jsonEncode({'nuvem': nuvem, 'rankings': aoVivo[id]?['rankings'] ?? const <Object>[]}));
     if (caminho == '/rest/v1/rpc/do_jogo') return recusa ? (400, '{"code":"P0001","message":"não"}') : (200, jsonEncode(aoVivo[id]?['rankings'] ?? const <Object>[]));
     if (caminho == '/rest/v1/rpc/publicar_jogo') return (200, jsonEncode({'id': eu, 'codigo': 'NVNVNVNV', 'versao': 1}));

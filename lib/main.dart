@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'abertura.dart';
 import 'jogos.dart';
 import 'nuvem.dart';
+import 'plumas.dart';
 import 'posts.dart';
 import 'prefs.dart';
 import 'registro.dart';
@@ -73,7 +74,7 @@ class _VeyraAppState extends State<VeyraApp> {
               disableAnimations: m.disableAnimations || p.menosAnimacoes,
               textScaler: p.letra == 1 ? m.textScaler : TextScaler.linear(m.textScaler.scale(1) * p.letra),
             ),
-            child: filho!,
+            child: FaixaDeAviso(child: filho!),
           );
         },
         home: widget.inicio ?? const Abertura(preparar: _preparar),

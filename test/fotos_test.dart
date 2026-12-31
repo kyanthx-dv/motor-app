@@ -28,6 +28,7 @@ import 'package:veyra/motor.dart';
 import 'package:veyra/novo_post.dart';
 import 'package:veyra/nuvem.dart';
 import 'package:veyra/pacote.dart';
+import 'package:veyra/plumas.dart';
 import 'package:veyra/paisagem.dart';
 import 'package:veyra/perfil.dart';
 import 'package:veyra/post.dart';
@@ -160,10 +161,37 @@ void main() {
         'rankings': [
           Servidor.ranking('Recorde', [(Servidor.nia, 'nia', 1840), (Servidor.zed, 'zed', 1615), ('l', 'luma', 1590), ('d', 'davi', 1204), ('b', 'bia_dev', 1180), ('g', 'gil', 900)], eu: (27, 612), limite: 5000),
           Servidor.ranking('Fase mais rápida', [(Servidor.zed, 'zed', 41.25)], maior: false),
-        ]
+        ],
+        'doadores': Servidor.quemDoou([(Servidor.nia, 'nia', 150), (Servidor.zed, 'zed', 90), ('l', 'luma', 50)]),
       }
     };
     await foto(t, 'jogo', JogoTela(Jogo(s.jogos.first)));
+    s.aoVivo['${s.jogos[2]['id']}'] = {'jogando': 3, 'rankings': const <Object>[], 'doadores': Servidor.quemDoou([(Servidor.zed, 'zed', 340), ('l', 'luma', 50)])};
+    s.doadores = Servidor.quemDoou([(Servidor.nia, 'nia', 150), (Servidor.zed, 'zed', 90), ('l', 'luma', 50), ('d', 'davi', 20), (Servidor.eu, 'kyan', 10)]);
+    s.carteira = {
+      ...s.carteira,
+      'movimentos': [
+        for (final (i, (m, q, n, j, x)) in const [('recebeu', 45, 'nia', 'Guarda-Noturno', ''), ('doou', -20, 'nia', 'Trilha da montanha', ''), ('presente', 200, 'veyra', null, 'Evento da semana'), ('recebeu', 81, 'zed', null, '')].indexed)
+          {'motivo': m, 'quanto': q, 'nome': n, 'avatar': null, 'jogo_titulo': j, 'texto': x, 'em': DateTime.now().subtract(Duration(hours: 2 + i * 21)).toIso8601String()},
+      ],
+    };
+    await foto(t, 'jogo_doar', JogoTela(Jogo(s.jogos[2])), tocar: 'Doar a este jogo');
+    await foto(t, 'carteira', const CarteiraTela());
+    await foto(t, 'agradecimento', const AgradecimentoTela(Agradecimento('Valeu! Já compro ração para os lobos.', 'roxo', 'estrelas')));
+    for (final (n, f) in <(String, void Function(BuildContext))>[
+      ('obrigado', (c) => agradecer(c, const Agradecimento('Valeu! Já compro ração para os lobos.', 'roxo', 'estrelas'), usuario: 'nia', pessoaId: 'x', quanto: 50)),
+      ('obrigado_ouro', (c) => agradecer(c, const Agradecimento('', 'ouro', 'plumas'), usuario: 'nia', pessoaId: 'x', quanto: 100)),
+      ('quem_doou', (c) => quemDoou(c, jogo: 'x', doar_: () {})),
+      ('doar', (c) => doar(c, jogo: Jogo(s.jogos[2]), pessoaId: Servidor.nia, usuario: 'nia')),
+    ]) {
+      await foto(t, n, _Abre(f, JogoTela(Jogo(s.jogos[2]))), ms: 1500);
+    }
+    Nuvem.i.chegou.value = {'tipo': 'doacao', 'alvo_tipo': 'jogo', 'quanto': 50, 'perfis': {'usuario': 'nia'}};
+    await foto(t, 'faixa', _Abre((_) {
+      final v = Nuvem.i.chegou.value!;
+      Nuvem.i.chegou.value = Map.of(v);
+    }, const Casca()));
+    Nuvem.i.chegou.value = null;
     await foto(t, 'cuidar_rankings', CuidarRankings(Jogo(s.jogos.first)));
     final todos = s.jogos;
     s.jogos = [todos.first];
@@ -252,6 +280,27 @@ void main() {
     await foto(t, 'vazio', const Casca());
     Nuvem.i.entrarNoTeste('', 'x');
   });
+}
+
+/// Uma tela que abre outra coisa por cima de si.
+class _Abre extends StatefulWidget {
+  const _Abre(this.f, this.fundo);
+  final void Function(BuildContext) f;
+  final Widget fundo;
+
+  @override
+  State<_Abre> createState() => _AbreState();
+}
+
+class _AbreState extends State<_Abre> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => widget.f(context));
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.fundo;
 }
 
 /// A folha de configuracoes ja aberta por cima do perfil.

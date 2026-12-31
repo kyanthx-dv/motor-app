@@ -15,6 +15,7 @@ import 'lingua.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'perfil.dart';
+import 'plumas.dart';
 import 'posts.dart';
 import 'regras.dart';
 import 'tema.dart';
@@ -190,6 +191,7 @@ class _Lateral extends StatelessWidget {
           for (final (n, (i, nome, icone)) in secoes.indexed)
             Padding(padding: const EdgeInsets.only(bottom: 4), child: Entra(deLado: true, ordem: n + 1, child: _Item(nome: tr(nome), icone: icone, ligado: i == aba, aoTocar: () => ir(i)))),
           const Spacer(),
+          ListenableBuilder(listenable: Nuvem.i, builder: (context, _) => Nuvem.i.logado ? Padding(padding: const EdgeInsets.only(bottom: 4), child: _Item(nome: tr('Carteira'), icone: Ic.pluma, ligado: false, aoTocar: () => abrirCarteira(context))) : const SizedBox.shrink()),
           ValueListenableBuilder<int>(
             valueListenable: Nuvem.i.naoLidas,
             builder: (context, n, _) => _Item(

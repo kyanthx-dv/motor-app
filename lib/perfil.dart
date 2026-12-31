@@ -18,6 +18,7 @@ import 'jogos.dart';
 import 'novo_post.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
+import 'plumas.dart';
 import 'posts.dart';
 import 'publicar.dart';
 import 'privacidade.dart';
@@ -167,6 +168,7 @@ class _CorpoState extends State<_Corpo> {
         if (telaLarga(context)) const SizedBox.shrink() else BotaoIcone(Ic.pontos, tr('Menu'), sobreImagem: true, aoTocar: () => abrirMenu(context))
       else if (id != null)
         BotaoOpcoes(sobreImagem: true, [
+          (Ic.podio, tr('Quem doou'), () => quemDoou(context, pessoa: id), false),
           (Ic.bandeira, tr('Denunciar perfil'), () => denunciar(context, 'perfil', id, tr('este perfil')), false),
           (Ic.bloquear, _bloqueado ? tr('Desbloquear') : tr('Bloquear'), () => _bloquear(id), !_bloqueado),
         ]),
@@ -238,7 +240,11 @@ class _CorpoState extends State<_Corpo> {
           })
         : _bloqueado
             ? Botao(tr('Desbloquear'), principal: false, altura: 48, aoTocar: () => _bloquear(p['id'] as String))
-            : BotaoSeguir(id: p['id'] as String, usuario: widget.usuario, principal: true, altura: 48, aoMudar: (v) => setState(() => _seguidores += v ? 1 : -1));
+            : Row(mainAxisSize: MainAxisSize.min, children: [
+                Flexible(flex: largo ? 0 : 1, fit: largo ? FlexFit.loose : FlexFit.tight, child: BotaoSeguir(id: p['id'] as String, usuario: widget.usuario, principal: true, altura: 48, aoMudar: (v) => setState(() => _seguidores += v ? 1 : -1))),
+                const SizedBox(width: 12),
+                Botao(tr('Doar'), principal: false, altura: 48, enfeite: const Pluma(), aoTocar: () => doar(context, pessoaId: p['id'] as String, usuario: widget.usuario)),
+              ]);
     final numeros = Row(mainAxisSize: MainAxisSize.min, children: [numero(_posts.length, _posts.length == 1 ? tr('post') : tr('posts')), numero(_seguidores, _seguidores == 1 ? tr('seguidor') : tr('seguidores')), numero(_seguindo, tr('seguindo'))]);
     final desenhos = Desenhos.i.lista.length;
     const branco = [Shadow(color: Color(0xAA060B18), blurRadius: 12, offset: Offset(0, 1))];

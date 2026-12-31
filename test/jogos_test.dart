@@ -23,6 +23,7 @@ import 'package:veyra/linguas/es.dart';
 import 'package:veyra/main.dart';
 import 'package:veyra/motor.dart';
 import 'package:veyra/nuvem.dart';
+import 'package:veyra/plumas.dart';
 import 'package:veyra/pacote.dart';
 import 'package:veyra/partida.dart';
 import 'package:veyra/rankings.dart';
@@ -299,7 +300,7 @@ void main() {
           for (var a = 0; a < 7; a++) Casca(aba: a),
           for (var a = 0; a < 5; a++) Config(parte: a),
           const Config(), const Busca(), const Avisos(), const MeusJogos(), const Regras(aceitar: true), const SeusDados(), const Entrar(), const Entrar(criar: true), const NovoDesenho(), const NovoPost(), const PerfilTela('nia'), //
-          JogoTela(Jogo(s.jogos[1])), Publicar(jogo: Jogo(s.jogos[2])), const Publicar(), CuidarRankings(Jogo(s.jogos[2])), const ListaJogos(modelos: true), PostTela(Post(s.posts.first)), Textos('x', privacidade), EditorDesenho(Documento('Zzz', 16, 16), 'z'),
+          const CarteiraTela(), const AgradecimentoTela(Agradecimento('', 'ouro', 'plumas')), const DarPlumas(), JogoTela(Jogo(s.jogos[1])), Publicar(jogo: Jogo(s.jogos[2])), const Publicar(), CuidarRankings(Jogo(s.jogos[2])), const ListaJogos(modelos: true), PostTela(Post(s.posts.first)), Textos('x', privacidade), EditorDesenho(Documento('Zzz', 16, 16), 'z'),
         ];
         final restos = <String>{};
         for (final w in telas) {
@@ -403,6 +404,114 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  for (final (nome, tam) in [('pc', pc), ('celular', cel)]) {
+    testWidgets('doar a um jogo, com o agradecimento de quem o fez ($nome)', (t) async {
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      s.aoVivo = {id1: {'jogando': 0, 'rankings': const <Object>[], 'doadores': Servidor.quemDoou([(Servidor.zed, 'zed', 90), (Servidor.eu, 'kyan', 10)])}};
+      s.doadores = Servidor.quemDoou([(Servidor.zed, 'zed', 90), (Servidor.eu, 'kyan', 10)]);
+      final j = Jogo(s.jogos.firstWhere((x) => x['autor'] != Servidor.eu && x['publico'] == true));
+      s.aoVivo[j.id] = s.aoVivo[id1]!;
+      await tela(t, JogoTela(j), tam);
+      expect(find.text('90'), findsOneWidget); // a flutuar na capa
+      await t.tap(find.text('90'));
+      await passar(t);
+      expect(find.text('2 pessoas, 100 plumas'), findsOneWidget);
+      await t.tap(find.byType(Botao).last);
+      await passar(t);
+      expect(find.text('Taxa da Veyra, 10%'), findsOneWidget);
+      expect(find.text('45'), findsOneWidget);
+      await t.tap(find.text('Outro'));
+      await passar(t);
+      await t.enterText(find.byKey(const ValueKey('quanto')), '500');
+      await passar(t);
+      expect(find.text('Você pode doar até 185.'), findsOneWidget);
+      await t.enterText(find.byKey(const ValueKey('quanto')), '55');
+      await passar(t);
+      await t.ensureVisible(find.text('Doar 55 plumas'));
+      s.agradecimento = null;
+      await t.tap(find.text('Doar 55 plumas'));
+      await passar(t);
+      expect(find.text('Você não pode doar a esta pessoa.'), findsOneWidget);
+      s.agradecimento = {'texto': 'Valeu!', 'cor': 'azul', 'efeito': 'confetes'};
+      await t.tap(find.text('Doar 55 plumas'));
+      await passar(t);
+      expect(find.text('Valeu!'), findsOneWidget);
+      expect(find.text('Você doou 55 plumas'), findsOneWidget);
+      final p = [for (final x in s.pedidos) if (x.$2.endsWith('rpc/doar')) x.$3! as Map];
+      expect(p, hasLength(2));
+      expect(p.first, allOf(containsPair('jogo_', j.id), containsPair('pessoa_', null), containsPair('quanto_', 55)));
+      expect(p.first['pedido_'], p.last['pedido_']); // tentar de novo e o mesmo pedido
+      await t.tap(find.text('Continuar'));
+      await passar(t);
+      expect(find.text('Valeu!'), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('carteira, sem plumas e conta oficial ($nome)', (t) async {
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      s.carteira = {
+        ...s.carteira, 'total': 120, 'doar': 90,
+        'movimentos': [
+          {'motivo': 'recebeu', 'quanto': 45, 'texto': '', 'em': DateTime.now().toIso8601String(), 'nome': 'nia', 'avatar': null, 'jogo_titulo': 'Guarda-Noturno'},
+          {'motivo': 'doou', 'quanto': -20, 'texto': '', 'em': DateTime.now().toIso8601String(), 'nome': null, 'avatar': null, 'jogo_titulo': null},
+        ],
+      };
+      await tela(t, const CarteiraTela(), tam);
+      expect(find.text('120'), findsOneWidget);
+      expect(find.textContaining('Você pode doar 90.'), findsOneWidget);
+      expect(find.text('@nia doou ao seu jogo'), findsOneWidget);
+      expect(find.text('+45'), findsOneWidget);
+      expect(find.text('Você doou a Alguém'), findsOneWidget);
+      expect(find.text('Dar plumas'), findsNothing);
+      s.carteira = {...s.carteira, 'oficial': true, 'total': 0, 'doar': 0, 'taxas': 12};
+      await tela(t, CarteiraTela(key: UniqueKey()), tam);
+      expect(find.text('Sem limite'), findsOneWidget);
+      await t.tap(find.text('Dar plumas'));
+      await passar(t);
+      await t.enterText(find.byKey(const ValueKey('quem')), ' @Nia');
+      await t.enterText(find.byKey(const ValueKey('quantas')), '200');
+      await t.tap(find.byType(Botao).last);
+      await passar(t);
+      await t.tap(find.text('Dar'));
+      await passar(t);
+      expect(s.pedidos.singleWhere((x) => x.$2.endsWith('rpc/dar_plumas')).$3, allOf(containsPair('usuario_', 'nia'), containsPair('quanto_', 200)));
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('o agradecimento e a faixa de aviso ($nome)', (t) async {
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      await tela(t, const AgradecimentoTela(Agradecimento('', 'ouro', 'plumas')), tam);
+      await t.enterText(find.byType(TextField), 'vai a site.com');
+      await t.tap(find.text('Guardar'));
+      await passar(t);
+      expect(find.text('O agradecimento não pode ter links.'), findsOneWidget);
+      await t.enterText(find.byType(TextField), 'Muito obrigado!');
+      await t.ensureVisible(find.text('Corações'));
+      await t.tap(find.text('Corações'));
+      await passar(t);
+      await t.tap(find.text('Guardar'));
+      await passar(t);
+      expect(s.pedidos.singleWhere((x) => x.$2.endsWith('rpc/por_agradecimento')).$3, {'texto_': 'Muito obrigado!', 'cor_': 'ouro', 'efeito_': 'coracoes'});
+
+      await tela(t, const FaixaDeAviso(child: Scaffold(body: Text('fundo'))), tam);
+      addTearDown(() => Nuvem.i.chegou.value = null);
+      Nuvem.i.chegou.value = {'tipo': 'doacao', 'alvo_tipo': 'jogo', 'quanto': 50, 'perfis': {'usuario': 'nia'}};
+      await passar(t);
+      expect(find.text('@nia doou 50 plumas').first, findsOneWidget);
+      await t.pump(const Duration(seconds: 6));
+      await passar(t);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  test('nomes que se fazem passar pela Veyra', () async {
+    for (final n in ['veyra', '_veyra_loja', 'admin1', 'suporte']) {
+      await expectLater(Nuvem.i.criarConta('a@b.cv', 'umasenha9', n), throwsA(isA<ErroNuvem>()));
+    }
+    expect(s.pedidos, isEmpty);
+    expect(novoId(), matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
+  });
 
   test('pontos com espacos nos milhares', () {
     for (final (n, x) in [(0, '0'), (612, '612'), (1840, '1 840'), (-1234567.5, '-1 234 567,5'), (8.25, '8,25')]) {
