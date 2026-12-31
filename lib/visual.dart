@@ -199,14 +199,14 @@ Color corDaMoldura(Object? m) => switch (m) {
 /// As letras do nome: a familia, e quanto se ajusta o tamanho para todas parecerem do mesmo.
 const fontesDoNome = {
   'f_pincel': ('NomePincel', 0.92),
-  'f_quadrinhos': ('NomeQuadrinhos', 1.1),
+  'f_quadrinhos': ('NomeQuadrinhos', 1.2),
   'f_manuscrita': ('NomeManuscrita', 1.26),
-  'f_pixel': ('NomePixel', 0.68),
+  'f_pixel': ('NomePixel', 0.72),
   'f_futuro': ('NomeFuturo', 0.88),
-  'f_terror': ('NomeTerror', 1.08),
+  'f_terror': ('NomeTerror', 1.18),
 };
 
-TextStyle _comFonte(TextStyle e, Object? fonte) => switch (fontesDoNome[fonte]) { (final f, final k) => e.copyWith(fontFamily: f, fontSize: (e.fontSize ?? 15) * k, height: 1.3), _ => e };
+TextStyle _comFonte(TextStyle e, Object? fonte) => switch (fontesDoNome[fonte]) { (final f, final k) => e.copyWith(fontFamily: f, fontSize: (e.fontSize ?? 15) * k, height: 1.3, fontWeight: FontWeight.w400), _ => e };
 
 /// [modo]: brilho (a cor corre), neon (pulsa), escrito (letra a letra) ou onda (as letras balancam).
 class NomeEnfeitado {

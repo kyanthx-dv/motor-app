@@ -171,7 +171,7 @@ class Ninho extends StatefulWidget {
 }
 
 class _NinhoState extends State<Ninho> {
-  late int _aba = widget.meus ? tiposDeItem.length : 0;
+  late int _aba = widget.meus ? 0 : 1;
   List<Item>? _l;
   Visual _uso = Visual.nenhum;
   String? _erro;
@@ -247,17 +247,17 @@ class _NinhoState extends State<Ninho> {
       largura: 940,
       acao: const Saldo(),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Abas([for (final t in tiposDeItem.values) tr(t), tr('Os meus')], _aba, (n) => setState(() => _aba = n), junto: true),
+        Abas([tr('Os meus'), for (final t in tiposDeItem.values) tr(t)], _aba, (n) => setState(() => _aba = n), junto: true),
         Expanded(
           child: _erro != null
               ? Falhou(_erro!, deNovo: _ler)
               : l == null
                   ? const Center(child: Carregando())
                   : Builder(builder: (_) {
-                      final v = _aba == tiposDeItem.length ? [for (final i in l) if (i.meu && i.tipo != 'pack') i] : [for (final i in l) if (i.tipo == tipos[_aba] && (i.vende || i.meu)) i];
+                      final v = _aba == 0 ? [for (final i in l) if (i.meu && i.tipo != 'pack') i] : [for (final i in l) if (i.tipo == tipos[_aba - 1] && (i.vende || i.meu)) i];
                       if (v.isEmpty) {
-                        return _aba == tiposDeItem.length
-                            ? Vazio(titulo_: tr('Ainda não tem enfeites'), texto: tr('O que comprar ou ganhar em eventos aparece aqui, e fica para sempre.'), acao: tr('Ver molduras'), aoTocar: () => setState(() => _aba = 1))
+                        return _aba == 0
+                            ? Vazio(titulo_: tr('Ainda não tem enfeites'), texto: tr('O que comprar ou ganhar em eventos aparece aqui, e fica para sempre.'), acao: tr('Ver molduras'), aoTocar: () => setState(() => _aba = 2))
                             : Vazio(titulo_: tr('Nada aqui agora'), texto: tr('Volte noutro dia: há coisas que só aparecem em eventos.'));
                       }
                       return RefreshIndicator(
