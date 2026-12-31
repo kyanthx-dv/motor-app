@@ -10,6 +10,8 @@ import 'package:path_provider/path_provider.dart';
 import 'desenho.dart';
 import 'desenho_nucleo.dart';
 import 'desenhos.dart';
+import 'novo_projeto.dart';
+import 'projetos.dart';
 import 'icones.dart';
 import 'jogo.dart';
 import 'jogos.dart';
@@ -39,6 +41,7 @@ class _CriarState extends State<Criar> {
   void initState() {
     super.initState();
     Desenhos.i.carregar();
+    Projetos.i.carregar();
     Nuvem.i.addListener(_conta);
     _ler();
   }
@@ -119,7 +122,7 @@ class _CriarState extends State<Criar> {
           padding: const EdgeInsets.all(18),
           margin: const EdgeInsets.only(bottom: 14),
           decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)),
-          child: Text(tr('Os jogos são feitos no editor, no PC. Depois é só publicar aqui.'), style: apagado.copyWith(height: 1.4)),
+          child: Text(Projetos.ha ? tr('Os jogos que publicar aparecem aqui.') : tr('Os jogos são feitos no editor, no PC. Depois é só publicar aqui.'), style: apagado.copyWith(height: 1.4)),
         ),
     ]);
   }
@@ -147,7 +150,7 @@ class _CriarState extends State<Criar> {
     final largo = telaLarga(context), m = largo ? 36.0 : 18.0;
     void novo() => abrir<void>(context, const NovoDesenho(), inteira: true);
     return ListenableBuilder(
-      listenable: Listenable.merge([Desenhos.i, Jogos.i]),
+      listenable: Listenable.merge([Desenhos.i, Jogos.i, Projetos.i]),
       builder: (context, _) {
         final modelos = Jogos.i.modelos.isNotEmpty;
         return RefreshIndicator(
@@ -171,13 +174,14 @@ class _CriarState extends State<Criar> {
               ])
             else ...[
               Row(children: [
-                _opcao(Ic.controle, tr('Jogo'), _jogos, principal: true),
+                _opcao(Ic.controle, tr('Jogo'), Projetos.ha ? () => abrir<void>(context, const NovoProjeto()) : _jogos, principal: true),
                 const SizedBox(width: 10),
                 _opcao(Ic.lapis, tr('Desenho'), novo),
                 const SizedBox(width: 10),
                 _opcao(Ic.comentar, tr('Post'), () => novoPost(context)),
               ]),
               const SizedBox(height: 18),
+              if (Projetos.i.lista.isNotEmpty) ...[_tit(tr('Continuar a criar')), const SizedBox(height: 4), const OsProjetos(), const SizedBox(height: 14)],
               _osJogos(),
               if (modelos) ...[const SizedBox(height: 10), _osModelos()],
             ],

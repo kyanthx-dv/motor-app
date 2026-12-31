@@ -1,0 +1,274 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:veyra/casca.dart';
+import 'package:veyra/criar.dart';
+import 'package:veyra/desenho_nucleo.dart';
+import 'package:veyra/desenhos.dart';
+import 'package:veyra/editor.dart';
+import 'package:veyra/main.dart';
+import 'package:veyra/mesa.dart';
+import 'package:veyra/motor.dart';
+import 'package:veyra/nucleo/modelos_projeto.dart';
+import 'package:veyra/nuvem.dart';
+import 'package:veyra/pacote.dart';
+import 'package:veyra/prefs.dart';
+import 'package:veyra/projetos.dart';
+import 'package:veyra/tema.dart';
+
+import 'servidor.dart';
+
+const cel = Size(390, 844), deitado = Size(844, 390);
+
+/// O editor do celular com o nucleo de verdade (Rust, compilado para Linux no CI).
+void main() {
+  final nucleo = Platform.environment['EDITOR_NUCLEO'];
+  final salta = nucleo == null ? 'sem o nucleo compilado' : null;
+  late Directory pasta;
+
+  setUp(() {
+    Servidor().ligar();
+    Projetos.biblioteca = nucleo;
+    Projetos.i.lista = [];
+    pasta = Directory.systemTemp.createTempSync('veyra');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), (_) async => pasta.path);
+    Desenhos.i.esquecer();
+  });
+  tearDown(() async {
+    Projetos.biblioteca = null;
+    Motor.abrirNoTeste = null;
+    await Nuvem.i.sair();
+  });
+
+  Future<void> passar(WidgetTester t, [int n = 8]) async {
+    for (var i = 0; i < n; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 12)));
+      await t.pump(const Duration(milliseconds: 80));
+    }
+  }
+
+  Future<void> tela(WidgetTester t, Widget w, Size tam) async {
+    t.view.physicalSize = tam;
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(VeyraApp(inicio: w));
+    await passar(t);
+  }
+
+  ModeloProjeto modelo(String id) => modelosDeProjeto.firstWhere((m) => m.id == id);
+  Future<Mesa> mesa(WidgetTester t, String id, {bool vertical = false}) async {
+    final p = (await t.runAsync(() => Projetos.i.criar('Prova', modelo(id), vertical: vertical)))!;
+    return Mesa(p);
+  }
+
+  Finder mapa() => find.bySemanticsLabel('Mapa do jogo');
+
+  /// Onde esta um ponto do jogo, na tela (enquadrado, como ao abrir).
+  Offset em(WidgetTester t, Mesa m, Offset p) {
+    final r = t.getRect(mapa()), z = [(r.width - 36) / m.telaW, (r.height - 36) / m.telaH].reduce((a, b) => a < b ? a : b);
+    return r.topLeft + Offset((r.width - m.telaW * z) / 2 + p.dx * z, (r.height - m.telaH * z) / 2 + p.dy * z);
+  }
+
+  testWidgets('todos os modelos abrem, e o que se junta exporta um jogo valido', (t) async {
+    for (final id in ['plataforma', 'cima', 'guarda', 'vazio']) {
+      for (final v in [false, if (modelo(id).emPe) true]) {
+        final m = await mesa(t, id, vertical: v);
+        final erros = <String>[];
+        m.aoFalhar = erros.add;
+        expect(m.telaH > m.telaW, v, reason: id);
+        final antes = m.quadro.n;
+        const tipos = ['jogador', 'inimigo', 'chao', 'coletavel', 'texto', 'luz', 'sensor', 'circulo', 'vazio'];
+        for (final (i, x) in tipos.indexed) {
+          m.juntar(x, Offset(60.0 + i * 30, 120));
+        }
+        expect(erros, isEmpty);
+        expect(m.quadro.n, antes + tipos.length);
+        final ui = [for (final x in m.estado['interface'] as List) (x as Map)['tipo']];
+        expect(ui.where((x) => x == 'joystick'), hasLength(1), reason: '$id: um so joystick');
+        final d = Directory('${pasta.path}/saida');
+        m.exportar(d);
+        expect(lerJogo(d.path).arquivos.keys, contains('cena.json'));
+        // Fica uma copia para o motor a abrir no CI.
+        if (Platform.environment['JOGOS'] case final String s) {
+          File('$s/$id${v ? '_em_pe' : ''}.motor').writeAsBytesSync(lerJogo(d.path).bytes);
+        }
+        for (var i = 0; i < tipos.length; i++) {
+          m.desfazer();
+        }
+        expect(m.quadro.n, antes);
+        await t.pump(const Duration(seconds: 1));
+        m.dispose();
+      }
+    }
+  }, skip: nucleo == null);
+
+  testWidgets('mover, puxar, desfazer e ficar guardado', (t) async {
+    final m = await mesa(t, 'vazio');
+    m.juntar('chao', const Offset(400, 200));
+    m.escolher(null);
+    await tela(t, EditorJogo(m), cel);
+    // Tocar escolhe; so depois e que arrastar move.
+    await t.tapAt(em(t, m, const Offset(400, 200)));
+    await passar(t, 3);
+    expect(m.nomeDe(m.sel!), 'chão');
+    final r = m.caixa(m.sel)!;
+    await t.dragFrom(em(t, m, const Offset(400, 200)), const Offset(0, 40));
+    await passar(t, 3);
+    final r2 = m.caixa(m.sel)!;
+    expect(r2.top, greaterThan(r.top + 40));
+    expect(r2.size, r.size);
+    expect(r2.top % 8, 0); // preso a grade
+    // O corpo cresce com o desenho.
+    m
+      ..comecarGesto()
+      ..puxar(true, true, r2.bottomRight + const Offset(80, 16))
+      ..acabarGesto();
+    final r3 = m.caixa(m.sel)!;
+    expect(r3.topLeft, r2.topLeft);
+    expect((r3.width - r2.width, r3.height - r2.height), (80, 16));
+    expect(m.comp(m.sel!, 'Body')!['w'], r3.width);
+    await t.pump();
+    await t.tap(find.byTooltip('Desfazer'));
+    await passar(t, 3);
+    expect(m.caixa(m.sel), r2);
+    expect(m.comp(m.sel!, 'Body')!['w'], r2.width);
+    await t.pump(const Duration(seconds: 1)); // guarda sozinho
+    expect(m.ed.alterado, isFalse);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    final p = m.projeto;
+    m.dispose();
+    final outra = Mesa(p);
+    expect(outra.caixa(outra.quadro.id(0)), r2);
+    outra.dispose();
+  }, skip: nucleo == null);
+
+  testWidgets('dois dedos aproximam sem mexer no objeto', (t) async {
+    final m = await mesa(t, 'vazio');
+    m.juntar('inimigo', const Offset(400, 225));
+    await tela(t, EditorJogo(m), cel);
+    final r = m.caixa(m.sel), meio = t.getCenter(mapa());
+    final a = await t.startGesture(meio - const Offset(60, 120)), b = await t.startGesture(meio + const Offset(60, 120));
+    await a.moveBy(const Offset(-40, -60));
+    await b.moveBy(const Offset(40, 60));
+    await a.moveBy(const Offset(-10, -10));
+    await a.up();
+    await b.up();
+    await passar(t, 3);
+    expect(m.caixa(m.sel), r);
+    expect(find.text('44%'), findsNothing);
+    expect(t.takeException(), isNull);
+    await t.pump(const Duration(seconds: 1));
+    await t.pumpWidget(const SizedBox());
+    m.dispose();
+  }, skip: nucleo == null);
+
+  for (final (nome, tam) in [('celular', cel), ('deitado', deitado)]) {
+    testWidgets('ajustes de cada objeto cabem e funcionam ($nome)', (t) async {
+      final m = await mesa(t, 'plataforma');
+      await tela(t, EditorJogo(m), tam);
+      for (final x in ['jogador', 'texto', 'luz', 'chao']) {
+        m.juntar(x, const Offset(300, 200));
+        await passar(t, 2);
+        await t.tap(find.byTooltip('Ajustes do objeto'));
+        await passar(t, 3);
+        for (final a in ['Lugar', 'Aparência', 'Corpo', 'Jeito']) {
+          await t.tap(find.text(a));
+          await passar(t, 2);
+          expect(t.takeException(), isNull, reason: '$x, $a');
+        }
+        await t.tap(find.byTooltip('Fechar'));
+        await passar(t, 2);
+      }
+      await t.tap(find.byTooltip('Ajustes do objeto'));
+      await passar(t, 2);
+      await t.tap(find.text('Lugar'));
+      await passar(t, 2);
+      await t.enterText(find.widgetWithText(TextField, '400'), '160');
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await passar(t, 3);
+      expect(m.caixa(m.sel)!.width, 160);
+      expect(m.comp(m.sel!, 'Body')!['w'], 160);
+      await t.tap(find.text('Corpo'));
+      await passar(t, 2);
+      await t.tap(find.byType(Switch).first);
+      await passar(t, 2);
+      expect(m.comp(m.sel!, 'Body'), isNull);
+      // Voltar fecha primeiro os ajustes.
+      await t.binding.handlePopRoute();
+      await passar(t, 2);
+      expect(find.byTooltip('Ajustes do objeto'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await t.pump(const Duration(seconds: 1));
+      await t.pumpWidget(const SizedBox());
+      m.dispose();
+    }, skip: nucleo == null);
+  }
+
+  testWidgets('do Criar ao teste: novo jogo, juntar um desenho, testar, sair e continuar', (t) async {
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    await t.runAsync(() async {
+      final d = Documento('Gato', 16, 16, tipo: 'Personagens');
+      d.cam.px.fillRange(0, 256, 0xFFFF0000);
+      await Desenhos.i.guardar('d1', d);
+    });
+    final abertos = <(String, String)>[];
+    Motor.abrirNoTeste = (a, n, _) async => abertos.add((a, n));
+    await tela(t, const Casca(aba: Casca.criar), cel);
+    await t.tap(find.text('Jogo'));
+    await passar(t);
+    await t.enterText(find.byType(TextField), 'Ilha');
+    await t.tap(find.text('Visto de cima'));
+    await passar(t, 2);
+    await t.tap(find.text('Criar').last);
+    await passar(t, 14);
+    expect(find.byType(EditorJogo), findsOneWidget);
+    expect(Cores.tema, Tema.escuro);
+    await t.tap(find.byTooltip('Juntar'));
+    await passar(t);
+    await t.tap(find.text('Meus desenhos'));
+    await passar(t);
+    await t.tap(find.text('Gato').last);
+    await passar(t, 12);
+    final m = t.widget<EditorJogo>(find.byType(EditorJogo)).mesa;
+    expect(m.nomeDe(m.sel!), 'Gato');
+    expect(m.caixa(m.sel)!.size, const Size(48, 48)); // 16 x 16, tres vezes maior
+    await t.tap(find.text('Testar'));
+    await passar(t, 24);
+    expect(abertos.single.$2, 'Ilha');
+    final b = File(abertos.single.$1).readAsBytesSync();
+    expect(utf8.decode(abrirPacote(b)['cena.json']!), contains('Gato'));
+    expect(t.takeException(), isNull);
+    await t.tap(find.byTooltip('Sair do editor'));
+    await passar(t, 16);
+    expect(find.byType(EditorJogo), findsNothing);
+    expect(Cores.tema, Prefs.i.tema);
+    expect(find.text('Continuar a criar'), findsOneWidget);
+    expect(find.text('Ilha'), findsOneWidget);
+    expect(Projetos.i.lista.single.capa.existsSync(), isTrue);
+    await t.tap(find.bySemanticsLabel('Continuar Ilha'));
+    await passar(t, 12);
+    expect(t.widget<EditorJogo>(find.byType(EditorJogo)).mesa.nomes, contains('Gato'));
+    await t.tap(find.byTooltip('Sair do editor'));
+    await passar(t, 16);
+    await t.tap(find.byTooltip('Opções de Ilha'));
+    await passar(t);
+    await t.tap(find.text('Apagar'));
+    await passar(t);
+    await t.tap(find.text('Apagar').last);
+    await passar(t);
+    expect(find.text('Ilha'), findsNothing);
+    expect(Directory('${pasta.path}/projetos').listSync(), isEmpty);
+    expect(t.takeException(), isNull);
+  }, skip: nucleo == null);
+
+  test('ha nucleo no CI', () => expect(nucleo, isNotNull), skip: Platform.environment['CI'] == null ? salta : null);
+  test('sem nucleo, o Criar fica como no PC', () {
+    Projetos.biblioteca = null;
+    expect(Projetos.ha, isFalse);
+    expect(const Criar(), isA<Widget>());
+  });
+}

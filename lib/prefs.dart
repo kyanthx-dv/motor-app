@@ -18,6 +18,14 @@ class Prefs extends ChangeNotifier {
   Tema tema = Tema.noite;
   bool menosAnimacoes = false;
   double letra = 1;
+  /// O editor de jogos e sempre cinza, para as cores do jogo se verem como sao.
+  Tema? _forcado;
+  void forcarTema(Tema? t) {
+    _forcado = t;
+    Cores.tema = t ?? tema;
+    notifyListeners();
+  }
+
   Hora? hora; // null = a do relogio
   List<String> buscas = []; // as ultimas, da mais nova para a mais antiga
   String lingua = ''; // vazia = a do aparelho
@@ -52,7 +60,7 @@ class Prefs extends ChangeNotifier {
 
   Future<void> mudar(void Function() f) async {
     f();
-    Cores.tema = tema;
+    Cores.tema = _forcado ?? tema;
     _porLingua();
     notifyListeners();
     try {

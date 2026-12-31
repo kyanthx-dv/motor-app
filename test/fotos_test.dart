@@ -17,6 +17,11 @@ import 'package:veyra/contas.dart';
 import 'package:veyra/conversas.dart';
 import 'package:veyra/moderar.dart';
 import 'package:veyra/editar_perfil.dart';
+import 'package:veyra/editor.dart';
+import 'package:veyra/mesa.dart';
+import 'package:veyra/novo_projeto.dart';
+import 'package:veyra/nucleo/modelos_projeto.dart';
+import 'package:veyra/projetos.dart';
 import 'package:veyra/criar.dart';
 import 'package:veyra/desenho.dart';
 import 'package:veyra/desenho_nucleo.dart';
@@ -179,6 +184,29 @@ void main() {
           {'motivo': m, 'quanto': q, 'nome': n, 'avatar': null, 'jogo_titulo': j, 'texto': x, 'em': DateTime.now().subtract(Duration(hours: 2 + i * 21)).toIso8601String()},
       ],
     };
+    if (Platform.environment['EDITOR_NUCLEO'] case final String nucleo) {
+      Projetos.biblioteca = nucleo;
+      await foto(t, 'novo_projeto', const NovoProjeto());
+      final p = (await t.runAsync(() => Projetos.i.criar('Trilha', modelosDeProjeto.firstWhere((m) => m.id == 'plataforma'), vertical: false)))!;
+      Prefs.i.forcarTema(Tema.escuro);
+      final m = Mesa(p);
+      Future<void> doEditor(String nome, {String? tocar, void Function(Mesa)? antes}) async {
+        antes?.call(m);
+        await foto(t, nome, EditorJogo(m), tocar: tocar);
+      }
+
+      await doEditor('ed_mapa', antes: (m) => m.tocar(const Offset(90, 380)));
+      await doEditor('ed_ajustes', tocar: 'Ajustes do objeto');
+      await doEditor('ed_juntar', tocar: 'Juntar');
+      await doEditor('ed_cena', tocar: 'Cena', antes: (m) => m.verFundo = true);
+      await doEditor('ed_objetos', tocar: 'Objetos', antes: (m) => m.verFundo = false);
+      await t.runAsync(m.fotografar);
+      m.dispose();
+      Prefs.i.forcarTema(null);
+      await foto(t, 'criar_projetos', const Casca(aba: Casca.criar));
+      Projetos.biblioteca = null;
+      Projetos.i.lista = [];
+    }
     s.porLer = 2;
     s.oficial = true;
     s.conversas = [

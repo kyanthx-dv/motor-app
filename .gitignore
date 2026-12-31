@@ -8,3 +8,5 @@ pubspec.lock
 /fotos/
 *.iml
 .idea/
+/nucleo/
+/motor/

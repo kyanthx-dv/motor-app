@@ -100,3 +100,12 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - Conta apagada: os comentários e as mensagens que mandou a outros passam para um perfil `apagada` com o nome `user` e 8 números novos. O gatilho está em `auth.users`; `perfis` já não tem chave para lá, e `tem_conta` recusa um perfil sem conta.
 - Busca vazia: recentes (`Prefs.buscas`, só no aparelho), com gente jogando (`com_gente`), mais jogados.
 - Servidor: `servidor/0.8.2.sql`.
+
+## 0.9.0: editor de jogos no celular, passo 1
+- Um só editor, duas telas: o núcleo é o `editor-ffi` do `motor-editor` (Rust puro), e o projeto é o mesmo do PC. `lib/nucleo/` é cópia feita por `ferramentas/nucleo.sh`: não editar à mão. Versão em `MOTOR_EDITOR_REF` (CI); o job `nucleo` compila para Linux (testes) e Android.
+- `projetos.dart`: `projetos/<id>/jogo`, `info.json` e `capa.png`. `mesa.dart`: a cena aberta e as ações; tudo o que muda passa por `fazer`, para se desfazer de uma vez, e guarda-se sozinho. `editor.dart`: gestos e mapa. `editor_folhas.dart`: juntar, objetos, cena e ajustes. `novo_projeto.dart`: começar e continuar.
+- Gestos: tocar escolhe; só o escolhido se arrasta (senão o dedo move o mapa); cantos grandes; dois dedos aproximam.
+- O mapa é cinza e esconde o fundo do jogo (olho). Com o editor aberto a app toda fica no tema escuro (`Prefs.forcarTema`).
+- Um jogador novo traz o joystick (e o botão Pular, numa cena de lado).
+- Só no Android (`Projetos.ha`): no PC há o editor completo.
+- A seguir: passo 2, blocos e Momentos (prévia no quadro "Veyra, visual novo"); passo 3, publicar daqui.

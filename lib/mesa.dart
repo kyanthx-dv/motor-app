@@ -1,0 +1,474 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+import 'nucleo/ui_modelo.dart' show imagemPronta;
+import 'nucleo/camadas.dart';
+import 'nucleo/ffi.dart';
+import 'nucleo/camadas.dart' show imagemDaCamada;
+import 'nucleo/hitbox.dart';
+import 'nucleo/mapa.dart';
+import 'nucleo/modelos_projeto.dart';
+import 'nucleo/prontos.dart';
+import 'nucleo/viewport.dart';
+import 'nucleo/vista.dart';
+import 'projetos.dart';
+import 'registro.dart';
+
+typedef Json = Map<String, dynamic>;
+
+/// O projeto aberto no editor do celular: o que o nucleo diz da cena, o que esta escolhido e as acoes de tocar.
+/// As regras (o que e valido, desfazer, gravar) sao do nucleo Rust, o mesmo do PC.
+class Mesa extends ChangeNotifier {
+  Mesa(this.projeto) : ed = Projetos.nucleo() {
+    try {
+      ed.projetoAbrir(projeto.raiz);
+    } catch (_) {
+      ed.liberar();
+      rethrow;
+    }
+    ler();
+  }
+
+  final Projeto projeto;
+  final EditorNativo ed;
+
+  Quadro quadro = Quadro(Float32List(0), 8);
+  List<String> nomes = [];
+  double telaW = 800, telaH = 450;
+  int? sel;
+  Json estado = {};
+
+  /// Para o dono da tela mostrar o que correu mal.
+  void Function(String)? aoFalhar;
+
+  /// O fundo e o escuro do jogo ficam escondidos: o mapa e cinza, mais facil de ver.
+  bool verFundo = false;
+  bool ima = true;
+
+  final sprites = <int, InfoSprite>{}, decor = <int, InfoSprite>{};
+  final mapas = <int, MapaTiles>{};
+  final comps = <int, Json>{};
+  final imagens = <String, ui.Image>{};
+  final _lendo = <String>{};
+  Map<int, String> _camadaDe = {};
+  bool _fechada = false;
+
+  int? indice(int? id) {
+    for (var i = 0; i < quadro.n; i++) {
+      if (quadro.id(i) == id) return i;
+    }
+    return null;
+  }
+
+  Rect? caixa(int? id) => switch (indice(id)) { final int i => Rect.fromLTWH(quadro.x(i), quadro.y(i), quadro.w(i), quadro.h(i)), _ => null };
+  String nomeDe(int id) => switch (indice(id)) { final int i when i < nomes.length && nomes[i].isNotEmpty => nomes[i], _ => 'objeto $id' };
+  Json? comp(int id, String c) => comps[id]?[c] is Map ? Json.from(comps[id]![c] as Map) : null;
+  bool get plataforma => estado['tipo'] == 'plataforma';
+
+  static Object? _json(String t) {
+    try {
+      return t.isEmpty ? null : jsonDecode(t);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  // ------------------------------------------------------------ ler
+  void ler() {
+    quadro = ed.itensDocumento();
+    nomes = ed.nomesDocumento();
+    if (sel != null && indice(sel) == null) sel = null;
+    final tela = _json(ed.telaDoJogoJson());
+    final emPe = tela is Map && tela['orientacao'] == 'vertical';
+    telaW = emPe ? 450 : 800;
+    telaH = emPe ? 800 : 450;
+    final e = _json(ed.estadoJson());
+    estado = e is Map ? Json.from(e) : {};
+    for (final m in [sprites, decor, mapas, comps]) {
+      m.clear();
+    }
+    final propria = <int, String>{};
+    for (var i = 0; i < quadro.n; i++) {
+      final id = quadro.id(i), sp = ed.sprite(id);
+      if (sp != null) {
+        sprites[id] = sp;
+        _imagem(sp.arquivo);
+      }
+      final c = _json(ed.componentesJson(id));
+      if (c is! Map) continue;
+      final j = comps[id] = Json.from(c);
+      final mapa = MapaTiles.de(j['Tiles']);
+      if (mapa != null) {
+        mapas[id] = mapa;
+        if (mapa.arquivo != null) _imagem(mapa.arquivo!);
+      }
+      if (j['Camada'] case {'nome': final String n}) propria[id] = n;
+      if (j['Aparencia'] case {'imagem': final String a}) _imagem(a);
+      if (j['Prop'] case {'arquivo': final String a} when sp == null) {
+        final p = j['Prop'] as Map, q = p['quadro'];
+        double n(Object? x, double d) => x is num ? x.toDouble() : d;
+        decor[id] = InfoSprite(a, 0.5, n(p['base'], 0.92), false, false, n(p['escala'], 1), q is Map && q['w'] is num && q['h'] is num ? ((q['w'] as num).toInt(), (q['h'] as num).toInt()) : null);
+        _imagem(a);
+      }
+    }
+    _camadaDe = {};
+    if (estado['camadas'] case final List l) {
+      _camadaDe = camadasDosObjetos([for (var i = 0; i < quadro.n; i++) quadro.id(i)], propria, ed.pai, lerCamadas(l));
+      for (final c in l) {
+        final a = c is Map ? imagemDaCamada(c.cast<String, dynamic>()) : null;
+        if (a != null) _imagem(a);
+      }
+    }
+    if (!_fechada) notifyListeners();
+  }
+
+  /// A arrastar so mudam as posicoes: nao vale reler o desenho de tudo a cada movimento.
+  void _lerPosicoes() {
+    quadro = ed.itensDocumento();
+    notifyListeners();
+  }
+
+  Future<void> _imagem(String rel) async {
+    if (imagens.containsKey(rel) || !_lendo.add(rel)) return;
+    try {
+      final f = File('${projeto.raiz}/assets/$rel');
+      final b = imagemPronta(rel) && !f.existsSync() ? Uint8List.sublistView(await rootBundle.load('assets/editor/$rel')) : await f.readAsBytes();
+      final q = await (await ui.instantiateImageCodec(b)).getNextFrame();
+      if (_fechada) return q.image.dispose();
+      imagens[rel] = q.image;
+      notifyListeners();
+    } catch (e) {
+      Registro.erro('Imagem do projeto: $e'); // fica o retangulo
+    } finally {
+      _lendo.remove(rel);
+    }
+  }
+
+  Map<int, Json> _os(String c) => {for (final id in comps.keys) if (comp(id, c) case final Json j) id: j};
+
+  /// Sem o fundo, as camadas ficam so para os objetos que estao nelas.
+  Object? get _camadas {
+    final l = estado['camadas'];
+    if (l is! List || estado['camadas_ativas'] == false) return null;
+    if (verFundo) return l;
+    return [
+      for (final c in l)
+        if (c is Map) {for (final k in const ['id', 'fator', 'frente', 'ativa']) if (c.containsKey(k)) k: c[k]},
+    ];
+  }
+
+  PintorViewport pintor(VistaViewport vista, {bool jogo = false}) {
+    final antes = verFundo;
+    if (jogo) verFundo = true;
+    final camadas = _camadas;
+    verFundo = antes;
+    return PintorViewport(
+      quadro: quadro,
+      sel: null,
+      vp: vista,
+      telaW: telaW,
+      telaH: telaH,
+      previa: jogo,
+      rotulo: false,
+      sprites: sprites,
+      decor: decor,
+      imagens: imagens,
+      mapas: mapas,
+      aparencias: _os('Aparencia'),
+      contornos: _os('Contorno'),
+      neons: _os('Brilho'),
+      luzes: _os('Luz'),
+      textos: _os('Texto'),
+      luzDaCena: estado['luz'] is Map ? Json.from(estado['luz'] as Map) : null,
+      verEscuro: jogo || verFundo,
+      porY: (estado['ordenar_por_y'] ?? estado['tipo'] == 'rpg') == true,
+      camadas: camadas,
+      camadaDe: _camadaDe,
+      vars: estado['vars'] is Map ? Json.from(estado['vars'] as Map) : const {},
+    );
+  }
+
+  // ------------------------------------------------------------ mudar
+  /// Tudo o que [f] fizer desfaz-se de uma vez.
+  bool fazer(void Function() f) {
+    var deu = true;
+    try {
+      ed.iniciarHistorico();
+      try {
+        f();
+      } finally {
+        ed.concluirHistorico();
+      }
+    } on ErroEditor catch (e) {
+      deu = false;
+      aoFalhar?.call(e.mensagem);
+    }
+    ler();
+    _guardarLogo();
+    return deu;
+  }
+
+  void escolher(int? id) {
+    sel = id;
+    notifyListeners();
+  }
+
+  void tocar(Offset mundo) {
+    try {
+      escolher(ed.escolher(mundo.dx, mundo.dy));
+    } on ErroEditor {
+      escolher(null);
+    }
+  }
+
+  bool get podeDesfazer => ed.podeDesfazer;
+  bool get podeRefazer => ed.podeRefazer;
+  void _historia(void Function() f) {
+    try {
+      f();
+    } on ErroEditor catch (e) {
+      aoFalhar?.call(e.mensagem);
+    }
+    ler();
+    _guardarLogo();
+  }
+
+  void desfazer() => _historia(ed.desfazer);
+  void refazer() => _historia(ed.refazer);
+
+  void apagar(int id) => fazer(() => ed.apagar(id));
+  void duplicar(int id) => fazer(() => sel = ed.pai(id) == 0 ? ed.duplicar(id, dx: 32, dy: 0) : ed.duplicarComoIrmao(id, dx: 32, dy: 0));
+
+  void definir(int id, String nome, Json? valor) => valor == null ? ed.removerComponente(id, nome) : ed.definirComponente(id, nome, jsonEncode(valor));
+
+  /// Muda campos de um componente (nulo tira o campo), criando-o se faltar.
+  void mudar(int id, String nome, Json campos) => fazer(() {
+        final j = {...?comp(id, nome), ...campos}..removeWhere((_, v) => v == null);
+        definir(id, nome, j);
+      });
+
+  void mudarEstado(String chave, Object? v) => fazer(() => ed.definirEstado(chave, v == null ? '' : jsonEncode(v)));
+
+  // -- arrastar e puxar
+  bool _gesto = false;
+  late Propriedades _p0;
+  late Rect _r0;
+  double _e0 = 1;
+  bool _corpoSegue = false;
+
+  void comecarGesto() {
+    final id = sel;
+    if (id == null || _gesto) return;
+    _p0 = ed.propriedades(id);
+    _r0 = caixa(id)!;
+    _e0 = sprites[id]?.escala ?? 1;
+    final corpo = comp(id, 'Body');
+    _corpoSegue = corpo != null && corpoIgualAoDesenho(corpo, _r0.width, _r0.height, aparencia: comp(id, 'Aparencia'), temSprite: sprites.containsKey(id));
+    ed.iniciarHistorico();
+    _gesto = true;
+  }
+
+  double _prender(double v) => ima ? (v / 8).round() * 8.0 : v.roundToDouble();
+
+  void arrastar(Offset d) {
+    if (!_gesto) return;
+    try {
+      // E o canto que se prende a grade: assim os objetos ficam encostados uns aos outros.
+      final x = _p0.x + _prender(_r0.left + d.dx) - _r0.left, y = _p0.y + _prender(_r0.top + d.dy) - _r0.top;
+      ed.mover(sel!, x, y);
+      _lerPosicoes();
+    } on ErroEditor catch (e) {
+      aoFalhar?.call(e.mensagem);
+    }
+  }
+
+  /// Puxa o canto ([direita], [baixo]); o canto oposto fica parado. Uma imagem cresce por igual.
+  void puxar(bool direita, bool baixo, Offset mundo) {
+    if (!_gesto) return;
+    final id = sel!, fixo = Offset(direita ? _r0.left : _r0.right, baixo ? _r0.top : _r0.bottom);
+    var w = max(4.0, _prender((mundo.dx - fixo.dx) * (direita ? 1 : -1))), h = max(4.0, _prender((mundo.dy - fixo.dy) * (baixo ? 1 : -1)));
+    final sp = sprites[id];
+    try {
+      if (sp != null) {
+        final f = max(w / _r0.width, h / _r0.height).clamp(0.05, 60.0);
+        w = _r0.width * f;
+        h = _r0.height * f;
+        ed.spriteEscala(id, double.parse((_e0 * f).toStringAsFixed(3)));
+      } else {
+        ed.tamanho(id, w.round(), h.round());
+      }
+      final ox = sp?.origemX ?? 0.5, oy = sp?.origemY ?? 0.5;
+      final l = direita ? fixo.dx : fixo.dx - w, t = baixo ? fixo.dy : fixo.dy - h;
+      ed.mover(id, _p0.x + (l + ox * w) - (_r0.left + ox * _r0.width), _p0.y + (t + oy * h) - (_r0.top + oy * _r0.height));
+      _lerPosicoes();
+    } on ErroEditor catch (e) {
+      aoFalhar?.call(e.mensagem);
+    }
+  }
+
+  void acabarGesto() {
+    if (!_gesto) return;
+    _gesto = false;
+    try {
+      _seguirCorpo(sel!);
+    } on ErroEditor catch (e) {
+      aoFalhar?.call(e.mensagem);
+    } finally {
+      ed.concluirHistorico();
+    }
+    ler();
+    _guardarLogo();
+  }
+
+  void _seguirCorpo(int id) {
+    final corpo = comp(id, 'Body'), r = caixa(id);
+    if (!_corpoSegue || corpo == null || r == null || r.size == _r0.size) return;
+    definir(id, 'Body', corpoDoDesenho(corpo, r.width, r.height, aparencia: comp(id, 'Aparencia'), temSprite: sprites.containsKey(id)));
+  }
+
+  /// Largura e altura escritas a mao; o corpo vai atras, se era do tamanho do desenho.
+  void tamanho(int id, int w, int h) {
+    comecarGesto();
+    try {
+      ed.tamanho(id, w, h);
+      quadro = ed.itensDocumento();
+    } on ErroEditor catch (e) {
+      aoFalhar?.call(e.mensagem);
+    }
+    acabarGesto();
+  }
+
+  void escala(int id, double e) {
+    comecarGesto();
+    try {
+      ed.spriteEscala(id, e);
+      quadro = ed.itensDocumento();
+    } on ErroEditor catch (e) {
+      aoFalhar?.call(e.mensagem);
+    }
+    acabarGesto();
+  }
+
+  // ------------------------------------------------------------ juntar
+  static const _nomes = {'chao': 'chão', 'coletavel': 'moeda', 'circulo': 'círculo'};
+
+  String _nomeLivre(String base) {
+    if (!nomes.contains(base)) return base;
+    for (var n = 2;; n++) {
+      if (!nomes.contains('$base $n')) return '$base $n';
+    }
+  }
+
+  void juntar(String tipo, Offset onde) => fazer(() {
+        final p = objetosProntos[tipo];
+        final id = sel = ed.criar(onde.dx.roundToDouble(), onde.dy.roundToDouble());
+        if (p == null) {
+          ed.nome(id, _nomeLivre('objeto'));
+          ed.tamanho(id, 48, 48);
+          return;
+        }
+        // Dois inimigos podem ter o mesmo nome: os blocos falam de todos. O jogador e so um.
+        ed.nome(id, _nomes[tipo] ?? p.nome);
+        ed.tamanho(id, p.w, p.h);
+        ed.cor(id, p.cor[0], p.cor[1], p.cor[2]);
+        for (final e in p.comps.entries) {
+          ed.definirComponente(id, e.key, e.value);
+        }
+        if (p.comps.containsKey('Controller')) {
+          ed.velocidade(id, 0, 0);
+          _comandos(id);
+        }
+      });
+
+  /// No celular um jogador precisa de comandos na tela; numa cena de plataforma, tambem de pular.
+  void _comandos(int id) {
+    final ui = [...?(estado['interface'] as List?)];
+    bool tem(String k, String v) => ui.any((x) => x is Map && x[k] == v);
+    if (!tem('tipo', 'joystick')) ui.add({'id': 'joystick', 'tipo': 'joystick', 'x': 30, 'y': telaH - 150, 'w': 120, 'h': 120, 'mover': true, 'so_em': 'celular'});
+    if (plataforma) {
+      if (!tem('id', 'pular')) ui.add({'id': 'pular', 'tipo': 'botao', 'texto': 'Pular', 'x': telaW - 114, 'y': telaH - 90, 'w': 84, 'h': 60, 'fonte': 'motor/padrao.ttf', 'so_em': 'celular'});
+      const script = 'scripts/jogador.luau';
+      if (!File('${projeto.raiz}/assets/$script').existsSync()) {
+        final m = modelosDeProjeto.firstWhere((m) => m.id == 'plataforma');
+        File('${projeto.raiz}/assets/$script')
+          ..parent.createSync(recursive: true)
+          ..writeAsStringSync(m.textos(false)['assets/$script']!);
+      }
+      ed.removerComponente(id, 'Controller');
+      definir(id, 'Script', {'arquivo': script});
+      definir(id, 'Body', {...?_json('{"w": 32, "h": 48, "massa": 1, "elasticidade": 0}') as Json?});
+    }
+    ed.definirEstado('interface', jsonEncode(ui));
+  }
+
+  /// Poe uma imagem PNG no projeto. Sem [id], nasce um objeto novo com ela.
+  void porImagem(File png, {int? id, Offset? onde, String? nome, required int lado}) => fazer(() {
+        final a = ed.importarAsset(png.path);
+        final novo = id == null;
+        final x = sel = id ?? ed.criar(onde!.dx.roundToDouble(), onde.dy.roundToDouble());
+        final antes = novo ? null : sprites[x]?.escala;
+        ed.spriteDefinir(x, a);
+        // Um desenho de 16 x 16 quase nao se via no mapa.
+        ed.spriteEscala(x, antes ?? (lado >= 40 ? (lado > 256 ? 256 / lado : 1) : (48 / max(1, lado)).roundToDouble()));
+        if (novo) ed.nome(x, _nomeLivre(nome ?? 'imagem'));
+      });
+
+  // ------------------------------------------------------------ guardar e jogar
+  Timer? _espera;
+  void _guardarLogo() {
+    _espera?.cancel();
+    _espera = Timer(const Duration(milliseconds: 700), guardar);
+  }
+
+  void guardar() {
+    _espera?.cancel();
+    if (_fechada || _gesto || !ed.alterado) return;
+    try {
+      ed.salvar();
+      Projetos.i.mudou(projeto);
+    } catch (e) {
+      Registro.erro('Projeto não guardado: $e');
+      aoFalhar?.call(e is ErroEditor ? e.mensagem : 'Não deu para guardar o projeto.');
+    }
+  }
+
+  /// O jogo pronto a abrir, a comecar na cena aberta.
+  void exportar(Directory d) {
+    if (d.existsSync()) d.deleteSync(recursive: true);
+    d.createSync(recursive: true);
+    ed.exportar(d.path);
+  }
+
+  /// Uma fotografia do mapa com o fundo, para a lista de projetos.
+  Future<void> fotografar() async {
+    try {
+      const w = 480;
+      final z = w / telaW, h = (telaH * z).round();
+      final g = ui.PictureRecorder();
+      pintor(VistaViewport(zoom: z), jogo: true).paint(ui.Canvas(g), ui.Size(w.toDouble(), h.toDouble()));
+      final img = await g.endRecording().toImage(w, h);
+      final b = await img.toByteData(format: ui.ImageByteFormat.png);
+      img.dispose();
+      if (b != null) await projeto.capa.writeAsBytes(b.buffer.asUint8List());
+    } catch (e) {
+      Registro.erro('Capa do projeto: $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    _espera?.cancel();
+    _fechada = true;
+    ed.liberar();
+    for (final i in imagens.values) {
+      i.dispose();
+    }
+    super.dispose();
+  }
+}

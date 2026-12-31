@@ -8,20 +8,62 @@ permissions:
 env:
   # O motor que vai dentro da app. Muda aqui quando houver um novo.
   MOTOR_RUNTIME_REF: 9bd0a60f1b7e1b0ef035b4b93cfef25ac5530f86
+  # O nucleo do editor do celular. Ao mudar, corra tambem ferramentas/nucleo.sh, que traz as partes em Dart.
+  MOTOR_EDITOR_REF: 30f7743cdbf4d8be3164cca24dd71b73b458b4c3
 concurrency:
   group: app-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  testes:
+  nucleo:
+    # O nucleo do editor, em Rust: para os testes (Linux) e para o APK. Guardado por versao.
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: guardado
+        with: { path: nucleo, key: "nucleo-${{ env.MOTOR_EDITOR_REF }}-${{ env.MOTOR_RUNTIME_REF }}-${{ hashFiles('ferramentas/nucleo_compilar.sh') }}" }
+      - uses: actions/checkout@v4
+        if: steps.guardado.outputs.cache-hit != 'true'
+        with:
+          repository: kyanthx-dv/motor-editor
+          ref: ${{ env.MOTOR_EDITOR_REF }}
+          token: ${{ secrets.MOTOR_RUNTIME_TOKEN || github.token }}
+          path: motor-editor
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: steps.guardado.outputs.cache-hit != 'true'
+        with:
+          repository: kyanthx-dv/motor-runtime
+          ref: ${{ env.MOTOR_RUNTIME_REF }}
+          token: ${{ secrets.MOTOR_RUNTIME_TOKEN || github.token }}
+          path: motor-editor/motor-runtime
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.guardado.outputs.cache-hit != 'true'
+      - if: steps.guardado.outputs.cache-hit != 'true'
+        run: ferramentas/nucleo_compilar.sh motor-editor nucleo
+      - uses: actions/upload-artifact@v4
+        with: { name: nucleo, path: nucleo, retention-days: 1 }
+
+  testes:
+    needs: nucleo
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    env: { EDITOR_NUCLEO: "${{ github.workspace }}/nucleo/linux/libeditor_ffi.so" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: nucleo, path: nucleo }
       - uses: subosito/flutter-action@v2
         with: { channel: stable, cache: true }
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
-      - run: flutter test test/desenho_nucleo_test.dart test/pacote_test.dart test/lingua_test.dart test/app_test.dart test/desenho_test.dart test/jogos_test.dart
+      - run: |
+          mkdir -p "$RUNNER_TEMP/jogos" && export JOGOS="$RUNNER_TEMP/jogos"
+          flutter test test/desenho_nucleo_test.dart test/pacote_test.dart test/lingua_test.dart test/app_test.dart test/desenho_test.dart test/jogos_test.dart test/editor_test.dart
+          # Os jogos feitos no editor, para os abrir no motor fora daqui.
+          for f in "$JOGOS"/*.motor; do echo "JOGO $(basename "$f" .motor) $(base64 -w0 "$f")"; done
       - name: Fotos das telas
         # As linhas IMG deixam ver as fotos pelo registro, sem baixar o artefato (como no motor-editor).
         run: |
@@ -65,19 +107,22 @@ jobs:
         with: { name: motor-android, path: motor, retention-days: 1 }
 
   android:
-    needs: motor-android
+    needs: [motor-android, nucleo]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: motor-android, path: motor }
+      - uses: actions/download-artifact@v4
+        with: { name: nucleo, path: nucleo }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
       - uses: subosito/flutter-action@v2
         with: { channel: stable, cache: true }
       - name: Gerar a pasta android/
         run: |
+          cp -r nucleo/jniLibs/. motor/jniLibs/
           rm -rf motor/jniLibs/x86_64
           bash plataforma/android/preparar.sh motor
       - name: Desligar o lintVital (quebra sozinho ao ler os plugins; nao muda o APK)
@@ -106,19 +151,22 @@ jobs:
   emulador:
     # Pesado: so corre com a etiqueta `emulador` no PR, quando muda a ligacao entre a app e o motor.
     if: contains(github.event.pull_request.labels.*.name, 'emulador')
-    needs: motor-android
+    needs: [motor-android, nucleo]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: motor-android, path: motor }
+      - uses: actions/download-artifact@v4
+        with: { name: nucleo, path: nucleo }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
       - uses: subosito/flutter-action@v2
         with: { channel: stable, cache: true }
       - run: |
           set -euo pipefail
+          cp -r nucleo/jniLibs/. motor/jniLibs/
           rm -rf motor/jniLibs/arm*
           bash plataforma/android/preparar.sh motor
           mkdir -p ~/.gradle/init.d
