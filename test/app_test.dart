@@ -21,6 +21,13 @@ import 'package:veyra/prefs.dart';
 import 'package:veyra/privacidade.dart';
 import 'package:veyra/regras.dart';
 import 'package:veyra/tema.dart';
+import 'package:veyra/video.dart';
+import 'package:veyra/bemvindo.dart';
+import 'package:veyra/cartoes.dart';
+import 'package:veyra/equipe.dart';
+import 'package:veyra/inicio.dart';
+import 'package:veyra/moderar.dart';
+import 'package:veyra/oficial.dart';
 
 import 'servidor.dart';
 
@@ -158,7 +165,7 @@ void main() {
     t.view.viewPadding = const FakeViewPadding(top: 30, bottom: 48);
     s.posts = [Servidor.post('p2', Servidor.zed, 'zed', 'Vídeo', video: true, m: '${Nuvem.pastaPublica}z/v.mp4')];
     Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
-    await tela(t, const Casca(aba: Casca.videos), cel);
+    await tela(t, const Videos(), cel);
     await t.tap(find.bySemanticsLabel(RegExp('comentário', caseSensitive: false)).hitTestable().first);
     await passar(t);
     expect(t.getBottomLeft(find.bySemanticsLabel('Enviar comentário')).dy, lessThanOrEqualTo(cel.height - 48));
@@ -320,16 +327,17 @@ void main() {
 
   testWidgets('o menu do perfil no celular leva a tudo, e as configuracoes tem tela propria', (t) async {
     Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
-    for (final a in [0, 1, 2, Casca.criar]) {
+    for (final a in [0, 1, Casca.conversas, Casca.criar]) {
       await tela(t, Casca(key: ValueKey(a), aba: a), cel);
       expect(find.byTooltip('Menu'), findsNothing, reason: 'secao $a');
     }
-    for (final (nome, abre) in [('Os seus jogos', 'Publicar um jogo'), ('Guardados', 'Nada guardado'), ('Desenhos', 'Meus desenhos'), ('Notificações', 'Nada novo'), ('Ajuda', 'Pedir ajuda'), ('Regras e dados', 'Pessoas bloqueadas'), ('Configurações', 'E-mail e senha')]) {
+    for (final (nome, abre) in [('Jogos', 'Publicar um jogo'), ('Guardados', 'Nada guardado'), ('Desenhos', 'Meus desenhos'), ('Ajuda e Discord', 'Pedir ajuda'), ('Configurações', 'E-mail e senha')]) {
       await t.pumpWidget(const SizedBox());
       await tela(t, const Casca(aba: Casca.perfil), cel);
       await t.tap(find.byTooltip('Menu'));
       await passar(t);
-      expect(find.text('Sair da conta'), findsOneWidget);
+      expect(find.text('Trocar de conta'), findsOneWidget);
+      expect(find.text('Painel da equipe'), findsNothing); // so aparece a quem e da equipe
       await t.tap(find.text(nome).hitTestable().last);
       await passar(t);
       expect(find.byTooltip('Fechar o menu'), findsNothing, reason: nome);
@@ -603,5 +611,195 @@ void main() {
 
   test('numeros curtos', () {
     expect([curto(999), curto(1000), curto(1234), curto(12400), curto(2500000)], ['999', '1 mil', '1,2 mil', '12 mil', '2,5 mi']);
+  });
+  for (final (nome, tam) in [('pc', pc), ('celular', cel)]) {
+    testWidgets('o que a equipe remove sai logo das listas, e o arquivo sai da nuvem ($nome)', (t) async {
+      s.posts = exemplos();
+      s.porApagar = ['z/v.mp4'];
+      s.denuncias = [{'id': 'd1', 'alvo_tipo': 'post', 'alvo_id': 'p2', 'motivo': 'spam', 'texto': '', 'copia': {'titulo': 'x'}, 'estado': 'aberta', 'criado_em': DateTime.now().toIso8601String(), 'dono_nome': 'zed', 'antes': 0}];
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      await t.runAsync(Posts.i.carregar);
+      expect(Posts.i.lista.any((p) => p.id == 'p2'), isTrue);
+      await tela(t, const Moderacao(), tam);
+      s.semInternetPara = 'publicacoes_feed'; // a leitura seguinte falha: mesmo assim o post sai
+      await t.tap(find.text('Remover'));
+      await passar(t);
+      await t.tap(find.text('Remover').last);
+      await passar(t);
+      expect(Posts.i.lista.any((p) => p.id == 'p2'), isFalse);
+      expect(s.pedidos.where((x) => x.$1 == 'DELETE').map((x) => x.$2), contains('/storage/v1/object/midia/z/v.mp4'));
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('videos na Comunidade: tocar comeca nesse, e um apagado sai ($nome)', (t) async {
+      s.posts = [for (var i = 0; i < 3; i++) Servidor.post('v$i', Servidor.zed, 'zed', 'Vídeo $i', video: true, m: '${Nuvem.pastaPublica}z/v$i.mp4')];
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      await tela(t, const Casca(aba: 1), tam);
+      await t.tap(find.text('Vídeos'));
+      await passar(t);
+      await t.tap(find.text('Vídeo 1').hitTestable().first);
+      await passar(t);
+      expect(find.byType(Videos), findsOneWidget);
+      expect(find.text('Vídeo 1').hitTestable(), findsWidgets);
+      expect(find.text('Vídeo 0').hitTestable(), findsNothing);
+      await t.runAsync(() => Posts.i.tirar('v1'));
+      await passar(t);
+      expect(find.text('Vídeo 1').hitTestable(), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('um aviso oficial aparece uma vez, e o botao leva ao lugar ($nome)', (t) async {
+      s.avisos = [{'id': 'a1', 'titulo': 'Saiu a versão nova', 'texto': 'Venha ver.', 'botoes': [{'t': 'Ver já', 'a': 'comunidade'}, {'t': 'Mau', 'a': 'apagar'}], 'em': DateTime.now().toIso8601String()}];
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      await tela(t, const Casca(), tam);
+      Nuvem.i.avisosNovos.value = 1;
+      await passar(t);
+      expect(find.text('Saiu a versão nova'), findsOneWidget);
+      expect(find.text('Mau'), findsNothing); // um botao que a app nao conhece nao aparece
+      await t.tap(find.text('Ver já'));
+      await passar(t);
+      expect(s.pedidos.singleWhere((x) => x.$2.endsWith('rpc/vi_aviso')).$3, {'id_': 'a1', 'resposta_': 'Ver já'});
+      expect(find.text('Para você'), findsOneWidget);
+      Nuvem.i.avisosNovos.value = 2;
+      await passar(t);
+      expect(find.text('Saiu a versão nova'), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('com outra tela por cima, o aviso espera ($nome)', (t) async {
+      s.avisos = [{'id': 'a1', 'titulo': 'Saiu a versão nova', 'texto': '', 'botoes': [{'t': 'Ok', 'a': 'fechar'}], 'em': DateTime.now().toIso8601String()}];
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      await tela(t, const Casca(), tam);
+      abrirPerfil(t.element(find.byType(Inicio)), 'nia');
+      await passar(t);
+      Nuvem.i.avisosNovos.value = 1;
+      await passar(t);
+      expect(find.text('Saiu a versão nova'), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('conta nova: regras e depois tres passos, que se podem pular ($nome)', (t) async {
+      s.aceitou = false;
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      await tela(t, const Casca(), tam);
+      await t.tap(find.byType(Checkbox));
+      await passar(t);
+      await t.tap(find.text('Aceitar e continuar'));
+      await passar(t);
+      expect(find.text('Jogue o que outras pessoas criaram').hitTestable(), findsOneWidget);
+      await t.tap(find.text('Continuar'));
+      await passar(t);
+      expect(find.text('Faça um jogo sem escrever código').hitTestable(), findsOneWidget);
+      await t.tap(find.text('Pular'));
+      await passar(t);
+      expect(find.byType(BemVindo), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('quem ja ca estava so volta a aceitar as regras ($nome)', (t) async {
+      s
+        ..aceitou = false
+        ..antiga = true;
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      await tela(t, const Casca(), tam);
+      await t.tap(find.byType(Checkbox));
+      await passar(t);
+      await t.tap(find.text('Aceitar e continuar'));
+      await passar(t);
+      expect(find.byType(BemVindo), findsNothing);
+      expect(find.byType(Regras), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('a ficha: suspender pede dias e motivo, e o moderador nao bane ($nome)', (t) async {
+      s.gente = [{'id': Servidor.zed, 'usuario': 'zed', 'numero': 30918264, 'criado_em': '2026-11-02T10:00:00Z', 'cargos': const <String>[], 'nivel': 0, 'exato': true, 'avisos': 1, 'suspensoes': 0}];
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      Nuvem.i.nivel = 1;
+      await tela(t, const PessoasTela(texto: 'zed'), tam);
+      expect(find.text('Banir'), findsNothing);
+      expect(find.text('1 dia ou 7 dias'), findsOneWidget);
+      await t.tap(find.text('Suspender'));
+      await passar(t);
+      expect(find.text('30 dias'), findsNothing);
+      await t.tap(find.text('7 dias'));
+      await passar(t);
+      await t.tap(find.text('Spam ou propaganda'));
+      await passar(t);
+      await t.ensureVisible(find.text('Suspender').last);
+      await passar(t);
+      await t.tap(find.text('Suspender').last);
+      await passar(t);
+      expect(s.pedidos.singleWhere((x) => x.$2.endsWith('rpc/agir')).$3, {'quem_': Servidor.zed, 'acao_': 'suspender', 'dias_': 7, 'motivo_': 'spam', 'texto_': ''});
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('aviso novo: conta as pessoas, junta botao e envia ($nome)', (t) async {
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      Nuvem.i.nivel = 2;
+      await tela(t, const NovoAviso(), tam);
+      expect(find.text('Enviar a 14 pessoas'), findsOneWidget);
+      await t.tap(find.text('Enviar a 14 pessoas')); // sem titulo nao vai
+      await passar(t);
+      expect(s.pedidos.where((x) => x.$2.endsWith('rpc/mandar_aviso')), isEmpty);
+      await t.enterText(find.byType(TextField).first, 'Saiu a 0.11');
+      await passar(t);
+      await t.tap(find.text('Enviar a 14 pessoas'));
+      await passar(t);
+      final x = s.pedidos.singleWhere((x) => x.$2.endsWith('rpc/mandar_aviso')).$3! as Map;
+      expect((x['titulo_'], x['grupo_'], (x['botoes_'] as List).single), ('Saiu a 0.11', 'testador', {'t': 'Entendi', 'a': 'fechar'}));
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a fila de amigos: quem escreveu vem primeiro, e toca-se para conversar', (t) async {
+    s.conversas = [
+      {'id': 'a', 'usuario': 'davi', 'em': DateTime.now().toIso8601String(), 'novas': 0},
+      {'id': 'b', 'usuario': 'luma', 'em': null, 'novas': 0, 'na_app': true},
+      {'id': Servidor.nia, 'usuario': 'nia', 'texto': 'Oi', 'em': DateTime.now().toIso8601String(), 'novas': 2},
+      {'id': 'c', 'usuario': 'gil', 'texto': 'Oi', 'em': DateTime.now().toIso8601String(), 'novas': 1, 'amigos': false},
+    ];
+    s.abertas = {Servidor.nia: {'mensagens': const <Object>[], 'amigos': true, 'sao_amigos': true, 'na_app': false, 'vista': null}};
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    await tela(t, const Casca(), cel);
+    expect([for (final c in Nuvem.i.amigos.value) c.usuario], ['nia', 'luma', 'davi']);
+    await t.tap(find.text('nia'));
+    await passar(t);
+    expect(find.text('Agora vocês são amigos'), findsOneWidget);
+    await t.tap(find.text('Dizer olá'));
+    await passar(t);
+    expect((s.pedidos.singleWhere((x) => x.$2.endsWith('rpc/mandar')).$3! as Map)['texto_'], 'Olá!');
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('mensagem da moderacao: nao se responde, contesta-se uma vez', (t) async {
+    s.recados = [{'id': 'r1', 'tipo': 'removido', 'sobre': 'post', 'motivo': 'spam', 'texto': '', 'trecho': 'Compre já', 'em': DateTime.now().toIso8601String()}];
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    await tela(t, const RecadosTela(), cel);
+    expect(find.text('A equipe removeu um post seu'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    await t.tap(find.text('Contestar'));
+    await passar(t);
+    await t.enterText(find.byType(TextField), 'Foi engano, o jogo é meu.');
+    await t.tap(find.text('Enviar'));
+    await passar(t);
+    expect(s.pedidos.singleWhere((x) => x.$2.endsWith('rpc/contestar')).$3, {'id_': 'r1', 'texto_': 'Foi engano, o jogo é meu.'});
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('o painel so aparece a equipe, e o perfil mostra os cargos', (t) async {
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    Nuvem.i.moderador.value = 2;
+    await tela(t, const Casca(aba: Casca.perfil), cel);
+    await t.tap(find.byTooltip('Menu'));
+    await passar(t);
+    expect(find.text('Painel da equipe'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await tela(t, const PerfilTela('nia'), cel);
+    expect(find.text('Moderador'), findsNothing);
+    await t.tap(find.text('ADM'));
+    await passar(t);
+    expect(find.text('Cargos da Veyra'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 }

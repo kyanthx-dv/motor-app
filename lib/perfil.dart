@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'cargos.dart';
 import 'cartoes.dart';
 import 'casca.dart';
 import 'conversas.dart';
@@ -24,6 +25,7 @@ import 'posts.dart';
 import 'publicar.dart';
 import 'privacidade.dart';
 import 'tema.dart';
+import 'topo.dart';
 
 /// A secao Perfil: o meu, ou o convite para entrar.
 class MeuPerfil extends StatelessWidget {
@@ -36,7 +38,7 @@ class MeuPerfil extends StatelessWidget {
             ? _Corpo(Nuvem.i.usuario!, key: ValueKey(Nuvem.i.usuario), meu: true)
             : Stack(children: [
                 Vazio(titulo_: tr('Você está sem conta'), texto: tr('Entre para ter um perfil, publicar, comentar e seguir pessoas.'), acao: tr('Entrar ou criar conta'), aoTocar: () => entrarNaConta(context)),
-                if (!telaLarga(context)) Positioned(right: 8, top: MediaQuery.paddingOf(context).top + 8, child: BotaoIcone(Ic.pontos, tr('Menu'), aoTocar: () => abrirMenu(context))),
+                if (!telaLarga(context)) Positioned(right: 8, top: MediaQuery.paddingOf(context).top + 8, child: BotaoIcone(Ic.menu, tr('Menu'), aoTocar: () => abrirMenu(context))),
               ]),
       );
 }
@@ -170,15 +172,13 @@ class _CorpoState extends State<_Corpo> {
 
   Widget _botoes(BuildContext context) {
     final id = _p?['id'] as String?;
+    if (widget.meu && !widget.solto && !telaLarga(context)) return const TopoPerfil();
     return Row(children: [
       if (widget.solto) BotaoIcone(Ic.voltar, tr('Voltar'), sobreImagem: true, aoTocar: () => Navigator.of(context).maybePop()),
       const Spacer(),
-      BotaoIcone(Ic.compartilhar, tr('Partilhar o perfil'), sobreImagem: true, aoTocar: _partilhar),
-      const SizedBox(width: 8),
-      if (widget.meu)
-        if (telaLarga(context)) const SizedBox.shrink() else BotaoIcone(Ic.pontos, tr('Menu'), sobreImagem: true, aoTocar: () => abrirMenu(context))
-      else if (id != null)
+      if (!widget.meu && id != null)
         BotaoOpcoes(sobreImagem: true, [
+          (Ic.compartilhar, tr('Partilhar o perfil'), _partilhar, false),
           (Ic.bandeira, tr('Denunciar perfil'), () => denunciar(context, 'perfil', id, tr('este perfil')), false),
           (Ic.bloquear, _bloqueado ? tr('Desbloquear') : tr('Bloquear'), () => _bloquear(id), !_bloqueado),
         ]),
@@ -378,26 +378,34 @@ class _CorpoState extends State<_Corpo> {
           if (mounted) _carregar();
         })),
         const SizedBox(width: 10),
-        ocupa(Botao(tr('Destaques'), icone: Ic.estrela, principal: false, altura: 48, aoTocar: _escolherDestaques)),
+        quadrado(const Icone(Ic.compartilhar), tr('Partilhar o perfil'), _partilhar),
       ] else if (_bloqueado)
         ocupa(Botao(tr('Desbloquear'), principal: false, altura: 48, aoTocar: () => _bloquear(id)))
       else ...[
         ocupa(BotaoSeguir(id: id, usuario: widget.usuario, principal: true, altura: 48, aoMudar: (v) => setState(() => _seguidores += v ? 1 : -1))),
         const SizedBox(width: 10),
-        quadrado(const Icone(Ic.conversa), tr('Mandar mensagem'), () => abrirConversa(context, id, widget.usuario)),
-        const SizedBox(width: 10),
+        // A conta Veyra nao conversa: fala por avisos.
+        if (widget.usuario != contaVeyra && !Nuvem.i.oficial) ...[
+          quadrado(const Icone(Ic.conversa), tr('Mandar mensagem'), () => abrirConversa(context, id, widget.usuario)),
+          const SizedBox(width: 10),
+        ],
         quadrado(const Pluma(tamanho: 26), tr('Doar'), () => doar(context, pessoaId: id, usuario: widget.usuario)),
       ],
     ]);
     final identidade = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(nome.isEmpty ? '@${widget.usuario}' : nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(largo ? 34 : 26)),
+      Row(children: [
+        Flexible(child: Text(nome.isEmpty ? '@${widget.usuario}' : nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(largo ? 34 : 26))),
+        if (widget.usuario == contaVeyra) Padding(padding: const EdgeInsets.only(left: 8), child: Tooltip(message: tr('Conta oficial'), child: Icone(Ic.selo, tamanho: 22, cor: Cores.menta))),
+      ]),
       Wrap(spacing: 9, crossAxisAlignment: WrapCrossAlignment.center, children: [
         if (nome.isNotEmpty) Text('@${widget.usuario}', maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
         if (p['numero'] != null) Toque(aoTocar: () => _copiarId(p), nome: tr('Copiar o ID {0}', [p['numero']]), child: Text(tr('ID {0}', [p['numero']]), style: TextStyle(fontSize: 13, color: Cores.texto2))),
       ]),
     ]);
     final desenhos = Desenhos.i.lista.length;
+    final cargos = EtiquetasCargos.de(p);
     final apresentacao = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (cargos.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 14), child: EtiquetasCargos(cargos)),
       if (bio.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(bio, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, height: 1.45))),
       if (asRedes.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 14), child: _redes(asRedes)),
       numeros,

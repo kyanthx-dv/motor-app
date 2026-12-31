@@ -6,7 +6,8 @@ import 'package:veyra/nuvem.dart';
 /// Servidor de mentira: so existe nos testes. A app nunca mostra estes dados.
 class Servidor {
   final pedidos = <(String, String, Object?)>[];
-  bool semInternet = false, aceitou = true;
+  /// [antiga]: ja tinha aceitado outra versao das regras.
+  bool semInternet = false, aceitou = true, antiga = false;
   List<Map<String, dynamic>> bloqueados = [];
   List<Map<String, dynamic>> posts = [], jogos = [];
   final envios = <(String, int)>[];
@@ -28,7 +29,12 @@ class Servidor {
   bool oficial = false;
   Map<String, int> agora = {};
   int porLer = 0;
-  String? naoManda;
+  String? naoManda, semInternetPara;
+
+  /// O que a Veyra e a moderacao mandaram, e o que a equipe ve.
+  List<Map<String, dynamic>> avisos = [], recados = [], registro = [], gente = [], mandados = [];
+  List<String> porApagar = [];
+  int? nivel;
   static Map<String, dynamic> msg(String id, String texto, {bool minha = false, int min = 5, Map<String, dynamic>? jogo}) => {'id': id, 'minha': minha, 'texto': texto, 'em': DateTime.now().toUtc().subtract(Duration(minutes: min)).toIso8601String(), 'tem_jogo': jogo != null, 'jogo': jogo};
 
   /// As plumas. [doacao] nula = recusada.
@@ -55,7 +61,7 @@ class Servidor {
   static const nia = '22222222-2222-2222-2222-222222222222';
   static const zed = '33333333-3333-3333-3333-333333333333';
   static const pessoas = [
-    {'id': nia, 'usuario': 'nia', 'nome': 'Nia Lopes', 'bio': 'Jogos de plataforma e pixel art.', 'avatar': null, 'numero': 27730514, 'criado_em': '2026-11-30T10:00:00Z', 'redes': {'youtube': 'NiaFazJogos', 'tiktok': 'nia.jogos', 'instagram': 'nia.pixel', 'twitch': 'nia', 'x': 'nia', 'github': 'nia'}},
+    {'id': nia, 'usuario': 'nia', 'nome': 'Nia Lopes', 'bio': 'Jogos de plataforma e pixel art.', 'avatar': null, 'numero': 27730514, 'cargos': ['adm', 'criador', 'testador'], 'criado_em': '2026-11-30T10:00:00Z', 'redes': {'youtube': 'NiaFazJogos', 'tiktok': 'nia.jogos', 'instagram': 'nia.pixel', 'twitch': 'nia', 'x': 'nia', 'github': 'nia'}},
     {'id': zed, 'usuario': 'zed', 'nome': null, 'bio': null, 'avatar': null},
     {'id': eu, 'usuario': 'kyan', 'nome': 'Kyan', 'bio': 'Faço jogos de aventura.', 'avatar': null, 'redes': {'youtube': 'kyan', 'tiktok': 'kyan.dev', 'mau': 'x'}, 'numero': 48172093, 'criado_em': '2026-11-22T10:00:00Z'},
   ];
@@ -110,7 +116,7 @@ class Servidor {
 
   Future<(int, String)> _responder(String metodo, String caminho, Map<String, String> cabecalhos, String? corpo) async {
     pedidos.add((metodo, caminho, corpo == null ? null : jsonDecode(corpo)));
-    if (semInternet) throw ErroNuvem('Sem internet.');
+    if (semInternet || (semInternetPara != null && caminho.contains(semInternetPara!))) throw ErroNuvem('Sem internet.');
     if (caminho == '/auth/v1/settings') return (200, jsonEncode({'external': contas}));
     if (caminho == '/auth/v1/resend') return (200, '{}');
     if (caminho == '/auth/v1/verify') {
@@ -129,7 +135,21 @@ class Servidor {
     }
     final id = corpo == null || !caminho.startsWith('/rest/v1/rpc/') ? null : (jsonDecode(corpo) as Map)['id_'];
     if (caminho == '/rest/v1/rpc/ao_vivo_do_jogo') return (200, jsonEncode(aoVivo[id]));
-    if (caminho == '/rest/v1/rpc/estou_aqui') return (200, jsonEncode({'mensagens': porLer, 'oficial': oficial, 'denuncias': denuncias.length}));
+    if (caminho == '/rest/v1/rpc/estou_aqui') return (200, jsonEncode({'mensagens': porLer, 'oficial': oficial, 'denuncias': denuncias.length, 'nivel': nivel ?? (oficial ? 2 : 0), 'avisos': [for (final a in avisos) if (a['visto'] != true) a].length, 'recados': [for (final a in recados) if (a['lido'] != true) a].length}));
+    if (caminho == '/rest/v1/rpc/meus_avisos') return (200, jsonEncode(avisos));
+    if (caminho == '/rest/v1/rpc/vi_aviso') {
+      for (final a in avisos) {
+        if (a['id'] == id) a['visto'] = true;
+      }
+      return (200, 'null');
+    }
+    if (caminho == '/rest/v1/rpc/meus_recados') return (200, jsonEncode(recados));
+    if (caminho == '/rest/v1/rpc/ver_registro') return (200, jsonEncode(registro));
+    if (caminho == '/rest/v1/rpc/procurar_gente') return (200, jsonEncode(gente));
+    if (caminho == '/rest/v1/rpc/ver_avisos') return (200, jsonEncode(mandados));
+    if (caminho == '/rest/v1/rpc/contar_aviso' || caminho == '/rest/v1/rpc/mandar_aviso') return (200, '14');
+    if (caminho == '/rest/v1/rpc/agir') return (200, '"feito"');
+    if (caminho == '/rest/v1/rpc/midia_por_apagar') return (200, jsonEncode(porApagar));
     if (caminho == '/rest/v1/rpc/com_gente') return (200, jsonEncode([for (final e in agora.entries) {'id': e.key, 'n': e.value}]));
     if (caminho == '/rest/v1/rpc/ver_conversas') return (200, jsonEncode(conversas));
     if (caminho == '/rest/v1/rpc/ver_denuncias') return (200, jsonEncode((jsonDecode(corpo!) as Map)['abertas_'] == true ? denuncias : const <Object>[]));
@@ -161,12 +181,13 @@ class Servidor {
                 (q['id'] == null || q['id']!.contains(j['id'] as String)) &&
                 (q['titulo'] == null || (j['titulo'] as String).toLowerCase().contains(q['titulo']!.replaceAll(RegExp('ilike.|[*]'), '').toLowerCase()))) j
         ],
+      'perfis' when q['cargos'] != null => [for (final p in pessoas) if (p['cargos'] != null) p],
       'perfis' when q['usuario']?.startsWith('eq.') ?? false => [for (final p in pessoas) if ('eq.${p['usuario']}' == q['usuario']) p],
       'perfis' when q['id']?.startsWith('eq.') ?? false => [for (final p in pessoas) if ('eq.${p['id']}' == q['id']) p],
       'perfis' => pessoas,
       'comentarios' => comentarios,
       'notificacoes' => notificacoes,
-      'aceites' => aceitou ? [{'versao': versaoRegras}] : const <Object>[],
+      'aceites' => aceitou || (antiga && q['versao'] == null) ? [{'versao': versaoRegras}] : const <Object>[],
       'bloqueios' => [for (final b in bloqueados) {'perfis': b}],
       'seguidores' when q['seguidor'] == 'eq.$eu' => [{'seguido': nia}],
       _ => const <Object>[],

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'avisos.dart';
+import 'bemvindo.dart';
 import 'comunidade.dart';
 import 'config.dart';
 import 'contas.dart';
@@ -14,15 +15,14 @@ import 'icones.dart';
 import 'inicio.dart';
 import 'jogos.dart';
 import 'lingua.dart';
-import 'moderar.dart';
+import 'equipe.dart';
 import 'nuvem.dart';
+import 'oficial.dart';
 import 'pecas.dart';
 import 'perfil.dart';
 import 'plumas.dart';
 import 'posts.dart';
-import 'regras.dart';
 import 'tema.dart';
-import 'video.dart';
 
 /// A moldura da app: barra lateral no PC, barra de baixo no celular.
 /// So entram aqui secoes que ja funcionam; os jogos chegam a Criar com o editor de jogos.
@@ -30,7 +30,7 @@ class Casca extends StatefulWidget {
   const Casca({super.key, this.aba = 0});
   final int aba;
 
-  static const inicio = 0, comunidade = 1, videos = 2, perfil = 3, avisos = 4, config = 5, criar = 6, conversas = 7;
+  static const inicio = 0, comunidade = 1, conversas = 2, perfil = 3, avisos = 4, config = 5, criar = 6;
 
   static void irPara(BuildContext c, int aba) => c.findAncestorStateOfType<_CascaState>()?._ir(aba);
 
@@ -42,34 +42,59 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
   late int _aba = widget.aba;
   late final Set<int> _abertas = {_aba};
 
-  static const _secoes = <(int, String, String)>[(0, 'Início', Ic.inicio), (1, 'Comunidade', Ic.comunidade), (6, 'Criar', Ic.criar), (2, 'Vídeos', Ic.videos), (3, 'Perfil', Ic.pessoa)];
-  static const _doPc = <(int, String, String)>[(0, 'Início', Ic.inicio), (1, 'Comunidade', Ic.comunidade), (2, 'Vídeos', Ic.videos), (6, 'Criar', Ic.criar)];
+  static const _secoes = <(int, String, String)>[(0, 'Início', Ic.inicio), (1, 'Comunidade', Ic.comunidade), (6, 'Criar', Ic.criar), (2, 'Conversas', Ic.conversa), (3, 'Perfil', Ic.pessoa)];
+  static const _doPc = <(int, String, String)>[(0, 'Início', Ic.inicio), (1, 'Comunidade', Ic.comunidade), (6, 'Criar', Ic.criar)];
 
   @override
   void initState() {
     super.initState();
     // Depois deste quadro: a lista avisa as telas, e nao pode avisar enquanto elas se montam.
     // Se a abertura ja comecou a carregar, aproveita-se esse pedido.
-    WidgetsBinding.instance.addPostFrameCallback((_) => pedirRegras(context));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _receber());
+    Nuvem.i.avisosNovos.addListener(_verAvisos);
     Future<void>.microtask(() {
       if (!Posts.i.carregando && !Posts.i.carregou) Posts.i.abrir();
       if (!Jogos.i.carregando && !Jogos.i.carregou) Jogos.i.abrir();
     });
     WidgetsBinding.instance.addObserver(this);
+    if (Nuvem.i.logado) unawaited(Nuvem.i.carteira().then((_) => _saldoEm = DateTime.now(), onError: (Object _) => _saldoEm = null));
     _relogio = Timer.periodic(const Duration(seconds: 45), (_) {
       if (_aVista && _noTopo.contains(_aba)) _renovar(40);
+      _verAvisos();
     });
+  }
+
+  /// Primeiro as regras; quem acabou de criar a conta ve depois a app em tres passos; so entao os avisos.
+  Future<void> _receber() async {
+    await receberPessoa(context);
+    _recebida = true;
+    if (mounted) _verAvisos();
+  }
+
+  bool _recebida = false, _comAviso = false;
+
+  /// Um aviso oficial aparece uma vez, e so com a app a vista: nunca por cima de um jogo ou de outra tela.
+  Future<void> _verAvisos() async {
+    if (!_recebida || _comAviso || !_aVista || !mounted || Nuvem.i.avisosNovos.value == 0) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true) || (_dentro.currentState?.canPop() ?? false)) return;
+    _comAviso = true;
+    try {
+      await mostrarAvisoNovo(context, _ir);
+    } finally {
+      _comAviso = false;
+    }
   }
 
   late final Timer _relogio;
   bool _aVista = true;
 
   /// As telas que estao no topo: so essas mudam sozinhas, para nada saltar a meio da leitura.
-  final _noTopo = {0, 1, 2, 3, 4, 5, 6, 7};
+  final _noTopo = {0, 1, 2, 3, 4, 5, 6};
 
   @override
   void dispose() {
     _relogio.cancel();
+    Nuvem.i.avisosNovos.removeListener(_verAvisos);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -87,7 +112,13 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     bool velha(DateTime? t) => t == null || DateTime.now().difference(t).inSeconds >= segundos;
     if (!Posts.i.carregando && velha(Posts.i.lidoEm)) Posts.i.carregar();
     if (!Jogos.i.carregando && velha(Jogos.i.lidoEm)) Jogos.i.carregar();
+    if (Nuvem.i.logado && velha(_saldoEm)) {
+      _saldoEm = DateTime.now();
+      unawaited(Nuvem.i.carteira().then((_) {}, onError: (Object _) {}));
+    }
   }
+
+  DateTime? _saldoEm;
 
   /// As telas abertas no PC ficam aqui dentro, com o menu ao lado.
   final _dentro = GlobalKey<NavigatorState>();
@@ -115,14 +146,14 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     _renovar(10);
   }
 
-  Widget _tela(int i) => switch (i) { 0 => const Inicio(), 1 => const Comunidade(), 2 => const Videos(), 3 => const MeuPerfil(), 4 => const Avisos(naCasca: true), 6 => const Criar(), 7 => const ConversasTela(naCasca: true), _ => const Config(naCasca: true) };
+  Widget _tela(int i) => switch (i) { 0 => const Inicio(), 1 => const Comunidade(), 2 => const ConversasTela(naCasca: true), 3 => const MeuPerfil(), 4 => const Avisos(naCasca: true), 6 => const Criar(), _ => const Config(naCasca: true) };
 
   @override
   Widget build(BuildContext context) {
     final largo = telaLarga(context);
     // Cada secao so e montada quando se abre, e depois guarda o lugar onde estava.
     final secoes = IndexedStack(index: _aba, sizing: StackFit.expand, children: [
-      for (var i = 0; i < 8; i++) _abertas.contains(i) ? TickerMode(
+      for (var i = 0; i < 7; i++) _abertas.contains(i) ? TickerMode(
               enabled: i == _aba,
               child: NotificationListener<ScrollNotification>(
                 onNotification: (r) {
@@ -137,8 +168,8 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
       onPopWithResult: (_) => _dentro.currentState?.maybePop(),
       child: Navigator(key: _dentro, onDidRemovePage: (_) {}, pages: [MaterialPage<void>(key: const ValueKey('secoes'), child: Material(color: Cores.fundo, child: secoes))]),
     );
-    // Por cima das paisagens e dos videos, as horas do celular ficam brancas em todos os temas.
-    final claras = !Cores.claro || _aba == 0 || _aba == 2 || (_aba == 3 && Nuvem.i.logado);
+    // Por cima da capa do perfil, as horas do celular ficam brancas em todos os temas.
+    final claras = !Cores.claro || (_aba == 3 && Nuvem.i.logado);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: (claras ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Cores.cartao, systemNavigationBarIconBrightness: Cores.claro ? Brightness.dark : Brightness.light),
       child: largo
@@ -181,7 +212,12 @@ class _Aba extends StatelessWidget {
                   return u == null ? Icone(icone, cor: cor) : Foto(u, Posts.i.fotoDe(u), tamanho: 24);
                 },
               )
-            : Icone(icone, cor: cor, cheio: ligada && icone == Ic.inicio),
+            : icone == Ic.conversa
+                ? ListenableBuilder(
+                    listenable: Nuvem.i.conversasNovas,
+                    builder: (_, __) => Stack(clipBehavior: Clip.none, children: [Icone(icone, cor: cor), if (Nuvem.i.porVer > 0) Positioned(left: 13, top: -7, child: Conta(Nuvem.i.porVer))]),
+                  )
+                : Icone(icone, cor: cor, cheio: ligada && icone == Ic.inicio),
         const SizedBox(height: 4),
         // A barra tem altura fixa: aqui a letra grande nao pode crescer sem limite.
         ExcludeSemantics(child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.15, child: Text(nome, maxLines: 1, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: cor)))),
@@ -215,9 +251,9 @@ class _Lateral extends StatelessWidget {
           const SizedBox(height: 22),
           for (final (n, (i, nome, icone)) in secoes.indexed)
             Padding(padding: const EdgeInsets.only(bottom: 4), child: Entra(deLado: true, ordem: n + 1, child: _Item(nome: tr(nome), icone: icone, ligado: i == aba, aoTocar: () => ir(i)))),
-          ValueListenableBuilder<int>(valueListenable: Nuvem.i.mensagens, builder: (_, n, __) => Entra(deLado: true, ordem: 5, child: _Item(nome: tr('Conversas'), icone: Ic.conversa, conta: n, ligado: aba == Casca.conversas, aoTocar: () => ir(Casca.conversas)))),
+          ListenableBuilder(listenable: Nuvem.i.conversasNovas, builder: (_, __) => Entra(deLado: true, ordem: 5, child: _Item(nome: tr('Conversas'), icone: Ic.conversa, conta: Nuvem.i.porVer, ligado: aba == Casca.conversas, aoTocar: () => ir(Casca.conversas)))),
           const Spacer(),
-          ValueListenableBuilder<int?>(valueListenable: Nuvem.i.moderador, builder: (context, n, _) => n == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(bottom: 4), child: _Item(nome: tr('Moderação'), icone: Ic.escudo, conta: n, ligado: false, aoTocar: () => abrirModeracao(dentro.currentContext!)))),
+          ValueListenableBuilder<int?>(valueListenable: Nuvem.i.moderador, builder: (context, n, _) => n == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(bottom: 4), child: _Item(nome: tr('Painel da equipe'), icone: Ic.escudo, conta: n, ligado: false, aoTocar: () => abrirPainel(dentro.currentContext!)))),
           ListenableBuilder(listenable: Nuvem.i, builder: (context, _) => Nuvem.i.logado ? Padding(padding: const EdgeInsets.only(bottom: 4), child: _Item(nome: tr('Carteira'), icone: Ic.pluma, ligado: false, aoTocar: () => abrirCarteira(dentro.currentContext!))) : const SizedBox.shrink()),
           ValueListenableBuilder<int>(
             valueListenable: Nuvem.i.naoLidas,
@@ -294,11 +330,7 @@ class _ItemState extends State<_Item> {
             Expanded(child: Text(widget.nome, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: cor))),
             if (widget.conta > 0)
               ExcludeSemantics(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-                  decoration: BoxDecoration(color: Cores.ambar, borderRadius: BorderRadius.circular(8)),
-                  child: Text(widget.conta > 99 ? '99+' : '${widget.conta}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF14203A))),
-                ),
+                child: Conta(widget.conta),
               ),
           ]),
         ),

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'contas.dart';
 import 'entrar.dart';
 import 'icones.dart';
 import 'jogos.dart';
@@ -21,7 +20,7 @@ import 'registro.dart';
 import 'regras.dart';
 import 'tema.dart';
 
-const versaoApp = '0.9.4';
+const versaoApp = '0.11.0';
 
 /// As paginas oficiais da Veyra. O convite do Discord nao expira; se for apagado la, muda-se aqui.
 const discordVeyra = 'https://discord.gg/rZAhG6cr5K';
@@ -39,6 +38,7 @@ Future<void> sairDaConta(BuildContext context) async {
   if (context.mounted) Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const Entrar()), (_) => false);
 }
 
+Future<void> abrirEndereco(BuildContext c, String endereco) => _abrirFora(c, endereco);
 Future<void> abrirDiscord(BuildContext c) => _abrirFora(c, discordVeyra);
 
 /// Configuracoes. So tem o que funciona. No PC fica dentro da moldura, com o indice ao lado.
@@ -56,7 +56,7 @@ class Config extends StatefulWidget {
 class _ConfigState extends State<Config> {
   int _parte = 0;
   int? _bytes, _dosJogos;
-  static const _partes = [('Aparência', Ic.paleta), ('Conta', Ic.pessoa), ('Regras e dados', Ic.escudo), ('Armazenamento', Ic.imagem), ('Ajuda', Ic.ajuda)];
+  static const _partes = [('Aparência', Ic.paleta), ('Conta', Ic.pessoa), ('Privacidade, regras e dados', Ic.escudo), ('Espaço ocupado', Ic.imagem), ('Ajuda e Discord', Ic.ajuda), ('Que avisos receber', Ic.sino)];
 
   @override
   void initState() {
@@ -120,15 +120,25 @@ class _ConfigState extends State<Config> {
     void ver(int n) => abrir<void>(context, Config(parte: n));
     final logado = Nuvem.i.logado;
     return [
+      TituloCaixa(tr('Aparência')),
       _temas(),
       const SizedBox(height: 14),
-      LinhaMenu(Ic.letra, tr('Letra, animações e paisagem'), margem: 2, aoTocar: () => ver(0)),
-      if (logado) LinhaMenu(Ic.pessoa, tr('E-mail e senha'), margem: 2, aoTocar: () => abrir<void>(context, const _Senha())) else LinhaMenu(Ic.pessoa, tr('Entrar ou criar conta'), margem: 2, aoTocar: () => abrir<void>(context, const Entrar(), inteira: true)),
-      LinhaMenu(Ic.globo, tr('Língua'), valor: _lingua, margem: 2, aoTocar: _trocarLingua),
-      LinhaMenu(Ic.escudo, tr('Regras e dados'), margem: 2, aoTocar: () => ver(2)),
-      LinhaMenu(Ic.imagem, tr('Guardado no aparelho'), valor: _mb(_bytes == null ? null : _bytes! + (_dosJogos ?? 0)), margem: 2, aoTocar: () => ver(3)),
-      LinhaMenu(Ic.ajuda, tr('Ajuda'), margem: 2, aoTocar: () => ver(4)),
-      if (logado) LinhaMenu(Ic.sair, tr('Sair da conta'), cor: Cores.erro, margem: 2, fim: const SizedBox.shrink(), aoTocar: () => sairDaConta(context)),
+      CaixaLinhas([
+        LinhaMenu(Ic.letra, tr('Letra, animações e paisagem'), aoTocar: () => ver(0)),
+        LinhaMenu(Ic.globo, tr('Língua'), valor: _lingua, aoTocar: _trocarLingua),
+      ]),
+      TituloCaixa(tr('Conta')),
+      CaixaLinhas([
+        if (logado) LinhaMenu(Ic.pessoa, tr('E-mail e senha'), aoTocar: () => abrir<void>(context, const _Senha())) else LinhaMenu(Ic.pessoa, tr('Entrar ou criar conta'), aoTocar: () => abrir<void>(context, const Entrar(), inteira: true)),
+        if (logado) LinhaMenu(Ic.sino, tr('Que avisos receber'), aoTocar: () => ver(5)),
+        LinhaMenu(Ic.escudo, tr('Privacidade, regras e dados'), aoTocar: () => ver(2)),
+      ]),
+      TituloCaixa(tr('Neste aparelho')),
+      CaixaLinhas([LinhaMenu(Ic.imagem, tr('Espaço ocupado'), valor: _mb(_bytes == null ? null : _bytes! + (_dosJogos ?? 0)), aoTocar: () => ver(3))]),
+      if (logado) ...[
+        const SizedBox(height: 20),
+        CaixaLinhas([LinhaMenu(Ic.sair, tr('Sair da conta'), cor: Cores.erro, fim: const SizedBox.shrink(), aoTocar: () => sairDaConta(context))]),
+      ],
     ];
   }
 
@@ -151,7 +161,43 @@ class _ConfigState extends State<Config> {
     if (v != null) await Prefs.i.mudar(() => Prefs.i.lingua = v);
   }
 
-  List<Widget> _regras() => [_titulo(tr('Regras e dados')), _caixa(linhasPrivacidade(context))];
+  bool _ocupado = false;
+
+  Future<void> _esconder() async {
+    setState(() => _ocupado = true);
+    await tentar(context, () => Nuvem.i.esconderPresenca(!Nuvem.i.oculto));
+    if (mounted) setState(() => _ocupado = false);
+  }
+
+  Widget _chave(bool ligada) => ExcludeSemantics(child: IgnorePointer(child: Switch(value: ligada, onChanged: (_) {})));
+
+  List<Widget> _regras() => [
+        if (Nuvem.i.logado) ...[
+          _titulo(tr('Quem me vê')),
+          _caixa([
+            Semantics(
+              toggled: !Nuvem.i.oculto,
+              child: LinhaMenu(Ic.olho, tr('Mostrar quando estou na app'), texto: tr('Só os seus amigos veem a bolinha verde'), aoTocar: _ocupado ? null : _esconder, fim: _chave(!Nuvem.i.oculto)),
+            ),
+          ]),
+        ],
+        _titulo(tr('Regras e dados')),
+        _caixa(linhasPrivacidade(context)),
+      ];
+
+  /// As faixas que aparecem no topo enquanto se usa a app. O sino e as conversas guardam sempre tudo.
+  List<Widget> _avisos() {
+    final p = Prefs.i;
+    return [
+      _titulo(tr('Que avisos receber')),
+      _caixa([
+        Semantics(toggled: p.avisoMensagens, child: LinhaMenu(Ic.conversa, tr('Mensagens dos amigos'), texto: tr('Uma faixa no topo, com a app aberta'), aoTocar: () => p.mudar(() => p.avisoMensagens = !p.avisoMensagens), fim: _chave(p.avisoMensagens))),
+        Semantics(toggled: p.avisoPlumas, child: LinhaMenu(Ic.pluma, tr('Plumas que recebo'), texto: tr('Uma faixa no topo, com a app aberta'), aoTocar: () => p.mudar(() => p.avisoPlumas = !p.avisoPlumas), fim: _chave(p.avisoPlumas))),
+      ]),
+      const SizedBox(height: 12),
+      Text(tr('Desligar só tira a faixa: continua tudo em Notificações e em Conversas. Para calar uma pessoa, use Silenciar na conversa dela.'), style: apagado),
+    ];
+  }
 
   List<Widget> _aparencia() {
     final p = Prefs.i;
@@ -206,7 +252,6 @@ class _ConfigState extends State<Config> {
     return [
       _titulo(tr('Conta')),
       _caixa([
-        LinhaMenu(Ic.trocar, tr('Trocar de conta'), aoTocar: () => trocarDeConta(context)),
         LinhaMenu(Ic.cadeado, tr('E-mail e senha'), aoTocar: () => abrir<void>(context, const _Senha())),
         LinhaMenu(Ic.sair, tr('Sair da conta'), cor: Cores.erro, fim: const SizedBox.shrink(), aoTocar: () => sairDaConta(context)),
       ]),
@@ -214,7 +259,7 @@ class _ConfigState extends State<Config> {
   }
 
   List<Widget> _armazenamento() => [
-        _titulo(tr('Armazenamento')),
+        _titulo(tr('Espaço ocupado')),
         _caixa([
           LinhaMenu(Ic.imagem, tr('Imagens guardadas'),
               texto: tr('Deixam a app abrir mais depressa'),
@@ -256,15 +301,13 @@ class _ConfigState extends State<Config> {
           ])
             LinhaMenu(ic, nome, texto: texto, fim: _sai, aoTocar: () => _abrirFora(context, endereco)),
         ]),
-        const SizedBox(height: 14),
-        Center(child: Text(tr('Veyra {0}', [versaoApp]), style: TextStyle(fontSize: 14, color: Cores.texto2))),
       ];
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: Listenable.merge([Prefs.i, Nuvem.i, Posts.i]),
         builder: (context, _) {
-          final partes = [_aparencia, _conta, _regras, _armazenamento, _ajuda];
+          final partes = [_aparencia, _conta, _regras, _armazenamento, _ajuda, _avisos];
           if (widget.parte != null) return Pagina(nome: tr(_partes[widget.parte!].$1), largura: 680, child: ListView(padding: const EdgeInsets.fromLTRB(18, 0, 18, 40), children: partes[widget.parte!]()));
           if (widget.naCasca && telaLarga(context)) {
             return Padding(

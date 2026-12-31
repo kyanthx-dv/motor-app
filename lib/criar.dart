@@ -23,6 +23,7 @@ import 'posts.dart';
 import 'nuvem.dart';
 import 'registro.dart';
 import 'tema.dart';
+import 'topo.dart';
 
 /// A secao Criar: jogos, desenhos e posts.
 class Criar extends StatefulWidget {
@@ -155,10 +156,10 @@ class _CriarState extends State<Criar> {
         final modelos = Jogos.i.modelos.isNotEmpty;
         return RefreshIndicator(
           onRefresh: _ler,
-          child: ListView(padding: EdgeInsets.fromLTRB(m, (largo ? 24 : 8) + MediaQuery.paddingOf(context).top, m, 40), children: [
-            Row(children: [
-              Expanded(child: Semantics(header: true, child: Text(tr('Criar'), style: titulo(largo ? 32 : 25)))),
-              if (largo) ...[
+          child: ListView(padding: EdgeInsets.fromLTRB(m, largo ? 24 : 0, m, 40), children: [
+            if (!largo) Transform.translate(offset: const Offset(10, 0), child: Topo(tr('Criar'), margem: 0)) else Row(children: [
+              Expanded(child: Semantics(header: true, child: Text(tr('Criar'), style: titulo(32)))),
+              ...[
                 Botao(tr('Post'), icone: Ic.comentar, principal: false, altura: 48, aoTocar: () => novoPost(context)),
                 const SizedBox(width: 12),
                 Botao(tr('Desenho'), icone: Ic.lapis, principal: false, altura: 48, aoTocar: novo),

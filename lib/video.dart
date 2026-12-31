@@ -98,17 +98,26 @@ class _TocaVideoState extends State<TocaVideo> {
   }
 }
 
-/// A secao Videos: um de cada vez, a tela toda. No PC os comentarios ficam ao lado.
+/// Os videos, um de cada vez, a tela toda. No PC os comentarios ficam ao lado.
 class Videos extends StatefulWidget {
-  const Videos({super.key});
+  const Videos({super.key, this.primeiro});
+
+  /// O que foi tocado: comeca nele.
+  final String? primeiro;
 
   @override
   State<Videos> createState() => _VideosState();
 }
 
 class _VideosState extends State<Videos> {
-  int _aba = 1, _pagina = 0;
-  final _folhas = PageController();
+  int _aba = 1;
+
+  /// Os que havia ao abrir, por esta ordem: um video novo nao empurra o que esta a tocar. Os que forem apagados saem.
+  late List<String> _ids = _achar();
+  late int _pagina = widget.primeiro == null ? 0 : _ids.indexOf(widget.primeiro!).clamp(0, 1 << 20);
+  late final _folhas = PageController(initialPage: _pagina);
+
+  List<String> _achar() => [for (final x in Posts.i.lista) if (x.video && x.midia != null && (_aba == 1 || Posts.i.sigo.contains(x.autorId))) x.id];
 
   @override
   void dispose() {
@@ -120,6 +129,7 @@ class _VideosState extends State<Videos> {
     if (_folhas.hasClients) _folhas.jumpToPage(0);
     setState(() {
       _aba = n;
+      _ids = _achar();
       _pagina = 0;
     });
   }
@@ -133,7 +143,8 @@ class _VideosState extends State<Videos> {
       listenable: Posts.i,
       builder: (context, _) {
         final p = Posts.i;
-        final l = p.lista.where((x) => x.video && x.midia != null && (_aba == 1 || p.sigo.contains(x.autorId))).toList();
+        if (_ids.isEmpty) _ids = _achar();
+        final porId = {for (final x in p.lista) x.id: x}, l = [for (final i in _ids) if (porId[i] case final x?) x];
         if (_pagina >= l.length) _pagina = l.isEmpty ? 0 : l.length - 1;
         final Widget meio;
         if (p.carregando && !p.carregou) {
@@ -164,9 +175,9 @@ class _VideosState extends State<Videos> {
                 );
         }
         final escuro = !largo && l.isNotEmpty;
-        return ColoredBox(
-          color: escuro ? const Color(0xFF05080F) : Cores.fundo,
-          child: Stack(fit: StackFit.expand, children: [
+        return Scaffold(
+          backgroundColor: escuro ? const Color(0xFF05080F) : Cores.fundo,
+          body: Stack(fit: StackFit.expand, children: [
             Padding(padding: EdgeInsets.only(top: largo && l.isNotEmpty ? 0 : (escuro ? 0 : alto + 50)), child: meio),
             if (!largo || l.isEmpty)
               Positioned(
@@ -190,6 +201,7 @@ class _VideosState extends State<Videos> {
                     ),
                 ]),
               ),
+            Positioned(left: 12, top: alto + 8, child: BotaoIcone(Ic.voltar, tr('Voltar'), sobreImagem: escuro, aoTocar: () => Navigator.of(context).maybePop())),
           ]),
         );
       },

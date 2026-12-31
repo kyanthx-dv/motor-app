@@ -16,6 +16,11 @@ import 'package:veyra/config.dart';
 import 'package:veyra/contas.dart';
 import 'package:veyra/conversas.dart';
 import 'package:veyra/moderar.dart';
+import 'package:veyra/bemvindo.dart';
+import 'package:veyra/cargos.dart';
+import 'package:veyra/equipe.dart';
+import 'package:veyra/oficial.dart';
+import 'package:veyra/video.dart';
 import 'package:veyra/editar_perfil.dart';
 import 'package:veyra/editor.dart';
 import 'package:veyra/editor_cenas.dart';
@@ -255,13 +260,16 @@ void main() {
       Projetos.i.lista = [];
     }
     s.porLer = 2;
-    s.oficial = true;
+    s.oficial = false;
+    s.nivel = 3;
     s.conversas = [
       for (final (id, u, x, h, n, minha, on) in const [(Servidor.nia, 'nia', 'Consegui passar da fase 3!', 0, 2, false, true), (Servidor.zed, 'zed', 'já corrigi, atualiza aí', 1, 0, true, true), ('l', 'luma', '', 26, 0, false, false), ('d', 'davi', null, 0, 0, false, false)])
         {'id': id, 'usuario': u, 'avatar': null, 'texto': x, 'jogo': x == '', 'em': x == null ? null : DateTime.now().subtract(Duration(hours: h, minutes: 2)).toIso8601String(), 'minha': minha, 'na_app': on, 'novas': n},
     ];
     s.abertas = {
+      'd': {'mensagens': const <Object>[], 'amigos': true, 'sao_amigos': true, 'na_app': true, 'vista': null},
       Servidor.nia: {
+        'cargo': 'adm', 'sao_amigos': true,
         'mensagens': [
           Servidor.msg('a', 'Oi! Já saiu a versão nova?', min: 60),
           Servidor.msg('b', '', minha: true, min: 58, jogo: {'codigo': 'GRD2345A', 'titulo': 'Guarda-Noturno', 'capa': '${Nuvem.pastaPublica}z/noite.jpg', 'autor': 'kyan'}),
@@ -276,6 +284,39 @@ void main() {
       {'id': 'd1', 'alvo_tipo': 'comentario', 'motivo': 'odio', 'texto': '', 'copia': {'texto': 'Esse jogo é lixo e você também.'}, 'estado': 'aberta', 'criado_em': DateTime.now().subtract(const Duration(minutes: 20)).toIso8601String(), 'dono_nome': 'bruno_x', 'antes': 1},
       {'id': 'd2', 'alvo_tipo': 'conversa', 'motivo': 'golpe', 'texto': 'Pediu a minha senha', 'copia': {'mensagens': [{'dono': true, 'texto': 'Me passa a tua senha que eu te dou 5000 plumas'}, {'dono': false, 'texto': 'Não'}]}, 'estado': 'aberta', 'criado_em': DateTime.now().subtract(const Duration(hours: 1)).toIso8601String(), 'dono_nome': 'zed', 'antes': 0},
     ];
+    final agora = DateTime.now();
+    s
+      ..avisos = [{'id': 'v', 'titulo': 'Quer testar a 0.11 antes de todos?', 'texto': 'São uns 10 minutos: criar um jogo, publicar e contar o que achou.', 'botoes': [{'t': 'Quero testar', 'a': 'criar'}, {'t': 'Agora não', 'a': 'fechar'}], 'em': agora.toIso8601String()}]
+      ..recados = [{'id': 'r', 'tipo': 'removido', 'sobre': 'conversa', 'motivo': 'golpe', 'texto': '', 'trecho': 'Clica aqui e ganha 5 000 plumas grátis', 'em': agora.subtract(const Duration(hours: 3)).toIso8601String()}]
+      ..registro = [
+        {'id': 3, 'por': 'nia', 'acao': 'remover', 'sobre': 'bruno_x', 'detalhe': 'comentario odio', 'em': agora.subtract(const Duration(minutes: 20)).toIso8601String()},
+        {'id': 2, 'por': 'kyan', 'acao': 'deu_cargo', 'sobre': 'luma', 'detalhe': 'testador', 'em': agora.subtract(const Duration(hours: 2)).toIso8601String()},
+        {'id': 1, 'por': 'nia', 'acao': 'suspender', 'sobre': 'zed', 'detalhe': '7 golpe', 'em': agora.subtract(const Duration(days: 1)).toIso8601String()},
+      ]
+      ..gente = [{'id': Servidor.zed, 'usuario': 'zed', 'numero': 30918264, 'criado_em': '2026-11-02T10:00:00Z', 'cargos': ['testador'], 'nivel': 0, 'exato': true, 'avisos': 1, 'suspensoes': 0}]
+      ..mandados = [{'id': 'v', 'titulo': 'Quer testar a 0.11 antes de todos?', 'grupo': 'testador', 'em': agora.toIso8601String(), 'por': 'kyan', 'vistos': 9, 'respostas': {'Quero testar': 6, 'Agora não': 3}}];
+    Nuvem.i
+      ..nivel = 3
+      ..plumas.value = 2074
+      ..naoLidas.value = 3
+      ..mensagens.value = 2
+      ..avisosNovos.value = 1
+      ..moderador.value = 2;
+    await foto(t, 'menu_equipe', const _Folha());
+    await foto(t, 'painel', const PainelEquipe());
+    await foto(t, 'pessoa', const PessoasTela(texto: 'zed'));
+    await foto(t, 'pessoa_suspender', const PessoasTela(texto: 'zed'), tocar: 'Suspender');
+    await foto(t, 'cargos', const CargosTela());
+    await foto(t, 'cargos_folha', _Abre(explicarCargos, const PerfilTela('nia')));
+    await foto(t, 'avisos_mandados', const AvisosMandados());
+    await foto(t, 'novo_aviso', const NovoAviso());
+    await foto(t, 'recados', const RecadosTela());
+    await foto(t, 'amigos', const ConversaTela('d', 'davi'));
+    await foto(t, 'inicio_amigos', const Casca(), hora: Prefs.i.paisagem);
+    Nuvem.i.avisosNovos.value = 0;
+    for (var i = 0; i < 3; i++) {
+      await foto(t, 'bemvindo$i', BemVindo(passo: i), hora: Hora.noite);
+    }
     await foto(t, 'conversas', const Casca(aba: Casca.conversas));
     await foto(t, 'conversa', const ConversaTela(Servidor.nia, 'nia'));
     await foto(t, 'conversa_opcoes', const ConversaTela(Servidor.nia, 'nia'), tocar: 'Mais opções');
@@ -327,7 +368,7 @@ void main() {
     await foto(t, 'conferir', Publicar(rascunho: rasc), tocar: 'Continuar');
     await foto(t, 'ajuda', const Config(parte: 4));
     await foto(t, 'imagem', PostTela(Post(s.posts[3])));
-    await foto(t, 'videos', const Casca(aba: Casca.videos));
+    await foto(t, 'videos', const Videos());
     await foto(t, 'avisos', const Casca(aba: Casca.avisos));
     await foto(t, 'novo', const NovoPost());
     await foto(t, 'editar', EditarPerfil(const {'usuario': 'kyan', 'nome': 'Kyan', 'bio': 'Faço jogos de aventura.', 'banner': 'noite', 'avatar': null, 'numero': 48172093, 'redes': {'youtube': 'kyan', 'tiktok': 'kyan.dev'}}, destaque: Jogo(s.jogos.first), favoritos: [Jogo(s.jogos[1])]));

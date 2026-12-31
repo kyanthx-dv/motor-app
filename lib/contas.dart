@@ -75,7 +75,7 @@ class _ContasState extends State<_Contas> {
                     Foto(c.usuario, c.foto ?? Posts.i.fotoDe(c.usuario), tamanho: 46),
                     const SizedBox(width: 13),
                     Expanded(child: Text('@${c.usuario}', maxLines: 1, overflow: TextOverflow.ellipsis, style: forte.copyWith(fontSize: 16))),
-                    if (n > 0) Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1), decoration: BoxDecoration(color: Cores.ambar, borderRadius: BorderRadius.circular(9)), child: Text(n > 99 ? '99+' : '$n', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF2B1D00)))),
+                    if (n > 0) Conta(n),
                     if (eu) Padding(padding: const EdgeInsets.all(10), child: Icone(Ic.certo, tamanho: 22, cor: Cores.menta)) else BotaoIcone(Ic.fechar, tr('Tirar @{0} deste aparelho', [c.usuario]), cor: Cores.texto2, aoTocar: () => _tirar(c)),
                   ]),
                 ),

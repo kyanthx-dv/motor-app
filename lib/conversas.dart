@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'cargos.dart';
 import 'cartoes.dart';
 import 'icones.dart';
 import 'imagem.dart';
@@ -9,11 +10,13 @@ import 'jogo.dart';
 import 'jogos.dart';
 import 'lingua.dart';
 import 'nuvem.dart';
+import 'oficial.dart';
 import 'pecas.dart';
 import 'posts.dart';
 import 'privacidade.dart';
 import 'regras.dart';
 import 'tema.dart';
+import 'topo.dart';
 
 /// Uma linha da lista de conversas. Um amigo com quem ainda nao falei tem [em] nulo.
 class ResumoConversa {
@@ -26,16 +29,18 @@ class ResumoConversa {
         minha = j['minha'] == true,
         naApp = j['na_app'] == true,
         silenciada = j['silenciada'] == true,
+        amigos = j['amigos'] != false,
+        cargo = j['cargo'] as String?,
         novas = (j['novas'] as num?)?.toInt() ?? 0,
         em = DateTime.tryParse('${j['em']}');
   final String id, usuario, texto;
-  final String? avatar;
-  final bool jogo, minha, naApp, silenciada;
+  final String? avatar, cargo;
+  final bool jogo, minha, naApp, silenciada, amigos;
   final int novas;
   final DateTime? em;
 
   String get resumo {
-    if (em == null) return tr('Diga olá');
+    if (em == null) return amigos ? tr('Agora vocês são amigos') : tr('Você abriu esta conversa');
     final t = jogo && texto.isEmpty ? tr('Mandou um jogo') : texto.replaceAll('\n', ' ');
     return minha ? tr('Você: {0}', [jogo && texto.isEmpty ? tr('um jogo') : t]) : t;
   }
@@ -77,6 +82,14 @@ String _dia(DateTime d) {
 
 void abrirConversa(BuildContext c, String id, String usuario) {
   if (comConta(c, tr('conversar'))) abrir<void>(c, ConversaTela(id, usuario));
+}
+
+/// Esta na app agora.
+class Bolinha extends StatelessWidget {
+  const Bolinha({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(width: 16, height: 16, decoration: BoxDecoration(color: Cores.menta, shape: BoxShape.circle, border: Border.all(width: 3, color: Cores.fundo)));
 }
 
 // ------------------------------------------------------------------ lista
@@ -140,12 +153,15 @@ class _ConversasTelaState extends State<ConversasTela> {
         child: Row(children: [
           Stack(children: [
             Foto(c.usuario, c.avatar, tamanho: 52),
-            if (c.naApp) Positioned(right: 0, bottom: 0, child: Container(width: 15, height: 15, decoration: BoxDecoration(color: Cores.menta, shape: BoxShape.circle, border: Border.all(width: 3, color: Cores.fundo)))),
+            if (c.naApp) const Positioned(right: 0, bottom: 0, child: Bolinha()),
           ]),
           const SizedBox(width: 13),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('@${c.usuario}', maxLines: 1, overflow: TextOverflow.ellipsis, style: forte.copyWith(fontSize: 16)),
+              Row(children: [
+                Flexible(child: Text('@${c.usuario}', maxLines: 1, overflow: TextOverflow.ellipsis, style: forte.copyWith(fontSize: 16))),
+                if (c.cargo != null) Padding(padding: const EdgeInsets.only(left: 6), child: Icone(Cargo.todos[c.cargo]?.icone ?? Ic.escudo, tamanho: 17, cor: Cargo.todos[c.cargo]?.cor)),
+              ]),
               Text(c.resumo, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: nova ? FontWeight.w700 : FontWeight.w400, color: nova ? Cores.texto : Cores.texto2)),
             ]),
           ),
@@ -154,7 +170,7 @@ class _ConversasTelaState extends State<ConversasTela> {
             if (c.em != null) Text(haQuanto(c.em!), style: TextStyle(fontSize: 13, color: Cores.texto2)),
             const SizedBox(height: 4),
             if (nova)
-              Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1), decoration: BoxDecoration(color: c.silenciada ? Cores.cartao2 : Cores.ambar, borderRadius: BorderRadius.circular(9)), child: Text(c.novas > 99 ? '99+' : '${c.novas}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: c.silenciada ? Cores.texto2 : const Color(0xFF2B1D00))))
+              Conta(c.novas, calma: c.silenciada)
             else if (c.silenciada)
               Icone(Ic.mudo, tamanho: 17, cor: Cores.texto2),
           ]),
@@ -168,9 +184,17 @@ class _ConversasTelaState extends State<ConversasTela> {
     if (_erro != null) return Falhou(_erro!, deNovo: _ler);
     final todas = _l;
     if (todas == null) return const Align(alignment: Alignment.topCenter, child: Carregando());
-    if (todas.isEmpty) return Vazio(titulo_: tr('Ainda não tem com quem falar'), texto: tr('Só conversam pessoas que se seguem uma à outra. Siga alguém e espere que siga você de volta.'));
+    if (todas.isEmpty) {
+      return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+        const LinhasOficiais(),
+        Nuvem.i.oficial
+            ? Vazio(titulo_: tr('A conta Veyra não conversa'), texto: tr('Para falar com alguém, use a sua conta da equipe. Para falar com todos, mande um aviso no Painel da equipe.'))
+            : Vazio(titulo_: tr('Ainda não tem com quem falar'), texto: tr('Só conversam pessoas que se seguem uma à outra. Siga alguém e espere que siga você de volta.')),
+      ]);
+    }
     final l = [for (final c in todas) if (c.usuario.contains(_filtro)) c];
     return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+      const LinhasOficiais(),
       if (todas.length > 5)
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
@@ -183,7 +207,7 @@ class _ConversasTelaState extends State<ConversasTela> {
 
   @override
   Widget build(BuildContext context) {
-    if (!telaLarga(context)) return Pagina(nome: tr('Conversas'), child: _lista());
+    if (!telaLarga(context)) return widget.naCasca ? Column(children: [Topo(tr('Conversas')), const SizedBox(height: 6), Expanded(child: RefreshIndicator(onRefresh: _ler, child: _lista()))]) : Pagina(nome: tr('Conversas'), child: _lista());
     final a = _aberta;
     final corpo = Row(children: [
       SizedBox(
@@ -233,6 +257,9 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
 
   /// Da mais antiga para a mais nova.
   List<Mensagem> _l = [];
+  /// [_amigos]: podem conversar. [_mesmoAmigos]: seguem-se. [_porEquipe]: a equipe abriu a conversa.
+  bool _mesmoAmigos = false, _porEquipe = false;
+  String? _cargo;
   bool _pronto = false, _apagada = false, _amigos = true, _naApp = false, _silenciada = false, _haMais = false, _antigas = false;
   DateTime? _vista;
   /// [_nota] e o motivo de nao ter ido, por cima do campo: em baixo tapava o Enviar.
@@ -300,6 +327,9 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
         ];
         _amigos = r['amigos'] == true;
         _apagada = r['apagada'] == true;
+        _mesmoAmigos = r['sao_amigos'] == true;
+        _porEquipe = r['por_equipe'] == true;
+        _cargo = Cargo.daEquipe.contains(r['cargo']) ? '${r['cargo']}' : null;
         _naApp = r['na_app'] == true;
         _silenciada = r['silenciada'] == true;
         _vista = DateTime.tryParse('${r['vista']}')?.toLocal();
@@ -448,10 +478,56 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
     );
   }
 
+  Widget _novosAmigos() {
+    final eu = Nuvem.i.usuario ?? '';
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(
+              width: 152,
+              height: 84,
+              child: Stack(children: [
+                Foto(eu, Posts.i.fotoDe(eu), tamanho: 84),
+                Positioned(right: 0, child: Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: Cores.fundo, shape: BoxShape.circle), child: Foto(widget.usuario, Posts.i.fotoDe(widget.usuario), tamanho: 76))),
+              ]),
+            ),
+            const SizedBox(height: 16),
+            Text(tr('Agora vocês são amigos'), textAlign: TextAlign.center, style: titulo(22)),
+            const SizedBox(height: 6),
+            Text(tr('Você e @{0} seguem-se um ao outro. Já podem conversar e mandar jogos.', [widget.usuario]), textAlign: TextAlign.center, style: apagado.copyWith(fontSize: 15.5, height: 1.4)),
+            const SizedBox(height: 18),
+            Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 10, children: [
+              Botao(tr('Dizer olá'), principal: false, altura: 46, aoTocar: () {
+                _campo.text = tr('Olá!');
+                _mandar();
+              }),
+              Botao(tr('Mandar um jogo'), icone: Ic.controle, principal: false, altura: 46, aoTocar: _escolherJogo),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// Quem e da equipe diz sempre que e, e lembra que nunca pede senhas.
+  Widget _daEquipe() => Padding(
+        padding: const EdgeInsets.fromLTRB(28, 14, 28, 6),
+        child: Text(
+          _cargo != null && !(_porEquipe && Nuvem.i.nivel >= 1)
+              ? (_porEquipe && !_mesmoAmigos ? tr('@{0} é da equipe da Veyra e abriu esta conversa. A equipe nunca pede senhas nem códigos.', [widget.usuario]) : tr('@{0} é da equipe da Veyra. A equipe nunca pede senhas nem códigos.', [widget.usuario]))
+              : tr('Você abriu esta conversa como equipe. A pessoa vê o seu cargo.'),
+          textAlign: TextAlign.center,
+          style: apagado.copyWith(fontSize: 14, height: 1.4),
+        ),
+      );
+
   Widget _mensagens() {
     if (_erro != null) return Falhou(_erro!, deNovo: _ler);
     if (!_pronto) return const Center(child: Carregando());
-    if (_l.isEmpty) return Center(child: Padding(padding: const EdgeInsets.all(30), child: Text(_amigos ? tr('Diga olá a @{0}.', [widget.usuario]) : '', textAlign: TextAlign.center, style: apagado.copyWith(fontSize: 16))));
+    if (_l.isEmpty) return _mesmoAmigos && _amigos ? _novosAmigos() : Center(child: Padding(padding: const EdgeInsets.all(30), child: Text(_amigos ? tr('Diga olá a @{0}.', [widget.usuario]) : '', textAlign: TextAlign.center, style: apagado.copyWith(fontSize: 16))));
     final minha = _l.lastIndexWhere((m) => m.minha);
     return ListView.builder(
       controller: _rolo,
@@ -485,7 +561,10 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('@${widget.usuario}', maxLines: 1, overflow: TextOverflow.ellipsis, style: forte.copyWith(fontSize: 16)),
+                      Row(children: [
+                        Flexible(child: Text('@${widget.usuario}', maxLines: 1, overflow: TextOverflow.ellipsis, style: forte.copyWith(fontSize: 16))),
+                        if (_cargo != null) Padding(padding: const EdgeInsets.only(left: 8), child: EtiquetaCargo(_cargo!, toca: false)),
+                      ]),
                       if (_naApp) Text(tr('Na app agora'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Cores.menta)),
                     ]),
                   ),
@@ -495,6 +574,7 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
             BotaoIcone(Ic.pontos, tr('Mais opções'), aoTocar: _opcoes),
           ]),
         ),
+        if (_pronto && (_cargo != null || (_porEquipe && Nuvem.i.nivel >= 1 && !_mesmoAmigos))) _daEquipe(),
         Expanded(child: _mensagens()),
         if (_nota != null)
           Padding(

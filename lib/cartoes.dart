@@ -241,8 +241,11 @@ class _CapaGrandeState extends State<CapaGrande> {
 
 /// Cartao do mural. Com imagem: a imagem e o titulo por baixo. So texto: um cartao baixo.
 class CartaoPost extends StatelessWidget {
-  const CartaoPost(this.p, {super.key});
+  const CartaoPost(this.p, {super.key, this.aoTocar});
   final Post p;
+
+  /// Em vez de abrir o post.
+  final void Function(Post)? aoTocar;
 
   /// Altura aproximada para uma coluna de largura 1; serve para equilibrar o mural.
   static double peso(Post p) => p.midia == null ? 0.72 : 1 / p.proporcao + 0.42;
@@ -257,7 +260,7 @@ class CartaoPost extends StatelessWidget {
       Curtir(p),
     ]);
     return Toque(
-      aoTocar: () => abrirPost(context, p),
+      aoTocar: () => aoTocar == null ? abrirPost(context, p) : aoTocar!(p),
       sobe: true,
       raio: 16,
       nome: tr('{0}, de @{1}', [p.titulo, p.autor]),
@@ -280,8 +283,9 @@ class CartaoPost extends StatelessWidget {
 
 /// Mural de posts com alturas diferentes: cada um vai para a coluna mais curta.
 class Mural extends StatelessWidget {
-  const Mural(this.posts, {super.key});
+  const Mural(this.posts, {super.key, this.aoTocar});
   final List<Post> posts;
+  final void Function(Post)? aoTocar;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
@@ -293,7 +297,7 @@ class Mural extends StatelessWidget {
             if (alturas[k] < alturas[menor] - 0.01) menor = k;
           }
           alturas[menor] += CartaoPost.peso(p);
-          colunas[menor].add(Padding(key: ValueKey(p.id), padding: const EdgeInsets.only(bottom: 14), child: Entra(ordem: i, child: CartaoPost(p))));
+          colunas[menor].add(Padding(key: ValueKey(p.id), padding: const EdgeInsets.only(bottom: 14), child: Entra(ordem: i, child: CartaoPost(p, aoTocar: aoTocar))));
         }
         return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           for (final (i, l) in colunas.indexed) ...[if (i > 0) SizedBox(width: n > 2 ? 20 : 14), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: l))],

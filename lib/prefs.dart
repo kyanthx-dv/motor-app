@@ -29,6 +29,9 @@ class Prefs extends ChangeNotifier {
   /// Os sons do editor: encaixar, apagar, ligar.
   bool sonsEditor = true;
 
+  /// As faixas no topo da app: uma mensagem ou plumas que chegaram.
+  bool avisoMensagens = true, avisoPlumas = true;
+
   /// A altura (ou largura, deitado) a que a pessoa deixou cada painel, em parte da tela.
   Map<String, double> paineis = {};
   /// O editor de jogos e sempre cinza, para as cores do jogo se verem como sao.
@@ -64,6 +67,8 @@ class Prefs extends ChangeNotifier {
       coresBlocos = j['cores_blocos'] as String? ?? 'veyra';
       corDeCada = {for (final e in (j['cor_de_cada'] as Map? ?? const {}).entries) if (e.value is int) '${e.key}': e.value as int};
       sonsEditor = j['sons_editor'] != false;
+      avisoMensagens = j['aviso_mensagens'] != false;
+      avisoPlumas = j['aviso_plumas'] != false;
       paineis = {for (final e in (j['paineis'] as Map? ?? const {}).entries) if (e.value is num) '${e.key}': (e.value as num).toDouble()};
       final l = (j['letra'] as num?)?.toDouble();
       letra = letras.containsKey(l) ? l! : 1;
@@ -83,7 +88,7 @@ class Prefs extends ChangeNotifier {
     _porLingua();
     notifyListeners();
     try {
-      await (await _arq()).writeAsString(jsonEncode({'tema': tema.name, 'calmo': menosAnimacoes, 'blocos': blocosTodos, 'formato_blocos': formatoBlocos, 'cores_blocos': coresBlocos, 'cor_de_cada': corDeCada, 'sons_editor': sonsEditor, 'paineis': paineis, 'letra': letra, 'hora': hora?.name, 'lingua': lingua, 'buscas': buscas}));
+      await (await _arq()).writeAsString(jsonEncode({'tema': tema.name, 'calmo': menosAnimacoes, 'blocos': blocosTodos, 'formato_blocos': formatoBlocos, 'cores_blocos': coresBlocos, 'cor_de_cada': corDeCada, 'sons_editor': sonsEditor, 'aviso_mensagens': avisoMensagens, 'aviso_plumas': avisoPlumas, 'paineis': paineis, 'letra': letra, 'hora': hora?.name, 'lingua': lingua, 'buscas': buscas}));
     } catch (e) {
       Registro.erro('Preferências não guardadas: $e');
     }

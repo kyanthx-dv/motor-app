@@ -12,6 +12,7 @@ import 'lingua.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'posts.dart';
+import 'prefs.dart';
 import 'privacidade.dart';
 import 'rankings.dart';
 import 'tema.dart';
@@ -812,7 +813,7 @@ class _FaixaDeAvisoState extends State<FaixaDeAviso> {
 
   void _chegou() {
     final n = Nuvem.i.chegou.value;
-    if (n == null) return;
+    if (n == null || !(n['tipo'] == 'mensagem' ? Prefs.i.avisoMensagens : Prefs.i.avisoPlumas)) return;
     _t?.cancel();
     setState(() => (_n = n, _la = true));
     _t = Timer(const Duration(seconds: 5), _fechar);

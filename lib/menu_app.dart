@@ -2,15 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'avisos.dart';
 import 'cartoes.dart';
 import 'config.dart';
 import 'contas.dart';
-import 'conversas.dart';
 import 'criar.dart';
 import 'icones.dart';
 import 'lingua.dart';
-import 'moderar.dart';
+import 'equipe.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'perfil.dart';
@@ -51,28 +49,7 @@ class _Menu extends StatelessWidget {
       f(fora);
     }
 
-    Widget quadro(String icone, String nome, void Function(BuildContext) f, {int ponto = 0}) => Toque(
-          aoTocar: () => ir(f),
-          raio: 16,
-          nome: ponto == 0 ? nome : tr('{0}, {1} por ler', [nome, ponto]),
-          child: ExcludeSemantics(
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 88),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: Cores.cartao2, borderRadius: BorderRadius.circular(16)),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Row(children: [
-                  Icone(icone, cor: Cores.menta),
-                  const Spacer(),
-                  if (ponto > 0) Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1), decoration: BoxDecoration(color: Cores.ambar, borderRadius: BorderRadius.circular(9)), child: Text(ponto > 99 ? '99+' : '$ponto', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF2B1D00)))),
-                ]),
-                const SizedBox(height: 12),
-                Text(nome, maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
-              ]),
-            ),
-          ),
-        );
-    Widget par(Widget a, Widget b) => Row(children: [Expanded(child: a), const SizedBox(width: 12), Expanded(child: b)]);
+    Widget numero(int n) => Padding(padding: const EdgeInsets.only(left: 10), child: Row(mainAxisSize: MainAxisSize.min, children: [Conta(n), const SizedBox(width: 6), Icone(Ic.seta, tamanho: 20, cor: Cores.texto2)]));
     return SizedBox(
       width: (MediaQuery.sizeOf(context).width * 0.86).clamp(0, 380),
       height: double.infinity,
@@ -93,9 +70,7 @@ class _Menu extends StatelessWidget {
                           child: Row(children: [
                             Foto(u, Posts.i.fotoDe(u), tamanho: 40),
                             const SizedBox(width: 12),
-                            Flexible(child: Text('@$u', maxLines: 1, overflow: TextOverflow.ellipsis, style: titulo(20))),
-                            const SizedBox(width: 6),
-                            Icone(Ic.trocar, tamanho: 20, cor: Cores.texto2),
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('@$u', maxLines: 1, overflow: TextOverflow.ellipsis, style: titulo(19)), Text(tr('Trocar de conta'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2))])),
                           ]),
                         ),
                       ),
@@ -108,9 +83,9 @@ class _Menu extends StatelessWidget {
                 aoTocar: () => ir(abrirCarteira),
                 raio: 16,
                 child: Container(
-                  constraints: const BoxConstraints(minHeight: 64),
+                  constraints: const BoxConstraints(minHeight: 68),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(color: Cores.cartao2, borderRadius: BorderRadius.circular(16)),
+                  decoration: BoxDecoration(color: Cores.claro ? const Color(0xFFFFF0D2) : const Color(0xFF2A1C08), borderRadius: BorderRadius.circular(16)),
                   child: Row(children: [
                     const Pluma(tamanho: 34),
                     const SizedBox(width: 13),
@@ -119,26 +94,30 @@ class _Menu extends StatelessWidget {
                   ]),
                 ),
               ),
-              const SizedBox(height: 12),
-              par(quadro(Ic.controle, tr('Os seus jogos'), meusJogos), quadro(Ic.guardar, tr('Guardados'), (c) => abrir<void>(c, const Guardados()))),
-              const SizedBox(height: 12),
-              par(
-                quadro(Ic.lapis, tr('Desenhos'), (c) => abrir<void>(c, const MeusDesenhos())),
-                ValueListenableBuilder<int>(valueListenable: Nuvem.i.naoLidas, builder: (_, n, __) => quadro(Ic.sino, tr('Notificações'), (c) => abrir<void>(c, const Avisos()), ponto: n)),
-              ),
-              const SizedBox(height: 12),
-              ValueListenableBuilder<int>(valueListenable: Nuvem.i.mensagens, builder: (_, n, __) => quadro(Ic.conversa, tr('Conversas'), (c) => abrir<void>(c, const ConversasTela()), ponto: n)),
-              const SizedBox(height: 16),
-            ] else ...[
+              TituloCaixa(tr('O que é seu')),
+              CaixaLinhas(sobreCartao: true, [
+                LinhaMenu(Ic.controle, tr('Jogos'), aoTocar: () => ir(meusJogos)),
+                LinhaMenu(Ic.lapis, tr('Desenhos'), aoTocar: () => ir((c) => abrir<void>(c, const MeusDesenhos()))),
+                LinhaMenu(Ic.guardar, tr('Guardados'), aoTocar: () => ir((c) => abrir<void>(c, const Guardados()))),
+              ]),
+            ] else
               Botao(tr('Entrar ou criar conta'), aoTocar: () => ir(entrarNaConta)),
-              const SizedBox(height: 16),
-            ],
-            if (Nuvem.i.moderador.value case final n?) LinhaMenu(Ic.escudo, tr('Moderação'), valor: n == 0 ? null : '$n', margem: 2, aoTocar: () => ir(abrirModeracao)),
-            LinhaMenu(Ic.config, tr('Configurações'), margem: 2, aoTocar: () => ir((c) => abrir<void>(c, const Config()))),
-            if (u != null) LinhaMenu(Ic.escudo, tr('Regras e dados'), margem: 2, aoTocar: () => ir((c) => abrir<void>(c, const Config(parte: 2)))),
-            LinhaMenu(Ic.comunidade, tr('Discord da Veyra'), margem: 2, aoTocar: () => ir(abrirDiscord)),
-            LinhaMenu(Ic.ajuda, tr('Ajuda'), margem: 2, aoTocar: () => ir((c) => abrir<void>(c, const Config(parte: 4)))),
-            if (u != null) LinhaMenu(Ic.sair, tr('Sair da conta'), cor: Cores.erro, margem: 2, fim: const SizedBox.shrink(), aoTocar: () => ir(sairDaConta)),
+            ValueListenableBuilder<int?>(
+              valueListenable: Nuvem.i.moderador,
+              builder: (_, n, __) => n == null
+                  ? const SizedBox.shrink()
+                  : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      TituloCaixa(tr('Equipe da Veyra')),
+                      CaixaLinhas(sobreCartao: true, [LinhaMenu(Ic.escudo, tr('Painel da equipe'), fim: n == 0 ? null : numero(n), aoTocar: () => ir(abrirPainel))]),
+                    ]),
+            ),
+            TituloCaixa(tr('App')),
+            CaixaLinhas(sobreCartao: true, [
+              LinhaMenu(Ic.config, tr('Configurações'), aoTocar: () => ir((c) => abrir<void>(c, const Config()))),
+              LinhaMenu(Ic.ajuda, tr('Ajuda e Discord'), aoTocar: () => ir((c) => abrir<void>(c, const Config(parte: 4)))),
+            ]),
+            const SizedBox(height: 18),
+            Text(tr('Veyra {0}', [versaoApp]), style: TextStyle(fontSize: 14, color: Cores.texto2)),
           ]),
         ),
       ),

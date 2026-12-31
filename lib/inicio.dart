@@ -1,8 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-import 'avisos.dart';
 import 'busca.dart';
 import 'cartoes.dart';
+import 'conversas.dart';
 import 'casca.dart';
 import 'icones.dart';
 import 'jogo.dart';
@@ -14,6 +16,7 @@ import 'pecas.dart';
 import 'prefs.dart';
 import 'publicar.dart';
 import 'tema.dart';
+import 'topo.dart';
 
 /// Inicio: so jogos. O que esta em alta ocupa o topo; sem nenhum jogo, fica a paisagem.
 class Inicio extends StatelessWidget {
@@ -22,24 +25,22 @@ class Inicio extends StatelessWidget {
   static const _sombra = [Shadow(color: Color(0xCC060B18), blurRadius: 12, offset: Offset(0, 1))];
 
   Widget _topo(BuildContext context, bool largo, Jogo? j) {
-    final alto = MediaQuery.paddingOf(context).top, h = DateTime.now().hour;
+    final h = DateTime.now().hour;
     final ola = h >= 5 && h < 12 ? tr('Bom dia') : (h >= 12 && h < 18 ? tr('Boa tarde') : tr('Boa noite'));
     final u = Nuvem.i.usuario;
     void buscar() => abrir<void>(context, const Busca());
     final nome = j?.titulo ?? (u == null ? ola : '$ola, $u');
     final frase = j == null ? (u == null ? tr('Crie a sua conta para publicar e seguir pessoas.') : tr('O que você está criando hoje?')) : j.texto.split('\n').first.trim();
     final textos = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(largo ? 42 : 32).copyWith(color: Colors.white, shadows: _sombra)),
-      if (frase.isNotEmpty) Text(frase, maxLines: j == null ? 2 : 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: largo ? 18 : 16, fontWeight: FontWeight.w700, color: Colors.white, shadows: _sombra)),
+      Text(nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(largo ? 42 : 25).copyWith(color: Colors.white, shadows: _sombra)),
+      if (frase.isNotEmpty) Text(frase, maxLines: j == null ? 2 : 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: largo ? 18 : 15, fontWeight: FontWeight.w700, color: Colors.white, shadows: _sombra)),
     ]);
-    final botao = j == null ? Botao(u == null ? tr('Entrar ou criar conta') : tr('Publicar um jogo'), sobreImagem: true, icone: u == null ? null : Ic.mais, aoTocar: () => u == null ? entrarNaConta(context) : meusJogos(context)) : BotaoJogar(j, key: ValueKey('jogar ${j.id}'), sobreImagem: true, altura: 50);
+    final botao = j == null ? Botao(u == null ? tr('Entrar ou criar conta') : tr('Publicar um jogo'), sobreImagem: true, icone: u == null ? null : Ic.mais, altura: largo ? 50 : 46, aoTocar: () => u == null ? entrarNaConta(context) : meusJogos(context)) : BotaoJogar(j, key: ValueKey('jogar ${j.id}'), sobreImagem: true, altura: largo ? 50 : 46);
     return SizedBox(
-      height: largo ? 360 : 330 + alto,
+      height: largo ? 360 : 214 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.2),
       child: Stack(fit: StackFit.expand, children: [
         if (j == null) Paisagem(key: ValueKey(Prefs.i.hora)) else GestureDetector(onTap: () => abrirJogo(context, j), child: CapaPost(j, largura: largo ? 1600 : 900)),
         const Align(alignment: Alignment.bottomCenter, child: FractionallySizedBox(heightFactor: 0.7, child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x000B1220), Color(0xB30B1220)])), child: SizedBox.expand())))),
-        // Uma capa pode ser clara: o nome da app e os botoes precisam de se ler na mesma.
-        if (j != null && !largo) const Align(alignment: Alignment.topCenter, child: FractionallySizedBox(heightFactor: 0.35, child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x990B1220), Color(0x000B1220)])), child: SizedBox.expand())))),
         if (largo)
           Positioned(
             top: 22,
@@ -61,31 +62,14 @@ class Inicio extends StatelessWidget {
                 ),
               ),
             ),
-          )
-        else
-          Positioned(
-            top: alto + 10,
-            left: 18,
-            right: 14,
-            child: Row(children: [
-              Expanded(child: Text('veyra', style: titulo(26).copyWith(color: Colors.white, shadows: _sombra))),
-              BotaoIcone(Ic.buscar, tr('Buscar'), sobreImagem: true, aoTocar: buscar),
-              const SizedBox(width: 8),
-              ValueListenableBuilder<int>(
-                valueListenable: Nuvem.i.naoLidas,
-                builder: (_, n, __) => BotaoIcone(Ic.sino, n == 0 ? tr('Notificações') : tr('Notificações, {0} por ler', [n]), sobreImagem: true, ponto: n > 0, aoTocar: () {
-                  abrir<void>(context, const Avisos());
-                }),
-              ),
-            ]),
           ),
         Positioned(
-          left: largo ? 36 : 18,
-          right: largo ? 36 : 18,
-          bottom: largo ? 54 : 46,
+          left: largo ? 36 : 16,
+          right: largo ? 36 : 16,
+          bottom: largo ? 54 : 16,
           child: Entra(
-            child: largo && j != null
-                ? Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Expanded(child: IgnorePointer(child: textos)), const SizedBox(width: 24), botao])
+            child: j != null
+                ? Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Expanded(child: IgnorePointer(child: textos)), SizedBox(width: largo ? 24 : 12), botao])
                 : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [IgnorePointer(child: textos), const SizedBox(height: 14), botao]),
           ),
         ),
@@ -116,14 +100,20 @@ class Inicio extends StatelessWidget {
             );
         return RefreshIndicator(
           onRefresh: g.carregar,
-          child: ListView(padding: EdgeInsets.zero, children: [
-            _topo(context, largo, destaque),
+          child: ListView(padding: EdgeInsets.only(bottom: largo ? 0 : 24), children: [
+            if (largo)
+              _topo(context, largo, destaque)
+            else ...[
+              const Topo('veyra'),
+              Padding(padding: const EdgeInsets.fromLTRB(18, 8, 18, 0), child: ClipRRect(borderRadius: BorderRadius.circular(18), child: _topo(context, largo, destaque))),
+            ],
             Transform.translate(
-              offset: const Offset(0, -24),
+              offset: Offset(0, largo ? -24 : 0),
               child: Container(
                 decoration: BoxDecoration(color: Cores.fundo, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
                 padding: const EdgeInsets.only(top: 16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  FilaAmigos(margem: m),
                   // Fica mesmo sem internet: sao os que ja estao no aparelho.
                   if (g.continuar.isNotEmpty) ...[
                     tit(tr('Continuar jogando')),
@@ -191,4 +181,87 @@ class Inicio extends StatelessWidget {
 
   // Curtidas e quem jogou contam, mas um jogo perde lugar com os dias.
   static double _peso(Jogo j) => (j.curtidas * 3 + j.jogadas + 4) / (1 + DateTime.now().difference(j.atualizado).inHours / 72);
+}
+
+/// Os amigos, numa fila: um toque abre a conversa. Primeiro quem escreveu, depois quem esta na app.
+class FilaAmigos extends StatefulWidget {
+  const FilaAmigos({super.key, required this.margem});
+  final double margem;
+
+  @override
+  State<FilaAmigos> createState() => _FilaAmigosState();
+}
+
+class _FilaAmigosState extends State<FilaAmigos> {
+  Timer? _relogio;
+
+  @override
+  void initState() {
+    super.initState();
+    _ler();
+    Nuvem.i.mensagemDe.addListener(_ler);
+    _relogio = Timer.periodic(const Duration(seconds: 45), (_) {
+      if (TickerMode.of(context) && (ModalRoute.of(context)?.isCurrent ?? true)) _ler();
+    });
+  }
+
+  @override
+  void dispose() {
+    _relogio?.cancel();
+    Nuvem.i.mensagemDe.removeListener(_ler);
+    super.dispose();
+  }
+
+  Future<void> _ler() async {
+    if (!Nuvem.i.logado) return;
+    try {
+      await Nuvem.i.conversas();
+    } on ErroNuvem {
+      // fica a fila que ja la estava
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<List<ResumoConversa>>(
+        valueListenable: Nuvem.i.amigos,
+        builder: (context, l, _) => l.isEmpty
+            ? const SizedBox.shrink()
+            : Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: SizedBox(
+                  height: 78 + 20 * MediaQuery.textScalerOf(context).scale(1),
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    padding: EdgeInsets.symmetric(horizontal: widget.margem - 5),
+                    itemCount: l.length,
+                    itemBuilder: (_, i) {
+                      final c = l[i], n = c.silenciada ? 0 : c.novas;
+                      return Toque(
+                        aoTocar: () async {
+                          await abrir<void>(context, ConversaTela(c.id, c.usuario));
+                          await _ler();
+                        },
+                        raio: 14,
+                        nome: [n > 0 ? tr('Conversa com @{0}, {1} por ler', [c.usuario, n]) : tr('Conversa com @{0}', [c.usuario]), if (c.naApp) tr('Na app agora')].join(', '),
+                        child: ExcludeSemantics(
+                          child: SizedBox(
+                            width: 74,
+                            child: Column(children: [
+                              const SizedBox(height: 6),
+                              Stack(clipBehavior: Clip.none, children: [
+                                Foto(c.usuario, c.avatar, tamanho: 58),
+                                if (c.naApp) const Positioned(right: 0, bottom: 0, child: Bolinha()),
+                                if (n > 0) Positioned(right: -5, top: -4, child: Conta(n)),
+                              ]),
+                              const SizedBox(height: 6),
+                              Text(c.usuario, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: n > 0 ? FontWeight.w800 : FontWeight.w600)),
+                            ]),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+      );
 }

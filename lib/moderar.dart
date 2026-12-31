@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'cartoes.dart';
+import 'equipe.dart';
 import 'icones.dart';
 import 'imagem.dart';
 import 'jogo.dart';
@@ -8,12 +11,13 @@ import 'jogos.dart';
 import 'lingua.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
+import 'posts.dart';
 import 'privacidade.dart';
 import 'tema.dart';
 
 void abrirModeracao(BuildContext c) => abrir<void>(c, const Moderacao());
 
-/// As denuncias. So a conta oficial chega aqui, e o servidor confirma cada pedido.
+/// As denuncias. So a equipe chega aqui, e o servidor confirma cada pedido.
 class Moderacao extends StatefulWidget {
   const Moderacao({super.key});
 
@@ -30,6 +34,8 @@ class _ModeracaoState extends State<Moderacao> {
   @override
   void initState() {
     super.initState();
+    // Se um arquivo de antes ficou por apagar, vai agora.
+    unawaited(Nuvem.i.apagarRemovidos());
     _ler();
   }
 
@@ -61,9 +67,17 @@ class _ModeracaoState extends State<Moderacao> {
     final deu = await tentar(context, () => Nuvem.i.moderar(id, acao));
     if (!mounted) return;
     setState(() => _ocupadas.remove(id));
+    // O que saiu do servidor sai tambem das listas deste aparelho, sem esperar pela proxima leitura.
+    if (deu && acao != 'bem') {
+      if (d['alvo_tipo'] == 'post') unawaited(Posts.i.tirar('${d['alvo_id']}').then((_) => Posts.i.carregar()));
+      if (d['alvo_tipo'] == 'jogo') unawaited(Jogos.i.carregar());
+    }
     if (deu) aviso(context, acao == 'bem' ? tr('Fechada, sem mexer em nada.') : tr('Feito. A pessoa foi avisada.'));
     await _ler();
   }
+
+  /// Na ficha escreve-se a pessoa, e ve-se o que ja teve.
+  void _ficha(String usuario) => abrir<void>(context, PessoasTela(texto: usuario));
 
   static String _onde(Object? t) => switch (t) {
         'post' => tr('num post'),
@@ -136,7 +150,10 @@ class _ModeracaoState extends State<Moderacao> {
         if (!aberta)
           Text(d['estado'] == 'aceite' ? tr('Removido') : tr('Estava tudo bem'), style: apagado.copyWith(fontWeight: FontWeight.w700))
         else if (ajuda)
-          Botao(tr('Marcar como tratado'), principal: false, altura: 44, ocupado: ocupada, aoTocar: () => _fazer(d, 'bem'))
+          Row(children: [
+            if (d['autor'] != null) ...[Expanded(child: Botao(tr('Responder'), principal: false, altura: 44, compacto: true, aoTocar: () => _ficha('${d['autor']}'))), const SizedBox(width: 9)],
+            Expanded(child: Botao(tr('Marcar como tratado'), principal: false, altura: 44, compacto: true, ocupado: ocupada, aoTocar: () => _fazer(d, 'bem'))),
+          ])
         else
           Row(children: [
             Expanded(
@@ -148,7 +165,7 @@ class _ModeracaoState extends State<Moderacao> {
             ),
             const SizedBox(width: 9),
             Expanded(child: Botao(tr('Está tudo bem'), principal: false, altura: 44, compacto: true, aoTocar: ocupada ? null : () => _fazer(d, 'bem'))),
-            BotaoOpcoes([(Ic.bloquear, tr('Remover e suspender 7 dias'), () => _fazer(d, 'suspender'), true)]),
+            BotaoOpcoes([if (u != null) (Ic.pessoa, tr('Ver a ficha'), () => _ficha(u), false), (Ic.bloquear, tr('Remover e suspender 7 dias'), () => _fazer(d, 'suspender'), true)]),
           ]),
       ]),
     );
@@ -158,7 +175,7 @@ class _ModeracaoState extends State<Moderacao> {
   Widget build(BuildContext context) {
     final l = _l;
     return Pagina(
-      nome: tr('Moderação'),
+      nome: tr('Denúncias'),
       largura: 680,
       child: Column(children: [
         SizedBox(width: double.infinity, child: Abas([tr('Abertas'), tr('Resolvidas')], _aba, (n) {

@@ -76,6 +76,7 @@ class Posts extends ChangeNotifier {
       final l = await _completar(linhas);
       if (vez != _vez) return;
       lista = l;
+      _linhasVistas = linhas;
       lidoEm = DateTime.now();
       sigo = s;
       carregou = true;
@@ -91,6 +92,16 @@ class Posts extends ChangeNotifier {
     carregando = false;
     notifyListeners();
   }
+
+  /// Um post que ja nao existe (apagado pelo autor ou pela equipe) sai logo daqui e do que ficou guardado no aparelho.
+  Future<void> tirar(String id) async {
+    lista = [for (final p in lista) if (p.id != id) p];
+    _linhasVistas = [for (final r in _linhasVistas) if (r['id'] != id) r];
+    notifyListeners();
+    if (carregou) await _guardar(_linhasVistas);
+  }
+
+  List<Map<String, dynamic>> _linhasVistas = const [];
 
   // A ultima lista vista fica no aparelho: a app abre com ela e troca pela nova quando chega.
   Future<File> _arq() async => File('${(await getApplicationSupportDirectory()).path}/posts.json');
@@ -124,6 +135,7 @@ class Posts extends ChangeNotifier {
           lista = [for (final r in (j['posts'] as List).cast<Map<String, dynamic>>()) Post(r)
             ..curti = curti.contains(r['id'])
             ..guardei = guardei.contains(r['id'])];
+          _linhasVistas = (j['posts'] as List).cast<Map<String, dynamic>>();
           sigo = {...(j['sigo'] as List).cast<String>()};
           // So para ja: a lista nova volta a pedir as fotos, que podem ter mudado.
           _provisorias = (j['fotos'] as Map).cast<String, String?>();
@@ -228,6 +240,7 @@ class Posts extends ChangeNotifier {
     _vez++;
     lidoEm = null;
     lista = [];
+    _linhasVistas = const [];
     sigo = {};
     _provisorias = const {};
     carregou = carregando = false;

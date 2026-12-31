@@ -21,7 +21,7 @@ class PostTela extends StatelessWidget {
     if (!await confirmar(context, tr('Apagar este post?'), tr('Ele some para todos, com os comentários. Não dá para desfazer.'), tr('Apagar')) || !context.mounted) return;
     if (await tentar(context, () => Nuvem.i.apagarPublicacao(p.id, p.midia)) && context.mounted) {
       Navigator.of(context).pop();
-      Posts.i.carregar();
+      Posts.i.tirar(p.id).then((_) => Posts.i.carregar());
     }
   }
 

@@ -15,6 +15,10 @@ import 'package:veyra/jogos.dart';
 import 'package:veyra/config.dart';
 import 'package:veyra/conversas.dart';
 import 'package:veyra/moderar.dart';
+import 'package:veyra/bemvindo.dart';
+import 'package:veyra/equipe.dart';
+import 'package:veyra/oficial.dart';
+import 'package:veyra/video.dart';
 import 'package:veyra/editar_perfil.dart';
 import 'package:veyra/prefs.dart';
 import 'package:veyra/criar.dart';
@@ -301,12 +305,22 @@ void main() {
         s.abertas = {Servidor.nia: {'mensagens': [Servidor.msg('a', 'Zzz', minha: true)], 'amigos': false, 'na_app': true, 'vista': DateTime.now().toUtc().toIso8601String()}};
         s.denuncias = [{'id': 'd', 'alvo_tipo': 'conversa', 'motivo': 'golpe', 'texto': 'Zzz', 'copia': {'mensagens': [{'dono': true, 'texto': 'Zzz'}]}, 'estado': 'aberta', 'criado_em': DateTime.now().toIso8601String(), 'dono_nome': 'zed', 'antes': 2}];
         Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+        s
+          ..avisos = [{'id': 'v', 'titulo': 'Zzz', 'texto': 'Zzz', 'botoes': [{'t': 'Zzz', 'a': 'discord'}], 'em': DateTime.now().toIso8601String(), 'visto': true}]
+          ..recados = [for (final x in ['mensagem', 'aviso', 'removido', 'suspenso', 'banido', 'livre']) {'id': x, 'tipo': x, 'sobre': 'post', 'motivo': 'golpe', 'texto': '', 'trecho': 'Zzz', 'ate': x == 'suspenso' ? DateTime.now().toIso8601String() : null, 'em': DateTime.now().toIso8601String(), 'lido': true, 'contestado': x == 'removido'}]
+          ..registro = [for (final (a, d) in [('remover', 'post spam'), ('suspender', '7 spam'), ('suspender', 'jogo spam'), ('fechou', 'post spam'), ('conversa', ''), ('mensagem', ''), ('aviso', 'spam'), ('livrar', ''), ('banir', 'spam'), ('pediu_banir', 'spam'), ('deu_cargo', 'testador'), ('tirou_cargo', 'adm'), ('avisou', 'todos 9: Zzz')]) {'id': 1, 'por': 'nia', 'acao': a, 'sobre': 'zed', 'detalhe': d, 'em': DateTime.now().toIso8601String()}]
+          ..gente = [{'id': Servidor.zed, 'usuario': 'zed', 'numero': 30918264, 'criado_em': '2026-11-02T10:00:00Z', 'cargos': ['moderador'], 'nivel': 1, 'exato': true, 'avisos': 1, 'suspensoes': 0, 'suspenso_ate': DateTime.now().add(const Duration(days: 2)).toIso8601String(), 'pedido': {'por': 'nia', 'meu': false}}]
+          ..mandados = [{'id': 'v', 'titulo': 'Zzz', 'grupo': 'todos', 'em': DateTime.now().toIso8601String(), 'por': 'nia', 'vistos': 3, 'respostas': {'Zzz': 2}}];
+        Nuvem.i
+          ..nivel = 3
+          ..porBanir = 1
+          ..moderador.value = 3;
         final mapa = lg == 'en' ? en : es;
         final telas = <Widget>[
-          for (var a = 0; a < 8; a++) Casca(aba: a),
-          for (var a = 0; a < 5; a++) Config(parte: a),
+          for (var a = 0; a < 7; a++) Casca(aba: a),
+          for (var a = 0; a < 6; a++) Config(parte: a),
           const Config(), const Busca(), const Avisos(), const MeusJogos(), const Regras(aceitar: true), const SeusDados(), const Entrar(), const Entrar(criar: true), const NovoDesenho(), const NovoPost(), const PerfilTela('nia'), //
-          const ConversasTela(), const ConversaTela(Servidor.nia, 'nia'), const Moderacao(), const EscolherDestaques(null, []), const EditarPerfil({'usuario': 'kyan', 'nome': 'Zzz'}), const Busca(), const CarteiraTela(), const AgradecimentoTela(Agradecimento('', 'ouro', 'plumas')), const DarPlumas(), JogoTela(Jogo(s.jogos[1])), Publicar(jogo: Jogo(s.jogos[2])), const Publicar(), CuidarRankings(Jogo(s.jogos[2])), const ListaJogos(modelos: true), PostTela(Post(s.posts.first)), Textos('x', privacidade), EditorDesenho(Documento('Zzz', 16, 16), 'z'),
+          const ConversasTela(), const ConversaTela(Servidor.nia, 'nia'), const Moderacao(), const PainelEquipe(), const RegistroTela(), const PessoasTela(texto: 'zed'), const CargosTela(), const AvisosMandados(), const NovoAviso(), const AvisosDaVeyra(), const RecadosTela(), const BemVindo(), const BemVindo(passo: 1), const BemVindo(passo: 2), const Videos(), const EscolherDestaques(null, []), const EditarPerfil({'usuario': 'kyan', 'nome': 'Zzz'}), const Busca(), const CarteiraTela(), const AgradecimentoTela(Agradecimento('', 'ouro', 'plumas')), const DarPlumas(), JogoTela(Jogo(s.jogos[1])), Publicar(jogo: Jogo(s.jogos[2])), const Publicar(), CuidarRankings(Jogo(s.jogos[2])), const ListaJogos(modelos: true), PostTela(Post(s.posts.first)), Textos('x', privacidade), EditorDesenho(Documento('Zzz', 16, 16), 'z'),
         ];
         final restos = <String>{};
         for (final w in telas) {

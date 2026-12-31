@@ -53,6 +53,37 @@ class _EntraState extends State<Entra> with SingleTickerProviderStateMixin {
       );
 }
 
+/// O nome de um grupo de linhas.
+class TituloCaixa extends StatelessWidget {
+  const TituloCaixa(this.nome, {super.key, this.fim});
+  final String nome;
+  final Widget? fim;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(4, fim == null ? 20 : 10, 0, fim == null ? 9 : 0),
+        child: Row(children: [Expanded(child: Semantics(header: true, child: Text(nome, style: titulo(16.5).copyWith(color: Cores.texto2)))), if (fim != null) fim!]),
+      );
+}
+
+/// Linhas juntas num cartao, com um risco entre elas.
+class CaixaLinhas extends StatelessWidget {
+  const CaixaLinhas(this.linhas, {super.key, this.sobreCartao = false});
+  final List<Widget> linhas;
+
+  /// Numa folha, que ja tem a cor do cartao.
+  final bool sobreCartao;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: sobreCartao ? Cores.cartao2 : Cores.cartao, borderRadius: BorderRadius.circular(16)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (i, l) in linhas.indexed) ...[if (i > 0) Container(height: 1, color: sobreCartao ? Cores.cartao : Cores.linha), l],
+        ]),
+      );
+}
+
 /// Area que reage ao mouse, ao toque e ao teclado: sobe um pouco com o mouse e encolhe ao apertar.
 class Toque extends StatefulWidget {
   const Toque({super.key, required this.child, required this.aoTocar, this.raio = 12, this.sobe = false, this.nome});
@@ -245,12 +276,34 @@ class Falhou extends StatelessWidget {
   Widget build(BuildContext context) => Vazio(triste: true, titulo_: tr('Não deu para carregar'), texto: tr(texto), acao: tr('Tentar de novo'), aoTocar: deNovo);
 }
 
+/// Quantos ha por ver. Uma so para a app toda.
+class Conta extends StatelessWidget {
+  const Conta(this.n, {super.key, this.calma = false});
+  final int n;
+
+  /// Cinza: de uma conversa silenciada.
+  final bool calma;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: MediaQuery.withNoTextScaling(
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            decoration: BoxDecoration(color: calma ? Cores.cartao2 : Cores.ambar, borderRadius: BorderRadius.circular(10)),
+            child: Text(n > 99 ? '99+' : '$n', textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, height: 1.4, fontWeight: FontWeight.w800, color: calma ? Cores.texto2 : const Color(0xFF2B1D00))),
+          ),
+        ),
+      );
+}
+
 /// Botao so com icone. [sobreImagem]: fundo escuro, para se ler por cima de fotos.
 class BotaoIcone extends StatelessWidget {
-  const BotaoIcone(this.icone, this.nome, {super.key, required this.aoTocar, this.sobreImagem = false, this.cor, this.ponto = false});
+  const BotaoIcone(this.icone, this.nome, {super.key, required this.aoTocar, this.sobreImagem = false, this.cor, this.conta = 0});
   final String icone, nome;
   final VoidCallback? aoTocar;
-  final bool sobreImagem, ponto;
+  final bool sobreImagem;
+  final int conta;
   final Color? cor;
 
   @override
@@ -260,7 +313,7 @@ class BotaoIcone extends StatelessWidget {
         onPressed: aoTocar,
         icon: Stack(clipBehavior: Clip.none, children: [
           Icone(icone, cor: cor ?? (sobreImagem ? Colors.white : Cores.texto)),
-          if (ponto) const Positioned(right: 0, top: -1, child: CircleAvatar(radius: 5, backgroundColor: Cores.ambar)),
+          if (conta > 0) Positioned(left: 12, top: -8, child: Conta(conta)),
         ]),
       );
 }

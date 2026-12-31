@@ -75,8 +75,11 @@ String novoId() {
 
 bool temLink(String t) => _reLink.hasMatch(t);
 
+/// A conta oficial: so publica e manda avisos.
+const contaVeyra = 'veyra';
+
 /// A data das regras em vigor. Ao mudar as regras muda-se isto, e todos voltam a aceitar.
-const versaoRegras = '2026-12-31-4';
+const versaoRegras = '2026-12-31-5';
 
 /// Uma conta em que ja se entrou neste aparelho. Guarda a chave da sessao, nunca a senha.
 class ContaGuardada {
@@ -262,10 +265,7 @@ class Nuvem extends ChangeNotifier {
   void _limpar() {
     _sondagem?.cancel();
     aoVivo.desligar();
-    naoLidas.value = 0;
-    mensagens.value = 0;
-    moderador.value = null;
-    plumas.value = null;
+    _zerar();
     chegou.value = null;
     _token = _refresh = usuarioId = usuario = _aceitou = null;
     _expira = null;
@@ -540,11 +540,18 @@ class Nuvem extends ChangeNotifier {
     await _entrou();
   }
 
-  Future<void> _entrou() async {
-    naoLidas.value = 0;
-    mensagens.value = 0;
+  /// O que e desta conta e nao pode passar para a seguinte.
+  void _zerar() {
+    naoLidas.value = mensagens.value = avisosNovos.value = recadosNovos.value = 0;
     moderador.value = null;
     plumas.value = null;
+    amigos.value = const [];
+    nivel = porBanir = 0;
+    oficial = oculto = false;
+  }
+
+  Future<void> _entrou() async {
+    _zerar();
     await _guardar();
     _iniciarSondagem();
     notifyListeners();
@@ -617,7 +624,7 @@ class Nuvem extends ChangeNotifier {
   }
 
   Future<Map<String, dynamic>?> perfil(String nome) async {
-    final l = await _req('GET', '/rest/v1/perfis?usuario=eq.${Uri.encodeQueryComponent(nome)}&select=id,usuario,nome,bio,avatar,banner,redes,numero,criado_em,destaque,favoritos,apagada', auth: logado) as List;
+    final l = await _req('GET', '/rest/v1/perfis?usuario=eq.${Uri.encodeQueryComponent(nome)}&select=*', auth: logado) as List;
     return l.isEmpty ? null : Map<String, dynamic>.from(l.first as Map);
   }
 
@@ -709,6 +716,21 @@ class Nuvem extends ChangeNotifier {
   /// Mensagens por ler, fora as das conversas silenciadas.
   final mensagens = ValueNotifier<int>(0);
 
+  /// O que a Veyra e a moderacao mandaram e ainda nao vi. Contam na barra, com as conversas.
+  final avisosNovos = ValueNotifier<int>(0), recadosNovos = ValueNotifier<int>(0);
+  int get porVer => mensagens.value + avisosNovos.value + recadosNovos.value;
+  late final conversasNovas = Listenable.merge([mensagens, avisosNovos, recadosNovos]);
+
+  /// Os amigos do Inicio: primeiro quem escreveu, depois quem esta na app.
+  final amigos = ValueNotifier<List<ResumoConversa>>(const []);
+
+  /// 0 = ninguem, 1 = moderador, 2 = ADM, 3 = Fundador. O servidor confirma cada pedido.
+  int nivel = 0;
+  int porBanir = 0;
+
+  /// [oficial]: a conta Veyra, que so publica. [oculto]: ninguem ve se estou na app.
+  bool oficial = false, oculto = false;
+
   /// Nulo = nao e a conta oficial. Senao, quantas denuncias estao abertas.
   final moderador = ValueNotifier<int?>(null);
 
@@ -720,7 +742,11 @@ class Nuvem extends ChangeNotifier {
 
   Future<List<ResumoConversa>> conversas() async {
     final r = await _rpc('ver_conversas', const {});
-    return [for (final x in r is List ? r : const []) ResumoConversa(x as Map)];
+    final l = [for (final x in r is List ? r : const []) ResumoConversa(x as Map)];
+    int vez(ResumoConversa c) => c.novas > 0 && !c.silenciada ? 0 : (c.naApp ? 1 : 2);
+    // Pelo lugar em que vieram quando empatam: a lista ja chega da mais nova para a mais antiga.
+    amigos.value = [for (final (_, c) in ([for (final (i, c) in l.indexed) if (c.amigos) (i, c)]..sort((a, b) => vez(a.$2) != vez(b.$2) ? vez(a.$2) - vez(b.$2) : a.$1 - b.$1))) c];
+    return l;
   }
 
   Future<Map?> lerConversa(String outro, [DateTime? antes]) async {
@@ -737,7 +763,14 @@ class Nuvem extends ChangeNotifier {
       final r = await _rpc('estou_aqui', const {});
       if (r is! Map || !logado) return;
       mensagens.value = (r['mensagens'] as num?)?.toInt() ?? 0;
-      moderador.value = r['oficial'] == true ? (r['denuncias'] as num?)?.toInt() ?? 0 : null;
+      int n(String k) => (r[k] as num?)?.toInt() ?? 0;
+      oficial = r['oficial'] == true;
+      nivel = r['nivel'] is num ? n('nivel') : (oficial ? 2 : 0);
+      porBanir = n('banir');
+      oculto = r['oculto'] == true;
+      avisosNovos.value = n('avisos');
+      recadosNovos.value = n('recados');
+      moderador.value = nivel >= 1 ? n('denuncias') + porBanir : null;
     } on ErroNuvem {
       // fica o que se sabia
     }
@@ -765,6 +798,63 @@ class Nuvem extends ChangeNotifier {
   Future<void> moderar(String id, String acao) async {
     await _rpc('moderar', {'id_': id, 'acao_': acao});
     unawaited(_estouAqui());
+    if (acao != 'bem') unawaited(apagarRemovidos());
+  }
+
+  /// Os arquivos do que a equipe removeu tambem saem da nuvem. O servidor diz quais, e recusa os outros.
+  Future<void> apagarRemovidos() async {
+    try {
+      final l = await _rpc('midia_por_apagar', const {});
+      for (final x in l is List ? l : const []) {
+        await _apagarArquivo('midia', '$x');
+      }
+    } on ErroNuvem catch (e) {
+      Registro.erro('Arquivos removidos: ${e.msg}');
+    }
+  }
+
+  // ------------------------------------------------------------ equipe
+  static List<Map<String, dynamic>> _linhas(Object? r) => [for (final x in r is List ? r : const []) Map<String, dynamic>.from(x as Map)];
+
+  Future<List<Map<String, dynamic>>> procurarGente(String texto) async => _linhas(await _rpc('procurar_gente', {'texto_': texto}));
+
+  /// [acao]: mensagem, aviso, suspender, livrar ou banir. Devolve 'pedido' quando falta outro ADM confirmar.
+  Future<String> agir(String quem, String acao, {int? dias, String? motivo, String texto = ''}) async {
+    final r = '${await _rpc('agir', {'quem_': quem, 'acao_': acao, 'dias_': dias, 'motivo_': motivo, 'texto_': texto})}';
+    unawaited(_estouAqui());
+    return r;
+  }
+
+  Future<void> darCargo(String quem, String cargo, bool dar) => _rpc('dar_cargo', {'quem_': quem, 'cargo_': cargo, 'dar_': dar});
+  Future<List<Map<String, dynamic>>> quemTemCargo() async => _linhas(await _req('GET', '/rest/v1/perfis?cargos=neq.%7B%7D&apagada=is.false&select=id,usuario,nome,avatar,cargos&order=usuario&limit=200'));
+  Future<void> abrirCom(String quem) => _rpc('abrir_com', {'quem_': quem});
+  Future<List<Map<String, dynamic>>> registroDaEquipe([int? antes]) async => _linhas(await _rpc('ver_registro', {'antes_': antes}));
+
+  Future<int> mandarAviso(String id, String titulo, String texto, List<Map<String, String>> botoes, String grupo, List<String> para) async =>
+      (await _rpc('mandar_aviso', {'id_': id, 'titulo_': titulo, 'texto_': texto, 'botoes_': botoes, 'grupo_': grupo, 'para_': para}) as num?)?.toInt() ?? 0;
+  Future<int> contarAviso(String grupo, List<String> para) async => (await _rpc('contar_aviso', {'grupo_': grupo, 'para_': para}) as num?)?.toInt() ?? 0;
+  Future<List<Map<String, dynamic>>> avisosMandados() async => _linhas(await _rpc('ver_avisos', const {}));
+
+  // ------------------------------------------------------------ o que a Veyra me mandou
+  Future<List<Map<String, dynamic>>> meusAvisos() async => _linhas(await _rpc('meus_avisos', const {}));
+
+  /// Marca como visto. [resposta]: o botao em que toquei.
+  Future<void> viAviso(String id, [String? resposta]) async {
+    await _rpc('vi_aviso', {'id_': id, 'resposta_': resposta});
+    unawaited(_estouAqui());
+  }
+
+  Future<List<Map<String, dynamic>>> meusRecados({bool ler = false}) async {
+    final l = _linhas(await _rpc('meus_recados', {'ler_': ler}));
+    if (ler) unawaited(_estouAqui());
+    return l;
+  }
+
+  Future<void> contestar(String id, String texto) => _rpc('contestar', {'id_': id, 'texto_': texto});
+
+  Future<void> esconderPresenca(bool esconder) async {
+    await _rpc('esconder_presenca', {'esconder_': esconder});
+    oculto = esconder;
   }
 
   Future<void> mudarDestaques(String? destaque, List<String> favoritos) => _req('PATCH', '/rest/v1/perfis?id=eq.$usuarioId', corpo: {'destaque': destaque, 'favoritos': favoritos}, extra: {'Prefer': 'return=minimal'});
@@ -1045,6 +1135,15 @@ class Nuvem extends ChangeNotifier {
     _aceitou = versaoRegras;
     await _guardar();
     return false;
+  }
+
+  /// Uma conta que nunca aceitou nenhuma versao das regras acabou de nascer: e a ela que se mostra a app.
+  Future<bool> contaNova() async {
+    try {
+      return (await _req('GET', '/rest/v1/aceites?usuario=eq.$usuarioId&select=versao&limit=1') as List).isEmpty;
+    } on ErroNuvem {
+      return false;
+    }
   }
 
   Future<void> aceitarRegras() async {

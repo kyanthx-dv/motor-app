@@ -38,7 +38,7 @@ Future<void> denunciar(BuildContext context, String tipo, String id, String oque
 /// Falar com quem cuida da Veyra, sem precisar de um e-mail a parte.
 Future<void> pedirAjuda(BuildContext context) async {
   if (!comConta(context, tr('pedir ajuda'))) return;
-  final foi = await folha<bool>(context, tr('Pedir ajuda'), (_) => _Pedido(tipo: 'ajuda', id: 'app', escrever: true, aviso_: tr('A resposta vai para o e-mail da sua conta.'), motivos: {'dados': tr('Sobre os meus dados'), 'contestar': tr('Contestar uma decisão'), 'erro': tr('A app falhou'), 'outro': tr('Outra coisa')}));
+  final foi = await folha<bool>(context, tr('Pedir ajuda'), (_) => _Pedido(tipo: 'ajuda', id: 'app', escrever: true, aviso_: tr('A resposta chega em Conversas, na linha da Moderação da Veyra.'), motivos: {'dados': tr('Sobre os meus dados'), 'contestar': tr('Contestar uma decisão'), 'erro': tr('A app falhou'), 'outro': tr('Outra coisa')}));
   if (foi == true && context.mounted) aviso(context, tr('Pedido enviado.'));
 }
 
