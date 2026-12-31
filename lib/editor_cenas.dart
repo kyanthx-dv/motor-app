@@ -115,7 +115,7 @@ class _GerenteCenasState extends State<GerenteCenas> {
               child: SizedBox(
                 height: alto,
                 child: Stack(fit: StackFit.expand, children: [
-                  if (f.existsSync()) Image.memory(f.readAsBytesSync(), fit: BoxFit.cover, gaplessPlayback: true, excludeFromSemantics: true) else ColoredBox(color: cor),
+                  if (f.existsSync()) Image.memory(f.readAsBytesSync(), fit: BoxFit.cover, gaplessPlayback: true, excludeFromSemantics: true, errorBuilder: (_, __, ___) => ColoredBox(color: cor)) else ColoredBox(color: cor),
                   if (c.primeira)
                     Positioned(
                       left: 8,

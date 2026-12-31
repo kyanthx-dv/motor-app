@@ -213,7 +213,7 @@ class OsProjetos extends StatelessWidget {
                         width: 190,
                         height: 107,
                         // A capa muda sempre no mesmo arquivo: a chave com a hora faz a imagem nova aparecer.
-                        child: p.capa.existsSync() ? Image.memory(p.capa.readAsBytesSync(), key: ValueKey(p.mudou), fit: BoxFit.cover, gaplessPlayback: true, excludeFromSemantics: true) : ColoredBox(color: Cores.cartao, child: Center(child: Icone(Ic.controle, tamanho: 34, cor: Cores.texto2))),
+                        child: p.capa.existsSync() ? Image.memory(p.capa.readAsBytesSync(), key: ValueKey(p.mudou), fit: BoxFit.cover, gaplessPlayback: true, excludeFromSemantics: true, errorBuilder: (_, __, ___) => ColoredBox(color: Cores.cartao)) : ColoredBox(color: Cores.cartao, child: Center(child: Icone(Ic.controle, tamanho: 34, cor: Cores.texto2))),
                       ),
                     ),
                   ),

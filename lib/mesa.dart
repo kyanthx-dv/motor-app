@@ -674,8 +674,10 @@ class Mesa extends ChangeNotifier {
       if (b == null) return;
       final f = miniatura(n);
       await f.parent.create(recursive: true);
-      await f.writeAsBytes(b.buffer.asUint8List());
-      if (primeira || !projeto.capa.existsSync()) await f.copy(projeto.capa.path);
+      // Aparece inteira de uma vez: quem a mostra pode estar a ler neste momento.
+      for (final x in [f, if (primeira || !projeto.capa.existsSync()) projeto.capa]) {
+        await (await File('${x.path}.tmp').writeAsBytes(b.buffer.asUint8List())).rename(x.path);
+      }
     } catch (e) {
       Registro.erro('Capa do projeto: $e');
     }
