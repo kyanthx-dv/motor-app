@@ -795,8 +795,8 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
                           raio: 7,
                           child: Container(
                             height: 54,
-                            constraints: const BoxConstraints(minWidth: 66),
-                            padding: const EdgeInsets.symmetric(horizontal: 9),
+                            constraints: const BoxConstraints(minWidth: 60),
+                            padding: const EdgeInsets.symmetric(horizontal: 7),
                             decoration: BoxDecoration(color: c == _cat ? Cx.valor : null, borderRadius: BorderRadius.circular(7)),
                             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                               IconeCheio(_icones[c]!, tamanho: 21, cor: _corDaCategoria(c)),
@@ -873,11 +873,13 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
         height: 56,
         color: Cores.cartao,
         width: double.infinity,
-        child: SingleChildScrollView(controller: _tira, scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(8, 4, 12, 8), child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Tooltip(
+        // A roda fica sempre a vista; so as fichas rolam.
+        child: Row(children: [
+          Padding(padding: const EdgeInsets.fromLTRB(8, 4, 0, 8), child: SizedBox(height: 44, child: Tooltip(
             message: tr('Momentos'),
             child: Toque(aoTocar: () => folhaMomentos(context, r), nome: tr('Momentos'), child: Container(width: 44, decoration: BoxDecoration(color: Cx.cabeca, borderRadius: BorderRadius.circular(9)), child: Center(child: Icone(Ic.config, tamanho: 22)))),
-          ),
+          ))),
+          Expanded(child: SingleChildScrollView(controller: _tira, scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(0, 4, 12, 8), child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (final b in r.acordados) ...[
             const SizedBox(width: 8),
             Semantics(
@@ -900,7 +902,8 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
               ),
             ),
           ],
-        ])),
+          ]))),
+        ]),
       );
 
   @override

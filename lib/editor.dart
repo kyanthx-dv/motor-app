@@ -282,6 +282,12 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
           _abrirVista(t);
         } else if (t != _area) {
           _vista.deslocar(t.center(Offset.zero) - _area.center(Offset.zero));
+          // Com o painel aberto, o objeto que se esta a mudar tem de se ver inteiro.
+          if (_painel) {
+            double falta(double de, double ate, double tudo) => ate - de > tudo - 48 ? 0 : (ate > tudo - 24 ? tudo - 24 - ate : (de < 24 ? 24 - de : 0));
+            final o = _caixaNaTela;
+            if (o != null) _vista.deslocar(Offset(falta(o.left, o.right, t.width), falta(o.top, o.bottom, t.height)));
+          }
         }
         _area = t;
         final r = _caixaNaTela;

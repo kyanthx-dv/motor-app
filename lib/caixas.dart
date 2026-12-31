@@ -176,12 +176,12 @@ class Valor extends StatelessWidget {
         child: Container(
           height: 42,
           constraints: const BoxConstraints(minWidth: 58),
-          padding: const EdgeInsets.symmetric(horizontal: 13),
+          padding: EdgeInsets.symmetric(horizontal: expandido ? 8 : 13),
           decoration: BoxDecoration(color: Cx.valor, borderRadius: BorderRadius.circular(9)),
           child: Row(mainAxisSize: expandido ? MainAxisSize.max : MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
             if (imagem != null) ...[imagem!, const SizedBox(width: 8)],
             if (icone != null) ...[Icone(icone!, tamanho: 19, cor: Cores.menta), const SizedBox(width: 8)],
-            Flexible(child: Text(texto, maxLines: 1, overflow: TextOverflow.ellipsis, style: _letra.copyWith(fontWeight: FontWeight.w800))),
+            Flexible(child: expandido ? FittedBox(fit: BoxFit.scaleDown, child: Text(texto, maxLines: 1, style: _letra.copyWith(fontWeight: FontWeight.w800))) : Text(texto, maxLines: 1, overflow: TextOverflow.ellipsis, style: _letra.copyWith(fontWeight: FontWeight.w800))),
             if (seta) ...[const SizedBox(width: 6), const Icone(Ic.baixo, tamanho: 15, cor: Cx.fraco)],
           ]),
         ),

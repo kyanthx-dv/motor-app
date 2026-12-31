@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.guardado.outputs.cache-hit != 'true'
         with:
-          repository: kyanthx-dv/motor-editor
+          repository: kyanthx-dv/veyra-editor
           ref: ${{ env.MOTOR_EDITOR_REF }}
           token: ${{ secrets.MOTOR_RUNTIME_TOKEN || github.token }}
           path: motor-editor
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.guardado.outputs.cache-hit != 'true'
         with:
-          repository: kyanthx-dv/motor-runtime
+          repository: kyanthx-dv/veyra-runtime
           ref: ${{ env.MOTOR_RUNTIME_REF }}
           token: ${{ secrets.MOTOR_RUNTIME_TOKEN || github.token }}
           path: motor-editor/motor-runtime
@@ -83,7 +83,7 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.guardado.outputs.cache-hit != 'true'
         with:
-          repository: kyanthx-dv/motor-runtime
+          repository: kyanthx-dv/veyra-runtime
           ref: ${{ env.MOTOR_RUNTIME_REF }}
           token: ${{ secrets.MOTOR_RUNTIME_TOKEN || github.token }}
           path: motor-runtime
@@ -186,7 +186,7 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.guardado.outputs.cache-hit != 'true'
         with:
-          repository: kyanthx-dv/motor-runtime
+          repository: kyanthx-dv/veyra-runtime
           ref: ${{ env.MOTOR_RUNTIME_REF }}
           token: ${{ secrets.MOTOR_RUNTIME_TOKEN || github.token }}
           path: motor-runtime
