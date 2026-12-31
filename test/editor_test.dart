@@ -516,6 +516,10 @@ void main() {
     await t.enterText(find.byType(TextField), 'fim');
     await t.tap(find.text('Guardar'));
     await passar(t, 12);
+    // Guardar e fotografar levam o tempo que levarem.
+    for (var i = 0; i < 6 && !m.cenas.any((c) => c.nome == 'fim'); i++) {
+      await passar(t);
+    }
     expect([for (final c in m.cenas) c.nome], ['caverna', 'fim', 'principal']);
     await t.tap(find.byTooltip('Opções de fim'));
     await passar(t);

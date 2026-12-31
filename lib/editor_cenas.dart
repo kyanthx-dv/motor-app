@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'editor_folhas.dart';
@@ -30,15 +31,25 @@ class _GerenteCenasState extends State<GerenteCenas> {
     });
   }
 
+  Future<void> _fila = Future.value();
+
+  /// Uma acao de cada vez: a que chega enquanto a cena ainda se guarda espera a sua vez, nao se perde.
   Future<bool> _fazer(Future<bool> Function() f) async {
-    if (_ocupado) return false;
-    setState(() => _ocupado = true);
-    final deu = await f();
-    if (mounted) setState(() => _ocupado = false);
-    return deu;
+    final antes = _fila, fim = Completer<void>();
+    _fila = fim.future;
+    await antes;
+    try {
+      if (!mounted) return false;
+      setState(() => _ocupado = true);
+      return await f();
+    } finally {
+      fim.complete();
+      if (mounted) setState(() => _ocupado = false);
+    }
   }
 
   Future<void> _abrir(String n) async {
+    if (_ocupado) return; // dois toques nao fecham duas telas
     if (await _fazer(() => m.abrirCena(n)) && mounted) Navigator.of(context).pop();
   }
 
