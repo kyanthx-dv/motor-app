@@ -64,8 +64,8 @@ void main() {
 
   /// A sessao guarda-se num arquivo de verdade: da tempo ao disco.
   Future<void> aSerio(WidgetTester t) async {
-    for (var i = 0; i < 6; i++) {
-      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+    for (var i = 0; i < 25; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await t.pump(const Duration(milliseconds: 50));
     }
   }
