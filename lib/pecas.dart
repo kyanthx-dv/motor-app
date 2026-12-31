@@ -267,7 +267,10 @@ class BotaoIcone extends StatelessWidget {
 
 /// Abas de texto com um risco por baixo da escolhida.
 class Abas extends StatelessWidget {
-  const Abas(this.nomes, this.atual, this.mudar, {super.key, this.margem = 18});
+  const Abas(this.nomes, this.atual, this.mudar, {super.key, this.margem = 18, this.junto = false});
+
+  /// Menos espaco, para caberem mais no celular.
+  final bool junto;
   final List<String> nomes;
   final int atual;
   final void Function(int) mudar;
@@ -284,7 +287,7 @@ class Abas extends StatelessWidget {
               Semantics(
                 selected: i == atual,
                 child: Padding(
-                  padding: const EdgeInsets.only(right: 24),
+                  padding: EdgeInsets.only(right: junto && !telaLarga(context) ? 15 : 24),
                   child: Toque(
                     aoTocar: () => mudar(i),
                     raio: 6,
@@ -293,7 +296,7 @@ class Abas extends StatelessWidget {
                       constraints: const BoxConstraints(minHeight: 46),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(border: Border(bottom: BorderSide(width: 3, color: i == atual ? Cores.menta : Colors.transparent))),
-                      child: Text(tr(n), style: TextStyle(fontWeight: FontWeight.w800, color: i == atual ? Cores.texto : Cores.texto2)),
+                      child: Text(tr(n), style: TextStyle(fontSize: junto && !telaLarga(context) ? 13.5 : null, fontWeight: FontWeight.w800, color: i == atual ? Cores.texto : Cores.texto2)),
                     ),
                   ),
                 ),

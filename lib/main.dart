@@ -38,6 +38,8 @@ class VeyraApp extends StatefulWidget {
 }
 
 class _VeyraAppState extends State<VeyraApp> {
+  final _navegador = GlobalKey<NavigatorState>();
+
   @override
   void initState() {
     super.initState();
@@ -64,6 +66,7 @@ class _VeyraAppState extends State<VeyraApp> {
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'Veyra',
+        navigatorKey: _navegador,
         debugShowCheckedModeBanner: false,
         theme: temaVeyra(),
         themeAnimationDuration: Duration.zero,
@@ -74,7 +77,7 @@ class _VeyraAppState extends State<VeyraApp> {
               disableAnimations: m.disableAnimations || p.menosAnimacoes,
               textScaler: p.letra == 1 ? m.textScaler : TextScaler.linear(m.textScaler.scale(1) * p.letra),
             ),
-            child: FaixaDeAviso(child: filho!),
+            child: FaixaDeAviso(navegador: _navegador, child: filho!),
           );
         },
         home: widget.inicio ?? const Abertura(preparar: _preparar),

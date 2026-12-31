@@ -77,7 +77,7 @@ void main() {
       expect(find.text('Os gatos agora miam'), findsNothing); // no Inicio so ha jogos
       await t.tap(find.text('Comunidade').first);
       await passar(t);
-      expect(find.text('Publicar').hitTestable(), findsOneWidget);
+      expect(find.bySemanticsLabel('Publicar').hitTestable(), findsOneWidget);
       final p = Posts.i.lista.first;
       await t.tap(find.bySemanticsLabel(RegExp('^Curtir, 204')).hitTestable().first);
       await passar(t);
@@ -302,8 +302,14 @@ void main() {
       s.posts = exemplos();
       Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
       await tela(t, const PerfilTela('kyan'), tam);
-      expect(find.text('YouTube'), findsOneWidget);
+      expect(find.byTooltip('YouTube'), findsOneWidget);
+      expect(find.text('ID 48172093'), findsOneWidget);
+      await t.ensureVisible(find.text('Sobre'));
+      await passar(t);
+      await t.tap(find.text('Sobre'));
+      await passar(t);
       expect(find.text('kyan.dev'), findsOneWidget);
+      expect(find.text('11/2026'), findsOneWidget);
       s.bloqueados = [Servidor.pessoas.first];
       await tela(t, const PerfilTela('nia', key: ValueKey('nia')), tam);
       expect(find.text('Você bloqueou esta pessoa'), findsOneWidget);
@@ -390,11 +396,11 @@ void main() {
   testWidgets('so aparecem as contas ligadas no servidor', (t) async {
     s.contas = {'google': true, 'discord': false, 'facebook': true};
     await tela(t, const Entrar(), cel);
-    expect(find.text('Continuar com Google'), findsOneWidget);
-    expect(find.text('Continuar com Discord'), findsNothing);
+    expect(find.byTooltip('Entrar com Google'), findsOneWidget);
+    expect(find.byTooltip('Entrar com Discord'), findsNothing);
     s.contas = const {};
     await tela(t, const Entrar(key: ValueKey(2)), cel);
-    expect(find.textContaining('Continuar com'), findsNothing);
+    expect(find.byTooltip('Entrar com Google'), findsNothing);
   });
 
   test('entrar por outra conta: o codigo volta ao aparelho e e trocado', () async {

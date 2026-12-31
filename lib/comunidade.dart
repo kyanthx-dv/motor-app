@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import 'busca.dart';
 import 'cartoes.dart';
+import 'conversas.dart';
 import 'icones.dart';
 import 'lingua.dart';
 import 'novo_post.dart';
+import 'nuvem.dart';
 import 'pecas.dart';
 import 'posts.dart';
 import 'tema.dart';
@@ -51,19 +53,21 @@ class _ComunidadeState extends State<Comunidade> {
           padding: EdgeInsets.fromLTRB(m, (largo ? 24 : 8) + MediaQuery.paddingOf(context).top, largo ? m : 8, largo ? 8 : 2),
           child: Row(children: [
             Expanded(child: Semantics(header: true, child: Text(tr('Comunidade'), style: titulo(largo ? 32 : 25)))),
-            if (largo) ...[BotaoIcone(Ic.buscar, tr('Buscar'), aoTocar: () => abrir<void>(context, const Busca())), const SizedBox(width: 12), publicar] else
+            if (largo) ...[BotaoIcone(Ic.buscar, tr('Buscar'), aoTocar: () => abrir<void>(context, const Busca())), const SizedBox(width: 12), publicar] else ...[
               BotaoIcone(Ic.buscar, tr('Buscar'), aoTocar: () => abrir<void>(context, const Busca())),
+              ValueListenableBuilder<int>(valueListenable: Nuvem.i.mensagens, builder: (_, n, __) => BotaoIcone(Ic.conversa, n == 0 ? tr('Conversas') : tr('{0}, {1} por ler', [tr('Conversas'), n]), ponto: n > 0, aoTocar: () => abrir<void>(context, const ConversasTela()))),
+            ]
           ]),
         ),
         SizedBox(width: double.infinity, child: Abas([tr('Para você'), tr('Seguindo'), tr('Vídeos'), tr('Imagens')], _filtro, (n) => setState(() => _filtro = n), margem: m)),
         Expanded(
           child: ListenableBuilder(
             listenable: Posts.i,
-            builder: (_, __) => RefreshIndicator(onRefresh: Posts.i.carregar, child: ListView(key: PageStorageKey(_filtro), padding: EdgeInsets.fromLTRB(m, largo ? 24 : 16, m, 96), children: [_lista()])),
+            builder: (_, __) => RefreshIndicator(onRefresh: Posts.i.carregar, child: ListView(key: PageStorageKey(_filtro), padding: EdgeInsets.fromLTRB(m, largo ? 24 : 16, m, 104), children: [_lista()])),
           ),
         ),
       ]),
-      if (!largo) Positioned(right: 18, bottom: 18, child: publicar),
+      if (!largo) Positioned(right: 16, bottom: 16, child: Toque(aoTocar: () => novoPost(context), nome: tr('Publicar'), raio: 18, child: Container(width: 58, height: 58, alignment: Alignment.center, decoration: BoxDecoration(color: Cores.menta, borderRadius: BorderRadius.circular(18), boxShadow: [BoxShadow(color: Cores.mentaEscura, offset: const Offset(0, 3))]), child: Icone(Ic.mais, tamanho: 28, cor: Cores.sobreMenta)))),
     ]);
   }
 }

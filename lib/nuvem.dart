@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:mime/mime.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'conversas.dart';
 import 'lingua.dart';
 import 'pacote.dart';
 import 'plumas.dart';
@@ -75,7 +76,24 @@ String novoId() {
 bool temLink(String t) => _reLink.hasMatch(t);
 
 /// A data das regras em vigor. Ao mudar as regras muda-se isto, e todos voltam a aceitar.
-const versaoRegras = '2026-12-31-2';
+const versaoRegras = '2026-12-31-3';
+
+/// Uma conta em que ja se entrou neste aparelho. Guarda a chave da sessao, nunca a senha.
+class ContaGuardada {
+  ContaGuardada(Map j)
+      : id = '${j['id']}',
+        usuario = '${j['u']}',
+        foto = j['f'] as String?,
+        token = '${j['t']}',
+        refresh = '${j['r']}',
+        expira = DateTime.tryParse('${j['e']}'),
+        aceitou = j['a'] as String?;
+  final String id;
+  String usuario, token, refresh;
+  String? foto, aceitou;
+  DateTime? expira;
+  Map<String, Object?> get linha => {'id': id, 'u': usuario, 'f': foto, 't': token, 'r': refresh, 'e': expira?.toIso8601String(), 'a': aceitou};
+}
 
 /// Cliente do Supabase (REST puro, sem pacotes): login, sessao guardada no aparelho e perfil.
 class Nuvem extends ChangeNotifier {
@@ -98,7 +116,100 @@ class Nuvem extends ChangeNotifier {
 
   Future<File> _arq() async => File('${(await getApplicationSupportDirectory()).path}/sessao.json');
 
+  // ------------------------------------------------------------ varias contas
+  static const maxContas = 5;
+  List<ContaGuardada> contas = [];
+  Future<File> _arqContas() async => File('${(await getApplicationSupportDirectory()).path}/contas.json');
+
+  Future<void> _guardarContas() async {
+    try {
+      final f = await _arqContas(), t = File('${f.path}.tmp');
+      await t.writeAsString(jsonEncode([for (final c in contas) c.linha]));
+      await t.rename(f.path);
+    } catch (e) {
+      Registro.erro('Contas não guardadas: $e');
+    }
+  }
+
+  /// A conta em uso fica (ou renova-se) na lista.
+  void _porNaLista() {
+    if (!logado || usuario == null) return;
+    final c = ContaGuardada({'id': usuarioId, 'u': usuario, 'f': contas.where((x) => x.id == usuarioId).firstOrNull?.foto, 't': _token, 'r': _refresh, 'e': _expira?.toIso8601String(), 'a': _aceitou});
+    final i = contas.indexWhere((x) => x.id == c.id);
+    i < 0 ? contas = [...contas, c] : contas[i] = c;
+  }
+
+  Future<void> fotoDaConta(String? url) async {
+    final c = contas.where((x) => x.id == usuarioId).firstOrNull;
+    if (c == null || c.foto == url) return;
+    c.foto = url;
+    await _guardarContas();
+  }
+
+  void _usar(ContaGuardada c) {
+    _token = c.token;
+    _refresh = c.refresh;
+    _expira = c.expira;
+    usuarioId = c.id;
+    usuario = c.usuario;
+    _aceitou = c.aceitou;
+  }
+
+  /// Passa para outra conta deste aparelho. Se a sessao dela ja nao vale, fica a de antes.
+  Future<void> trocarPara(ContaGuardada c) async {
+    if (c.id == usuarioId) return;
+    await _renovando;
+    final antes = contas.where((x) => x.id == usuarioId).firstOrNull;
+    if (logado) _porNaLista();
+    _limpar();
+    _usar(c);
+    await _renovarSeVencido();
+    if (!logado) {
+      if (antes != null) _usar(antes);
+      await _guardar();
+      _iniciarSondagem();
+      notifyListeners();
+      throw ErroNuvem('A sessão desta conta acabou. Entre outra vez com a senha.');
+    }
+    await _entrou();
+  }
+
+  /// Tira uma conta deste aparelho. A que esta em uso sai-se por [sair].
+  Future<void> esquecerConta(ContaGuardada c) async {
+    contas = [for (final x in contas) if (x.id != c.id) x];
+    await _guardarContas();
+    try {
+      await _req('POST', '/auth/v1/logout?scope=local', auth: false, extra: {'Authorization': 'Bearer ${c.token}'});
+    } on ErroNuvem {
+      // a sessao ja nao valia, ou nao ha internet
+    }
+  }
+
+  /// Quantas notificacoes tem outra conta deste aparelho. Nulo = nao se sabe.
+  Future<int?> avisosDe(ContaGuardada c) async {
+    try {
+      if (c.expira == null || DateTime.now().isAfter(c.expira!.subtract(const Duration(minutes: 1)))) {
+        final j = await _req('POST', '/auth/v1/token?grant_type=refresh_token', corpo: {'refresh_token': c.refresh}, auth: false) as Map;
+        c
+          ..token = '${j['access_token']}'
+          ..refresh = '${j['refresh_token']}'
+          ..expira = DateTime.now().add(Duration(seconds: (j['expires_in'] as num?)?.toInt() ?? 3600));
+        await _guardarContas();
+      }
+      final l = await _req('GET', '/rest/v1/notificacoes?lida=eq.false&select=id&limit=100', auth: false, extra: {'Authorization': 'Bearer ${c.token}'}) as List;
+      return l.length;
+    } on ErroNuvem {
+      return null;
+    }
+  }
+
   Future<void> carregar() async {
+    try {
+      final g = await _arqContas();
+      if (await g.exists()) contas = [for (final c in jsonDecode(await g.readAsString()) as List) ContaGuardada(c as Map)];
+    } catch (e) {
+      Registro.erro('Contas não carregadas: $e');
+    }
     try {
       final f = await _arq();
       if (await f.exists()) {
@@ -109,6 +220,7 @@ class Nuvem extends ChangeNotifier {
         usuarioId = j['id'] as String?;
         usuario = j['u'] as String?;
         _aceitou = j['a'] as String?;
+        _porNaLista();
         // Sem esperar pela rede: a app abre logo e cada pedido renova a sessao se for preciso.
         unawaited(_renovarSeVencido());
       }
@@ -132,6 +244,8 @@ class Nuvem extends ChangeNotifier {
 
   Future<void> _guardar() async {
     try {
+      _porNaLista();
+      await _guardarContas();
       final f = await _arq();
       if (_token == null) {
         if (await f.exists()) await f.delete();
@@ -149,6 +263,8 @@ class Nuvem extends ChangeNotifier {
     _sondagem?.cancel();
     aoVivo.desligar();
     naoLidas.value = 0;
+    mensagens.value = 0;
+    moderador.value = null;
     plumas.value = null;
     chegou.value = null;
     _token = _refresh = usuarioId = usuario = _aceitou = null;
@@ -173,13 +289,16 @@ class Nuvem extends ChangeNotifier {
   Future<void> _renovar() async {
     if (_token == null || _expira == null || _refresh == null) return;
     if (DateTime.now().isBefore(_expira!.subtract(const Duration(seconds: 60)))) return;
+    final quem = usuarioId;
     try {
       final j = await _req('POST', '/auth/v1/token?grant_type=refresh_token', corpo: {'refresh_token': _refresh}, auth: false) as Map<String, dynamic>;
+      if (usuarioId != quem) return; // trocou-se de conta entretanto
       _aplicar(j);
       aoVivo.renovou(_token);
       await _guardar();
     } on ErroNuvem catch (e) {
-      if (e.msg == 'Sem internet.' || e.msg.startsWith('Demorou')) return; // offline: mantem a sessao para tentar depois
+      if (usuarioId != quem || e.msg == 'Sem internet.' || e.msg.startsWith('Demorou')) return; // offline: mantem a sessao para tentar depois
+      contas = [for (final c in contas) if (c.id != quem) c];
       _limpar();
       await _guardar();
       notifyListeners();
@@ -278,12 +397,30 @@ class Nuvem extends ChangeNotifier {
   /// Entra e garante que o perfil exista (criado com o @ guardado no cadastro).
   Future<void> entrar(String email, String senha) async {
     final j = await _req('POST', '/auth/v1/token?grant_type=password', corpo: {'email': email.trim(), 'password': senha}, auth: false) as Map<String, dynamic>;
+    final antes = _deixar();
     _aplicar(j);
     final meta = ((j['user'] as Map<String, dynamic>?)?['user_metadata'] as Map<String, dynamic>?)?['usuario'] as String?;
-    await _garantirPerfil(meta);
-    await _guardar();
+    try {
+      await _garantirPerfil(meta);
+    } catch (_) {
+      _voltar(antes);
+      rethrow;
+    }
+    await _entrou();
+  }
+
+  /// Antes de entrar noutra conta: a de agora fica guardada, e volta se a nova falhar.
+  ContaGuardada? _deixar() {
+    _porNaLista();
+    final a = contas.where((x) => x.id == usuarioId).firstOrNull;
+    aoVivo.desligar();
+    return a;
+  }
+
+  void _voltar(ContaGuardada? a) {
+    _limpar();
+    if (a != null) _usar(a);
     _iniciarSondagem();
-    notifyListeners();
   }
 
   /// true = entrou direto; false = precisa confirmar o e-mail antes.
@@ -295,11 +432,15 @@ class Nuvem extends ChangeNotifier {
     if (!await usuarioLivre(u)) throw ErroNuvem('Esse nome de usuário já existe.');
     final j = await _req('POST', '/auth/v1/signup', corpo: {'email': email.trim(), 'password': senha, 'data': {'usuario': u}}, auth: false) as Map<String, dynamic>;
     if (j['access_token'] == null) return false;
+    final antes = _deixar();
     _aplicar(j);
-    await _garantirPerfil(u);
-    await _guardar();
-    _iniciarSondagem();
-    notifyListeners();
+    try {
+      await _garantirPerfil(u);
+    } catch (_) {
+      _voltar(antes);
+      rethrow;
+    }
+    await _entrou();
     return true;
   }
 
@@ -330,6 +471,8 @@ class Nuvem extends ChangeNotifier {
     final sorte = Random.secure();
     final segredo = base64UrlEncode(List.generate(48, (_) => sorte.nextInt(256))).replaceAll('=', '');
     final desafio = base64UrlEncode(sha256.convert(ascii.encode(segredo)).bytes).replaceAll('=', '');
+    ContaGuardada? antes;
+    var mexi = false;
     final HttpServer porta;
     try {
       porta = _espera = await HttpServer.bind(InternetAddress.loopbackIPv4, portaVolta);
@@ -341,6 +484,9 @@ class Nuvem extends ChangeNotifier {
       if (!await abrirNavegador(u)) throw ErroNuvem('Não deu para abrir o navegador.');
       final codigo = await _codigo(porta).timeout(const Duration(minutes: 5), onTimeout: () => throw ErroNuvem('A entrada demorou demais. Tente de novo.'));
       final j = await _req('POST', '/auth/v1/token?grant_type=pkce', corpo: {'auth_code': codigo, 'code_verifier': segredo}, auth: false) as Map<String, dynamic>;
+      antes = _deixar();
+      mexi = true;
+      usuario = null;
       _aplicar(j);
       final l = await _req('GET', '/rest/v1/perfis?id=eq.$usuarioId&select=usuario') as List;
       if (l.isEmpty) return false;
@@ -348,7 +494,7 @@ class Nuvem extends ChangeNotifier {
       await _entrou();
       return true;
     } catch (_) {
-      _limpar();
+      if (mexi) _voltar(antes);
       rethrow;
     } finally {
       await porta.close(force: true);
@@ -383,6 +529,10 @@ class Nuvem extends ChangeNotifier {
   }
 
   Future<void> _entrou() async {
+    naoLidas.value = 0;
+    mensagens.value = 0;
+    moderador.value = null;
+    plumas.value = null;
     await _guardar();
     _iniciarSondagem();
     notifyListeners();
@@ -426,7 +576,9 @@ class Nuvem extends ChangeNotifier {
   /// Perfis cujo @ ou nome contem o texto.
   Future<List<Map<String, dynamic>>> procurarPessoas(String texto) async {
     final t = Uri.encodeQueryComponent('*${_limpo(texto)}*');
-    final l = await _req('GET', '/rest/v1/perfis?or=(usuario.ilike.$t,nome.ilike.$t)&select=id,usuario,nome,avatar&limit=20', auth: logado) as List;
+    // Oito numeros sao o ID de alguem.
+    final id = texto.replaceAll(' ', '');
+    final l = await _req('GET', '/rest/v1/perfis?or=(${RegExp(r'^\d{8}$').hasMatch(id) ? 'numero.eq.$id,' : ''}usuario.ilike.$t,nome.ilike.$t)&select=id,usuario,nome,avatar&limit=20', auth: logado) as List;
     return [for (final e in l) Map<String, dynamic>.from(e as Map)];
   }
 
@@ -453,7 +605,7 @@ class Nuvem extends ChangeNotifier {
   }
 
   Future<Map<String, dynamic>?> perfil(String nome) async {
-    final l = await _req('GET', '/rest/v1/perfis?usuario=eq.${Uri.encodeQueryComponent(nome)}&select=id,usuario,nome,bio,avatar,banner,redes', auth: logado) as List;
+    final l = await _req('GET', '/rest/v1/perfis?usuario=eq.${Uri.encodeQueryComponent(nome)}&select=id,usuario,nome,bio,avatar,banner,redes,numero,criado_em,destaque,favoritos', auth: logado) as List;
     return l.isEmpty ? null : Map<String, dynamic>.from(l.first as Map);
   }
 
@@ -534,6 +686,70 @@ class Nuvem extends ChangeNotifier {
 
   /// Sem pessoa, recomeca o ranking.
   Future<void> apagarPontos(String ranking, String? pessoa) => _rpc('apagar_pontos', {'id_': ranking, 'usuario_': pessoa});
+
+  // ------------------------------------------------------------ conversas
+  /// Mensagens por ler, fora as das conversas silenciadas.
+  final mensagens = ValueNotifier<int>(0);
+
+  /// Nulo = nao e a conta oficial. Senao, quantas denuncias estao abertas.
+  final moderador = ValueNotifier<int?>(null);
+
+  /// De quem chegou a ultima mensagem. O mesmo id outra vez tambem avisa.
+  final mensagemDe = ValueNotifier<(String, int)?>(null);
+
+  /// A conversa aberta agora: dela nao se mostra a faixa.
+  String? conversaAberta;
+
+  Future<List<ResumoConversa>> conversas() async {
+    final r = await _rpc('ver_conversas', const {});
+    return [for (final x in r is List ? r : const []) ResumoConversa(x as Map)];
+  }
+
+  Future<Map?> lerConversa(String outro, [DateTime? antes]) async {
+    final r = await _rpc('ler_conversa', {'outro_': outro, 'antes_': antes?.toUtc().toIso8601String()});
+    return r is Map ? r : null;
+  }
+
+  /// [id]: repetir o mesmo nao manda duas vezes. Devolve a hora do servidor.
+  Future<DateTime> mandar(String id, String para, String texto, String? jogo) async => DateTime.parse('${(await _rpc('mandar', {'id_': id, 'para_': para, 'texto_': texto, 'jogo_': jogo}) as Map)['em']}');
+  Future<void> mudarConversa(String outro, {bool? silenciar, bool apagar = false}) => _rpc('mudar_conversa', {'outro_': outro, 'silenciar_': silenciar, 'apagar_': apagar});
+
+  Future<void> _estouAqui() async {
+    try {
+      final r = await _rpc('estou_aqui', const {});
+      if (r is! Map || !logado) return;
+      mensagens.value = (r['mensagens'] as num?)?.toInt() ?? 0;
+      moderador.value = r['oficial'] == true ? (r['denuncias'] as num?)?.toInt() ?? 0 : null;
+    } on ErroNuvem {
+      // fica o que se sabia
+    }
+  }
+
+  Future<void> _chegouMensagem(String de) async {
+    mensagemDe.value = (de, (mensagemDe.value?.$2 ?? 0) + 1);
+    if (conversaAberta == de) return;
+    unawaited(_estouAqui());
+    try {
+      final c = (await conversas()).where((x) => x.id == de).firstOrNull;
+      if (c != null && !c.silenciada) chegou.value = {'tipo': 'mensagem', 'de': c.id, 'texto': c.jogo && c.texto.isEmpty ? tr('Mandou um jogo') : c.texto, 'perfis': {'usuario': c.usuario, 'avatar': c.avatar}};
+    } on ErroNuvem {
+      // fica no contador
+    }
+  }
+
+  // ------------------------------------------------------------ moderacao
+  Future<List<Map<String, dynamic>>> denuncias(bool abertas) async {
+    final r = await _rpc('ver_denuncias', {'abertas_': abertas});
+    return [for (final x in r is List ? r : const []) Map<String, dynamic>.from(x as Map)];
+  }
+
+  /// [acao]: remover, suspender ou bem.
+  Future<void> moderar(String id, String acao) async {
+    await _rpc('moderar', {'id_': id, 'acao_': acao});
+    unawaited(_estouAqui());
+  }
+
+  Future<void> mudarDestaques(String? destaque, List<String> favoritos) => _req('PATCH', '/rest/v1/perfis?id=eq.$usuarioId', corpo: {'destaque': destaque, 'favoritos': favoritos}, extra: {'Prefer': 'return=minimal'});
 
   // ------------------------------------------------------------ plumas
   /// O saldo, como se viu da ultima vez. Nulo = ainda nao se sabe.
@@ -860,6 +1076,7 @@ class Nuvem extends ChangeNotifier {
       ler('aceites?usuario=eq.$eu'),
       ler('jogos_feed?autor=eq.$eu'),
       ler('rpc/o_que_joguei'),
+      ler('rpc/as_minhas_mensagens'),
     ]);
     final u = l[0] as Map;
     return {
@@ -874,6 +1091,7 @@ class Nuvem extends ChangeNotifier {
       'regras_aceites': l[8],
       'jogos': l[9],
       'o_que_joguei': l[10],
+      'mensagens': l[11],
     };
   }
 
@@ -906,6 +1124,7 @@ class Nuvem extends ChangeNotifier {
       }
     }
     await _req('POST', '/rest/v1/rpc/apagar_conta', corpo: const <String, Object>{});
+    contas = [for (final c in contas) if (c.id != usuarioId) c];
     _limpar();
     await _guardar();
     notifyListeners();
@@ -923,6 +1142,7 @@ class Nuvem extends ChangeNotifier {
     try {
       final l = await _req('GET', '/rest/v1/notificacoes?lida=eq.false&select=id&limit=100') as List;
       naoLidas.value = l.length;
+      unawaited(_estouAqui());
     } on ErroNuvem {
       // offline: mantem o ultimo valor
     }
@@ -942,8 +1162,9 @@ class Nuvem extends ChangeNotifier {
 
   Future<void> sair() async {
     try {
-      if (logado) await _req('POST', '/auth/v1/logout');
+      if (logado) await _req('POST', '/auth/v1/logout?scope=local');
     } catch (_) {}
+    contas = [for (final c in contas) if (c.id != usuarioId) c];
     _limpar();
     await _guardar();
     notifyListeners();
@@ -1012,6 +1233,7 @@ class AoVivo {
         'config': {
           'postgres_changes': [
             {'event': 'INSERT', 'schema': 'public', 'table': 'notificacoes', 'filter': 'destino=eq.${_n.usuarioId}'},
+            {'event': 'INSERT', 'schema': 'public', 'table': 'mensagens', 'filter': 'para=eq.${_n.usuarioId}'},
           ],
         },
         'access_token': _n._token,
@@ -1030,8 +1252,12 @@ class AoVivo {
     try {
       final j = jsonDecode(m) as Map;
       if (j['event'] == 'postgres_changes') {
-        unawaited(_n.atualizarNaoLidas());
         final p = j['payload'], d = p is Map ? p['data'] : null, r = d is Map ? d['record'] : null;
+        if (d is Map && d['table'] == 'mensagens') {
+          if (r is Map && r['de'] is String) unawaited(_n._chegouMensagem(r['de'] as String));
+          return;
+        }
+        unawaited(_n.atualizarNaoLidas());
         if (r is Map && (r['tipo'] == 'doacao' || r['tipo'] == 'plumas') && r['id'] is String) unawaited(_n._chegaramPlumas(r['id'] as String));
       }
       // O que chegou enquanto a ligacao esteve em baixo.

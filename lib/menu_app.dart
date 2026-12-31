@@ -5,9 +5,12 @@ import 'package:flutter/material.dart';
 import 'avisos.dart';
 import 'cartoes.dart';
 import 'config.dart';
+import 'contas.dart';
+import 'conversas.dart';
 import 'criar.dart';
 import 'icones.dart';
 import 'lingua.dart';
+import 'moderar.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'perfil.dart';
@@ -80,8 +83,23 @@ class _Menu extends StatelessWidget {
         child: SafeArea(
           child: ListView(padding: const EdgeInsets.fromLTRB(18, 10, 18, 20), children: [
             Row(children: [
-              if (u != null) ...[Foto(u, Posts.i.fotoDe(u), tamanho: 40), const SizedBox(width: 12)],
-              Expanded(child: Text(u == null ? tr('Menu') : '@$u', maxLines: 1, overflow: TextOverflow.ellipsis, style: titulo(20))),
+              Expanded(
+                child: u == null
+                    ? Text(tr('Menu'), style: titulo(20))
+                    : Toque(
+                        aoTocar: () => ir(trocarDeConta),
+                        nome: tr('@{0}, trocar de conta', [u]),
+                        child: ExcludeSemantics(
+                          child: Row(children: [
+                            Foto(u, Posts.i.fotoDe(u), tamanho: 40),
+                            const SizedBox(width: 12),
+                            Flexible(child: Text('@$u', maxLines: 1, overflow: TextOverflow.ellipsis, style: titulo(20))),
+                            const SizedBox(width: 6),
+                            Icone(Ic.trocar, tamanho: 20, cor: Cores.texto2),
+                          ]),
+                        ),
+                      ),
+              ),
               BotaoIcone(Ic.fechar, tr('Fechar o menu'), aoTocar: () => Navigator.of(context).pop()),
             ]),
             const SizedBox(height: 14),
@@ -108,11 +126,14 @@ class _Menu extends StatelessWidget {
                 quadro(Ic.lapis, tr('Desenhos'), (c) => abrir<void>(c, const MeusDesenhos())),
                 ValueListenableBuilder<int>(valueListenable: Nuvem.i.naoLidas, builder: (_, n, __) => quadro(Ic.sino, tr('Notificações'), (c) => abrir<void>(c, const Avisos()), ponto: n)),
               ),
+              const SizedBox(height: 12),
+              ValueListenableBuilder<int>(valueListenable: Nuvem.i.mensagens, builder: (_, n, __) => quadro(Ic.conversa, tr('Conversas'), (c) => abrir<void>(c, const ConversasTela()), ponto: n)),
               const SizedBox(height: 16),
             ] else ...[
               Botao(tr('Entrar ou criar conta'), aoTocar: () => ir(entrarNaConta)),
               const SizedBox(height: 16),
             ],
+            if (Nuvem.i.moderador.value case final n?) LinhaMenu(Ic.escudo, tr('Moderação'), valor: n == 0 ? null : '$n', margem: 2, aoTocar: () => ir(abrirModeracao)),
             LinhaMenu(Ic.config, tr('Configurações'), margem: 2, aoTocar: () => ir((c) => abrir<void>(c, const Config()))),
             if (u != null) LinhaMenu(Ic.escudo, tr('Regras e dados'), margem: 2, aoTocar: () => ir((c) => abrir<void>(c, const Config(parte: 2)))),
             LinhaMenu(Ic.comunidade, tr('Discord da Veyra'), margem: 2, aoTocar: () => ir(abrirDiscord)),

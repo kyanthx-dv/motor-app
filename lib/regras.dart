@@ -32,9 +32,10 @@ const termos = [
 ];
 
 const privacidade = [
-  ('O que guardamos no servidor', 'O seu e-mail, o nome de usuário, o que puser no perfil, os posts, os jogos que publica, comentários, curtidas, itens guardados, que jogos abriu e jogou (só para contar visitas), quem segue, quem bloqueou, as denúncias que faz, as suas plumas e a quem doou, e a data em que aceitou as regras. A senha é guardada codificada: não conseguimos ler.'),
+  ('O que guardamos no servidor', 'O seu e-mail, o nome de usuário, o que puser no perfil, os posts, os jogos que publica, comentários, curtidas, itens guardados, que jogos abriu e jogou (só para contar visitas), quem segue, quem bloqueou, as denúncias que faz, as suas plumas e a quem doou, as mensagens que troca, quando esteve na app pela última vez e a data em que aceitou as regras. A senha é guardada codificada: não conseguimos ler.'),
   ('O que fica só no seu aparelho', 'Os desenhos, as cores guardadas, os jogos baixados, o progresso neles e as configurações. Se apagar a app, perdem-se.'),
-  ('O que os outros veem', 'O perfil, os posts, os jogos públicos, os comentários, as curtidas, quem segue e quantas plumas doou a cada jogo ou pessoa. O seu saldo, o seu e-mail, os itens guardados na app, os jogos que jogou, os bloqueios e as denúncias não aparecem a outras pessoas.'),
+  ('O que os outros veem', 'O perfil, os posts, os jogos públicos, os comentários, as curtidas, quem segue e quantas plumas doou a cada jogo ou pessoa. Quem se segue um ao outro também vê se está na app. O seu saldo, o seu e-mail, os itens guardados na app, os jogos que jogou, os bloqueios e as denúncias não aparecem a outras pessoas.'),
+  ('As conversas', 'Só quem está na conversa a vê na app. Não são encriptadas de ponta a ponta: ficam no nosso servidor. A equipe só abre as que alguém denuncia, e recebe então as últimas 20 mensagens.'),
   ('Para que serve', 'Para a app funcionar e para manter as pessoas seguras. Não vendemos dados, não há anúncios nem rastreadores nesta versão.'),
   ('Que empresas recebem os dados', 'O Supabase, que guarda a base de dados e os arquivos e faz o login. Como qualquer servidor, registra por algum tempo o endereço de internet e a hora dos pedidos. Se entrar com Google, Discord ou GitHub, essa empresa também sabe que entrou.'),
   ('Por quanto tempo', 'Até você apagar o conteúdo ou a conta. As denúncias ficam enquanto forem precisas para a segurança, sem o seu nome se apagar a conta, e com uma cópia do que foi denunciado. As cópias de segurança do servidor podem demorar algum tempo a desaparecer.'),

@@ -6,12 +6,15 @@ import 'package:flutter/services.dart';
 import 'avisos.dart';
 import 'comunidade.dart';
 import 'config.dart';
+import 'contas.dart';
+import 'conversas.dart';
 import 'criar.dart';
 import 'entrar.dart';
 import 'icones.dart';
 import 'inicio.dart';
 import 'jogos.dart';
 import 'lingua.dart';
+import 'moderar.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'perfil.dart';
@@ -27,7 +30,7 @@ class Casca extends StatefulWidget {
   const Casca({super.key, this.aba = 0});
   final int aba;
 
-  static const inicio = 0, comunidade = 1, videos = 2, perfil = 3, avisos = 4, config = 5, criar = 6;
+  static const inicio = 0, comunidade = 1, videos = 2, perfil = 3, avisos = 4, config = 5, criar = 6, conversas = 7;
 
   static void irPara(BuildContext c, int aba) => c.findAncestorStateOfType<_CascaState>()?._ir(aba);
 
@@ -62,7 +65,7 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
   bool _aVista = true;
 
   /// As telas que estao no topo: so essas mudam sozinhas, para nada saltar a meio da leitura.
-  final _noTopo = {0, 1, 2, 3, 4, 5, 6};
+  final _noTopo = {0, 1, 2, 3, 4, 5, 6, 7};
 
   @override
   void dispose() {
@@ -95,14 +98,14 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     _renovar(10);
   }
 
-  Widget _tela(int i) => switch (i) { 0 => const Inicio(), 1 => const Comunidade(), 2 => const Videos(), 3 => const MeuPerfil(), 4 => const Avisos(naCasca: true), 6 => const Criar(), _ => const Config(naCasca: true) };
+  Widget _tela(int i) => switch (i) { 0 => const Inicio(), 1 => const Comunidade(), 2 => const Videos(), 3 => const MeuPerfil(), 4 => const Avisos(naCasca: true), 6 => const Criar(), 7 => const ConversasTela(naCasca: true), _ => const Config(naCasca: true) };
 
   @override
   Widget build(BuildContext context) {
     final largo = telaLarga(context);
     // Cada secao so e montada quando se abre, e depois guarda o lugar onde estava.
     final corpo = IndexedStack(index: _aba, sizing: StackFit.expand, children: [
-      for (var i = 0; i < 7; i++) _abertas.contains(i) ? TickerMode(
+      for (var i = 0; i < 8; i++) _abertas.contains(i) ? TickerMode(
               enabled: i == _aba,
               child: NotificationListener<ScrollNotification>(
                 onNotification: (r) {
@@ -190,7 +193,9 @@ class _Lateral extends StatelessWidget {
           const SizedBox(height: 22),
           for (final (n, (i, nome, icone)) in secoes.indexed)
             Padding(padding: const EdgeInsets.only(bottom: 4), child: Entra(deLado: true, ordem: n + 1, child: _Item(nome: tr(nome), icone: icone, ligado: i == aba, aoTocar: () => ir(i)))),
+          ValueListenableBuilder<int>(valueListenable: Nuvem.i.mensagens, builder: (_, n, __) => Entra(deLado: true, ordem: 5, child: _Item(nome: tr('Conversas'), icone: Ic.conversa, conta: n, ligado: aba == Casca.conversas, aoTocar: () => ir(Casca.conversas)))),
           const Spacer(),
+          ValueListenableBuilder<int?>(valueListenable: Nuvem.i.moderador, builder: (context, n, _) => n == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(bottom: 4), child: _Item(nome: tr('Moderação'), icone: Ic.escudo, conta: n, ligado: false, aoTocar: () => abrirModeracao(context)))),
           ListenableBuilder(listenable: Nuvem.i, builder: (context, _) => Nuvem.i.logado ? Padding(padding: const EdgeInsets.only(bottom: 4), child: _Item(nome: tr('Carteira'), icone: Ic.pluma, ligado: false, aoTocar: () => abrirCarteira(context))) : const SizedBox.shrink()),
           ValueListenableBuilder<int>(
             valueListenable: Nuvem.i.naoLidas,
@@ -212,18 +217,20 @@ class _Lateral extends StatelessWidget {
             builder: (context, _) {
               final u = Nuvem.i.usuario;
               if (!Nuvem.i.logado || u == null) return Botao(tr('Entrar'), principal: false, aoTocar: () => abrir<void>(context, const Entrar()));
-              return Toque(
+              return Container(
+                decoration: BoxDecoration(color: aba == Casca.perfil ? Cores.mentaFundo : null, borderRadius: BorderRadius.circular(12)),
+                child: Row(children: [Expanded(child: Toque(
                 aoTocar: () => ir(Casca.perfil),
                 nome: tr('Ver o seu perfil'),
-                child: Container(
+                child: Padding(
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: aba == Casca.perfil ? Cores.mentaFundo : null, borderRadius: BorderRadius.circular(12)),
                   child: Row(children: [
                     Foto(u, Posts.i.fotoDe(u), tamanho: 38),
                     const SizedBox(width: 12),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('@$u', overflow: TextOverflow.ellipsis, style: forte), Text(tr('Ver perfil'), style: TextStyle(color: Cores.texto2, fontSize: 13))])),
                   ]),
                 ),
+              )), BotaoIcone(Ic.trocar, tr('Trocar de conta'), cor: Cores.texto2, aoTocar: () => trocarDeConta(context))]),
               );
             },
           ),

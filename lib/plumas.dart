@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'cartoes.dart';
+import 'conversas.dart';
 import 'icones.dart';
 import 'jogos.dart';
 import 'lingua.dart';
@@ -781,8 +782,11 @@ class _DarPlumasState extends State<DarPlumas> {
 // ------------------------------------------------------------------ faixa de aviso
 /// Desce do topo quando chegam plumas com a app aberta. Fica por cima de qualquer tela.
 class FaixaDeAviso extends StatefulWidget {
-  const FaixaDeAviso({super.key, required this.child});
+  const FaixaDeAviso({super.key, required this.child, this.navegador});
   final Widget child;
+
+  /// Para abrir a conversa: a faixa fica por fora das telas.
+  final GlobalKey<NavigatorState>? navegador;
 
   @override
   State<FaixaDeAviso> createState() => _FaixaDeAvisoState();
@@ -819,9 +823,17 @@ class _FaixaDeAvisoState extends State<FaixaDeAviso> {
     if (mounted) setState(() => _la = false);
   }
 
+  void _tocar() {
+    final n = _n, c = widget.navegador?.currentContext;
+    _fechar();
+    if (n == null || c == null) return;
+    n['tipo'] == 'mensagem' ? abrir<void>(c, ConversaTela('${n['de']}', '${(n['perfis'] as Map)['usuario']}')) : abrirCarteira(c);
+  }
+
   @override
   Widget build(BuildContext context) {
     final n = _n, alto = MediaQuery.paddingOf(context).top;
+    final msg = n?['tipo'] == 'mensagem';
     final q = '${(n?['perfis'] as Map?)?['usuario'] ?? ''}', quanto = pontosBonitos((n?['quanto'] as num?) ?? 0);
     return Stack(children: [
       widget.child,
@@ -841,22 +853,22 @@ class _FaixaDeAvisoState extends State<FaixaDeAviso> {
                 borderRadius: BorderRadius.circular(18),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(18),
-                  onTap: _fechar,
+                  onTap: _tocar,
                   child: Semantics(
                     liveRegion: _la,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
                       child: Row(children: [
-                        Foto(q, Posts.i.fotoDe(q), tamanho: 42),
+                        Foto(q, (n['perfis'] as Map?)?['avatar'] as String? ?? Posts.i.fotoDe(q), tamanho: 42),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                            Text(n['tipo'] == 'plumas' ? tr('Você ganhou {0} plumas', [quanto]) : tr('{0} doou {1} plumas', ['@$q', quanto]), maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
-                            Text(n['tipo'] == 'plumas' ? tr('Um presente da Veyra') : (n['alvo_tipo'] == 'jogo' ? tr('A um jogo seu') : tr('A você')), style: TextStyle(fontSize: 14, color: Cores.texto2)),
+                            Text(msg ? '@$q' : n['tipo'] == 'plumas' ? tr('Você ganhou {0} plumas', [quanto]) : tr('{0} doou {1} plumas', ['@$q', quanto]), maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
+                            Text(msg ? '${n['texto']}' : n['tipo'] == 'plumas' ? tr('Um presente da Veyra') : (n['alvo_tipo'] == 'jogo' ? tr('A um jogo seu') : tr('A você')), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
                           ]),
                         ),
                         const SizedBox(width: 10),
-                        const Pluma(tamanho: 34),
+                        if (msg) Icone(Ic.conversa, cor: Cores.menta) else const Pluma(tamanho: 34),
                       ]),
                     ),
                   ),

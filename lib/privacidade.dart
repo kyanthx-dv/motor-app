@@ -16,7 +16,7 @@ import 'posts.dart';
 import 'regras.dart';
 import 'tema.dart';
 
-const _motivos = {
+const motivosDaDenuncia = {
   'sexual': 'Conteúdo sexual',
   'menor': 'Põe uma criança ou jovem em risco',
   'odio': 'Ódio, ofensas ou assédio',
@@ -31,7 +31,7 @@ const _motivos = {
 /// [tipo]: post, jogo, comentario ou perfil. [oque]: como se diz na frase ("este post").
 Future<void> denunciar(BuildContext context, String tipo, String id, String oque) async {
   if (!comConta(context, tr('denunciar'))) return;
-  final foi = await folha<bool>(context, tr('Denunciar {0}', [oque]), (_) => _Pedido(tipo: tipo, id: id, motivos: _motivos, aviso_: tr('Só a equipe da Veyra vê. A outra pessoa não sabe quem denunciou.')));
+  final foi = await folha<bool>(context, tr('Denunciar {0}', [oque]), (_) => _Pedido(tipo: tipo, id: id, motivos: motivosDaDenuncia, aviso_: tipo == 'conversa' ? tr('Só a equipe da Veyra vê, com as últimas 20 mensagens. A outra pessoa não sabe quem denunciou.') : tr('Só a equipe da Veyra vê. A outra pessoa não sabe quem denunciou.')));
   if (foi == true && context.mounted) aviso(context, tr('Denúncia enviada. Obrigado por avisar.'));
 }
 
@@ -238,7 +238,7 @@ class _SeusDadosState extends State<SeusDados> {
                     decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)),
                     child: Column(children: [
                       linha(tr('E-mail'), '${(d['conta'] as Map)['email'] ?? ''}'),
-                      for (final (n, k) in [(tr('Posts'), 'posts'), (tr('Jogos'), 'jogos'), (tr('Comentários'), 'comentarios'), (tr('Curtidas e guardados'), 'curtidas_e_guardados'), (tr('Pessoas que segue'), 'quem_sigo'), (tr('Pessoas bloqueadas'), 'bloqueados'), (tr('Denúncias e pedidos'), 'denuncias')]) linha(n, '${(d[k] as List).length}'),
+                      for (final (n, k) in [(tr('Posts'), 'posts'), (tr('Jogos'), 'jogos'), (tr('Comentários'), 'comentarios'), (tr('Curtidas e guardados'), 'curtidas_e_guardados'), (tr('Pessoas que segue'), 'quem_sigo'), (tr('Pessoas bloqueadas'), 'bloqueados'), (tr('Denúncias e pedidos'), 'denuncias'), (tr('Mensagens'), 'mensagens')]) linha(n, '${(d[k] as List).length}'),
                     ]),
                   ),
                   const SizedBox(height: 16),

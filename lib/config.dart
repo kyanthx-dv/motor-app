@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'contas.dart';
 import 'entrar.dart';
 import 'icones.dart';
 import 'jogos.dart';
@@ -20,7 +21,7 @@ import 'registro.dart';
 import 'regras.dart';
 import 'tema.dart';
 
-const versaoApp = '0.8.0';
+const versaoApp = '0.8.1';
 
 /// As paginas oficiais da Veyra. O convite do Discord nao expira; se for apagado la, muda-se aqui.
 const discordVeyra = 'https://discord.gg/rZAhG6cr5K';
@@ -205,6 +206,7 @@ class _ConfigState extends State<Config> {
     return [
       _titulo(tr('Conta')),
       _caixa([
+        LinhaMenu(Ic.trocar, tr('Trocar de conta'), aoTocar: () => trocarDeConta(context)),
         LinhaMenu(Ic.cadeado, tr('E-mail e senha'), aoTocar: () => abrir<void>(context, const _Senha())),
         LinhaMenu(Ic.sair, tr('Sair da conta'), cor: Cores.erro, fim: const SizedBox.shrink(), aoTocar: () => sairDaConta(context)),
       ]),

@@ -13,6 +13,9 @@ import 'package:veyra/carregar_jogo.dart';
 import 'package:veyra/cartoes.dart';
 import 'package:veyra/casca.dart';
 import 'package:veyra/config.dart';
+import 'package:veyra/contas.dart';
+import 'package:veyra/conversas.dart';
+import 'package:veyra/moderar.dart';
 import 'package:veyra/criar.dart';
 import 'package:veyra/desenho.dart';
 import 'package:veyra/desenho_nucleo.dart';
@@ -175,6 +178,37 @@ void main() {
           {'motivo': m, 'quanto': q, 'nome': n, 'avatar': null, 'jogo_titulo': j, 'texto': x, 'em': DateTime.now().subtract(Duration(hours: 2 + i * 21)).toIso8601String()},
       ],
     };
+    s.porLer = 2;
+    s.oficial = true;
+    s.conversas = [
+      for (final (id, u, x, h, n, minha, on) in const [(Servidor.nia, 'nia', 'Consegui passar da fase 3!', 0, 2, false, true), (Servidor.zed, 'zed', 'já corrigi, atualiza aí', 1, 0, true, true), ('l', 'luma', '', 26, 0, false, false), ('d', 'davi', null, 0, 0, false, false)])
+        {'id': id, 'usuario': u, 'avatar': null, 'texto': x, 'jogo': x == '', 'em': x == null ? null : DateTime.now().subtract(Duration(hours: h, minutes: 2)).toIso8601String(), 'minha': minha, 'na_app': on, 'novas': n},
+    ];
+    s.abertas = {
+      Servidor.nia: {
+        'mensagens': [
+          Servidor.msg('a', 'Oi! Já saiu a versão nova?', min: 60),
+          Servidor.msg('b', '', minha: true, min: 58, jogo: {'codigo': 'GRD2345A', 'titulo': 'Guarda-Noturno', 'capa': '${Nuvem.pastaPublica}z/noite.jpg', 'autor': 'kyan'}),
+          Servidor.msg('c', 'Saiu agora, tem um lobo novo na fase 3', minha: true, min: 57),
+          Servidor.msg('d', 'Que medo kkk', min: 50),
+          Servidor.msg('e', 'Consegui passar da fase 3!', min: 2),
+        ],
+        'amigos': true, 'na_app': true, 'silenciada': false, 'vista': DateTime.now().toUtc().toIso8601String(),
+      }
+    };
+    s.denuncias = [
+      {'id': 'd1', 'alvo_tipo': 'comentario', 'motivo': 'odio', 'texto': '', 'copia': {'texto': 'Esse jogo é lixo e você também.'}, 'estado': 'aberta', 'criado_em': DateTime.now().subtract(const Duration(minutes: 20)).toIso8601String(), 'dono_nome': 'bruno_x', 'antes': 1},
+      {'id': 'd2', 'alvo_tipo': 'conversa', 'motivo': 'golpe', 'texto': 'Pediu a minha senha', 'copia': {'mensagens': [{'dono': true, 'texto': 'Me passa a tua senha que eu te dou 5000 plumas'}, {'dono': false, 'texto': 'Não'}]}, 'estado': 'aberta', 'criado_em': DateTime.now().subtract(const Duration(hours: 1)).toIso8601String(), 'dono_nome': 'zed', 'antes': 0},
+    ];
+    await foto(t, 'conversas', const Casca(aba: Casca.conversas));
+    await foto(t, 'conversa', const ConversaTela(Servidor.nia, 'nia'));
+    await foto(t, 'conversa_opcoes', const ConversaTela(Servidor.nia, 'nia'), tocar: 'Mais opções');
+    await foto(t, 'moderar', const Moderacao());
+    await foto(t, 'sobre', const PerfilTela('nia'), tocar: 'Sobre');
+    await foto(t, 'destaques', EscolherDestaques('${s.jogos.first['id']}', [Jogo(s.jogos[1]), Jogo(s.jogos[2])]));
+    Nuvem.i.contas = [for (final (id, u) in const [(Servidor.eu, 'kyan'), ('v', 'veyra'), ('k', 'kyan2')]) ContaGuardada({'id': id, 'u': u, 't': 'x', 'r': 'y', 'e': DateTime.now().add(const Duration(hours: 1)).toIso8601String()})];
+    await foto(t, 'contas_trocar', _Abre(trocarDeConta, const Casca(aba: Casca.perfil)));
+    Nuvem.i.contas = [];
     await foto(t, 'jogo_doar', JogoTela(Jogo(s.jogos[2])), tocar: 'Doar a este jogo');
     await foto(t, 'carteira', const CarteiraTela());
     await foto(t, 'agradecimento', const AgradecimentoTela(Agradecimento('Valeu! Já compro ração para os lobos.', 'roxo', 'estrelas')));
@@ -191,7 +225,10 @@ void main() {
       final v = Nuvem.i.chegou.value!;
       Nuvem.i.chegou.value = Map.of(v);
     }, const Casca()));
+    Nuvem.i.chegou.value = {'tipo': 'mensagem', 'de': Servidor.nia, 'texto': 'Consegui passar da fase 3!', 'perfis': {'usuario': 'nia'}};
+    await foto(t, 'faixa_msg', _Abre((_) => Nuvem.i.chegou.value = Map.of(Nuvem.i.chegou.value!), const Casca()));
     Nuvem.i.chegou.value = null;
+    s.oficial = false;
     await foto(t, 'cuidar_rankings', CuidarRankings(Jogo(s.jogos.first)));
     final todos = s.jogos;
     s.jogos = [todos.first];

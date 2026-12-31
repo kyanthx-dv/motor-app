@@ -11,6 +11,7 @@ import 'pecas.dart';
 import 'plumas.dart';
 import 'rankings.dart';
 import 'posts.dart';
+import 'privacidade.dart';
 import 'tema.dart';
 
 /// O sino: quem curtiu, comentou, respondeu ou comecou a seguir.
@@ -80,11 +81,16 @@ class _AvisosState extends State<Avisos> {
         'comentario' => tr('comentou no seu {0}', [n['alvo_tipo'] == 'jogo' ? tr('jogo') : tr('post')]),
         'resposta' => tr('respondeu ao seu comentário'),
         'doacao' => n['alvo_tipo'] == 'jogo' ? tr('doou {0} plumas ao seu jogo', [pontosBonitos((n['quanto'] as num?) ?? 0)]) : tr('doou {0} plumas a você', [pontosBonitos((n['quanto'] as num?) ?? 0)]),
+        'removido' => tr('removeu {0} por quebrar as regras. Pode contestar em Ajuda', [_doque(n['alvo_tipo'])]),
+        'suspenso' => tr('removeu {0} e suspendeu a sua conta por 7 dias. Pode contestar em Ajuda', [_doque(n['alvo_tipo'])]),
         'plumas' => tr('deu {0} plumas a você', [pontosBonitos((n['quanto'] as num?) ?? 0)]),
         _ => tr('começou a seguir você'),
       };
 
+  static String _doque(Object? t) => switch (t) { 'post' => tr('um post seu'), 'jogo' => tr('um jogo seu'), 'comentario' => tr('um comentário seu'), 'conversa' => tr('mensagens suas'), _ => tr('coisas do seu perfil') };
+
   Future<void> _abrir(Map<String, dynamic> n) async {
+    if (n['tipo'] == 'removido' || n['tipo'] == 'suspenso') return pedirAjuda(context);
     final id = n['alvo_id'] as String?;
     final jogo = n['alvo_tipo'] == 'jogo';
     if (n['tipo'] == 'plumas') return abrirCarteira(context);
@@ -134,7 +140,7 @@ class _AvisosState extends State<Avisos> {
   Widget _corpo() {
     if (!Nuvem.i.logado) return Vazio(titulo_: tr('Entre para ver o que há de novo'), texto: tr('Curtidas, comentários e novos seguidores aparecem aqui.'), acao: tr('Entrar ou criar conta'), aoTocar: () => entrarNaConta(context));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Abas([tr('Tudo'), tr('Curtidas'), tr('Comentários'), tr('Seguidores'), tr('Plumas')], _aba, (n) => setState(() => _aba = n)),
+      Abas([tr('Tudo'), tr('Curtidas'), tr('Comentários'), tr('Seguidores'), tr('Plumas')], _aba, (n) => setState(() => _aba = n), junto: true),
       Expanded(child: _avisos()),
     ]);
   }

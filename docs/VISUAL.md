@@ -85,3 +85,11 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - Regras no servidor: 10 a 1000 por doação, 1000 por dia, conta com 3 dias, 10% para a Veyra, não a si mesmo nem a quem bloqueou.
 - Conta oficial: linha em `privado.oficiais`, posta à mão por SQL. Nomes como `veyra`, `admin` e `suporte` são reservados (o servidor recusa).
 - Servidor: `servidor/0.8.0.sql`.
+
+## 0.8.1: conversas, contas e perfil
+- `conversas.dart`: só conversa quem se segue um ao outro, sem links (o servidor também confere). No PC a lista e a conversa ficam lado a lado (`Casca.conversas`); no celular, uma tela cada. As mensagens chegam por Realtime e o `id` nasce na app: reenviar não duplica.
+- `contas.dart`: até 5 contas no aparelho, em `contas.json` (sessões, nunca senhas). Sair usa `scope=local` e tira só a conta de agora.
+- `moderar.dart`: só a conta oficial vê. Remover, suspender 7 dias ou "está tudo bem"; quem decide é o servidor (`moderar`).
+- Perfil: ID de 8 dígitos em letra pequena (toca e copia), destaque e até 3 jogos favoritos (`EscolherDestaques`), redes só com o logotipo.
+- `marcas.dart`: logotipos reais das redes e do login, sem mudar cores nem formas. O G do Google fica sempre sobre branco.
+- Servidor: `servidor/0.8.1.sql`.

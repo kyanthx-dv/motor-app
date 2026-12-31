@@ -3,13 +3,17 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'cartoes.dart';
 import 'casca.dart';
+import 'conversas.dart';
 import 'lingua.dart';
+import 'marcas.dart';
+import 'motor.dart';
 import 'menu_app.dart';
 import 'desenhos.dart';
 import 'icones.dart';
@@ -68,7 +72,8 @@ class _CorpoState extends State<_Corpo> {
   bool _carregando = true;
   String? _erro;
   List<Post>? _visto;
-  List<Jogo> _jogos = [];
+  List<Jogo> _jogos = [], _favoritos = [];
+  Doadores? _doadores;
 
   @override
   void initState() {
@@ -116,8 +121,15 @@ class _CorpoState extends State<_Corpo> {
       if (p == null) throw ErroNuvem(tr('Este perfil não existe mais.'));
       final id = p['id'] as String;
       final ((a, b), l, bloq, jogos) = await (Nuvem.i.contarSeguidores(id), Posts.i.buscar('autor=eq.$id'), widget.meu ? Future.value(const <Map<String, dynamic>>[]) : Nuvem.i.bloqueados(), Jogos.i.buscar('autor=eq.$id&publico=is.true&no_ar=is.true&retirado=is.false')).wait;
+      final favs = [for (final x in p['favoritos'] as List? ?? const []) if (RegExp(r'^[0-9a-f-]{36}$').hasMatch('$x')) '$x'];
+      final ld = favs.isEmpty ? const <Jogo>[] : await Jogos.i.buscar('id=in.(${favs.join(',')})&publico=is.true&no_ar=is.true&retirado=is.false');
       if (!mounted) return;
+      if (widget.meu) unawaited(Nuvem.i.fotoDaConta(p['avatar'] as String?));
+      Nuvem.i.doadores(pessoa: id).then((d) {
+        if (mounted) setState(() => _doadores = d);
+      }, onError: (Object _) {});
       setState(() {
+        _favoritos = [for (final x in favs) ...ld.where((j) => j.id == x)];
         _p = p;
         _seguidores = a;
         _seguindo = b;
@@ -164,39 +176,153 @@ class _CorpoState extends State<_Corpo> {
     return Row(children: [
       if (widget.solto) BotaoIcone(Ic.voltar, tr('Voltar'), sobreImagem: true, aoTocar: () => Navigator.of(context).maybePop()),
       const Spacer(),
+      BotaoIcone(Ic.compartilhar, tr('Partilhar o perfil'), sobreImagem: true, aoTocar: _partilhar),
+      const SizedBox(width: 8),
       if (widget.meu)
         if (telaLarga(context)) const SizedBox.shrink() else BotaoIcone(Ic.pontos, tr('Menu'), sobreImagem: true, aoTocar: () => abrirMenu(context))
       else if (id != null)
         BotaoOpcoes(sobreImagem: true, [
-          (Ic.podio, tr('Quem doou'), () => quemDoou(context, pessoa: id), false),
           (Ic.bandeira, tr('Denunciar perfil'), () => denunciar(context, 'perfil', id, tr('este perfil')), false),
           (Ic.bloquear, _bloqueado ? tr('Desbloquear') : tr('Bloquear'), () => _bloquear(id), !_bloqueado),
         ]),
     ]);
   }
 
+  Future<void> _partilhar() async {
+    final abriu = await Motor.compartilhar(tr('Veja o perfil de @{0} na Veyra! Na app, toque em Buscar e escreva o ID {1}', [widget.usuario, _p?['numero'] ?? '']));
+    if (!abriu && mounted) aviso(context, tr('Convite copiado. É só colar numa conversa.'));
+  }
+
+  Future<void> _abrirRede(MapEntry<String, String> e) async {
+    if (!await launchUrl(Uri.parse('${redes[e.key]!.$2}${Uri.encodeComponent(e.value)}'), mode: LaunchMode.externalApplication) && mounted) aviso(context, tr('Não deu para abrir o navegador.'));
+  }
+
   /// As redes sociais que a pessoa pos: abrem no navegador, sempre no endereco da propria rede.
-  Widget _redes(Map<String, String> r) => Wrap(spacing: 8, runSpacing: 8, children: [
+  Widget _redes(Map<String, String> r) => Wrap(spacing: 9, runSpacing: 9, children: [
         for (final e in r.entries)
-          Toque(
-            aoTocar: () async {
-              if (!await launchUrl(Uri.parse('${redes[e.key]!.$2}${Uri.encodeComponent(e.value)}'), mode: LaunchMode.externalApplication) && mounted) aviso(context, tr('Não deu para abrir o navegador.'));
-            },
-            nome: tr('Abrir {0} de {1}', [redes[e.key]!.$1, e.value]),
-            child: Container(
-              height: 40,
-              padding: const EdgeInsets.symmetric(horizontal: 13),
-              decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(12)),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(redes[e.key]!.$1, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
-                const SizedBox(width: 7),
-                ConstrainedBox(constraints: const BoxConstraints(maxWidth: 150), child: Text(e.value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2))),
-                const SizedBox(width: 6),
-                Icone(Ic.abrir, tamanho: 16, cor: Cores.texto2),
-              ]),
+          Tooltip(
+            message: redes[e.key]!.$1,
+            child: Toque(
+              aoTocar: () => _abrirRede(e),
+              raio: 22,
+              nome: tr('Abrir {0} de {1}', [redes[e.key]!.$1, e.value]),
+              child: Container(width: 44, height: 44, alignment: Alignment.center, decoration: BoxDecoration(color: Cores.cartao, shape: BoxShape.circle), child: Marca(e.key, tamanho: 21)),
             ),
           ),
       ]);
+
+  Widget _tit(String t, {String? acao, VoidCallback? f}) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: SizedBox(height: 40, child: Row(children: [Expanded(child: Semantics(header: true, child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: titulo(20)))), if (acao != null) TextButton(onPressed: f, child: Text(acao))])),
+      );
+
+  /// O jogo escolhido, ou o mais jogado.
+  Jogo? get _destaque {
+    if (_jogos.isEmpty) return null;
+    return _jogos.where((j) => j.id == _p?['destaque']).firstOrNull ?? _jogos.reduce((a, b) => b.jogadas > a.jogadas ? b : a);
+  }
+
+  Future<void> _escolherDestaques() async {
+    if (await abrir<bool>(context, EscolherDestaques(_p?['destaque'] as String?, _favoritos)) == true) _carregar();
+  }
+
+  Widget _emDestaque(Jogo j, bool largo) => Toque(
+        aoTocar: () => abrirJogo(context, j),
+        raio: 18,
+        sobe: true,
+        nome: tr('Jogo {0}, de @{1}', [j.titulo, j.autor]),
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(18)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(height: largo ? 260 : 172, child: CapaGrande(j, largura: 1100)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(15, 12, 15, 15),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(j.titulo, maxLines: 1, overflow: TextOverflow.ellipsis, style: titulo(18)),
+                    Text(j.jogadas == 1 ? tr('1 pessoa jogou') : tr('{0} jogaram', [curto(j.jogadas)]), style: TextStyle(fontSize: 14, color: Cores.texto2)),
+                  ]),
+                ),
+                const SizedBox(width: 12),
+                BotaoJogar(j, altura: 42),
+              ]),
+            ),
+          ]),
+        ),
+      );
+
+  Widget _fila(List<Jogo> l, double m) => SizedBox(
+        height: 142 + 46 * (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0, 2),
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          itemCount: l.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 13),
+          itemBuilder: (_, i) => SizedBox(width: 156, child: CartaoJogo(l[i], linha: l[i].autorId == _p?['id'] ? (l[i].jogadas == 1 ? tr('1 pessoa jogou') : tr('{0} jogaram', [curto(l[i].jogadas)])) : null)),
+        ),
+      );
+
+  Widget _sobre(Map<String, dynamic> p, String bio, Map<String, String> r) {
+    final desde = DateTime.tryParse('${p['criado_em']}')?.toLocal(), d = _doadores;
+    Widget linha(String a, String b, {VoidCallback? f}) => Toque(
+          aoTocar: f,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 50),
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Cores.linha))),
+            child: Row(children: [Expanded(child: Text(a)), Text(b, style: forte)]),
+          ),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (bio.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 22), child: SelectableText(bio, style: const TextStyle(fontSize: 16, height: 1.5))),
+      if (r.isNotEmpty) ...[
+        _tit(tr('Redes')),
+        for (final e in r.entries)
+          Toque(
+            aoTocar: () => _abrirRede(e),
+            nome: tr('Abrir {0} de {1}', [redes[e.key]!.$1, e.value]),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 56),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Cores.linha))),
+              child: Row(children: [
+                Marca(e.key, tamanho: 23),
+                const SizedBox(width: 14),
+                Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [Text(redes[e.key]!.$1, style: forte), Text(e.value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2))])),
+                Icone(Ic.abrir, tamanho: 18, cor: Cores.texto2),
+              ]),
+            ),
+          ),
+        const SizedBox(height: 22),
+      ],
+      _tit(tr('Conta')),
+      if (p['numero'] != null) linha(tr('ID'), '${p['numero']}', f: () => _copiarId(p)),
+      if (desde != null) linha(tr('Na Veyra desde'), '${desde.month.toString().padLeft(2, '0')}/${desde.year}'),
+      linha(tr('Jogos publicados'), '${_jogos.length}'),
+      const SizedBox(height: 22),
+      Toque(
+        aoTocar: () => quemDoou(context, pessoa: p['id'] as String),
+        raio: 16,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+          decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)),
+          child: Row(children: [
+            const Pluma(tamanho: 30),
+            const SizedBox(width: 13),
+            Expanded(child: Text(tr('Quem doou'), style: forte)),
+            if (d != null) for (final x in d.postos.take(3)) Padding(padding: const EdgeInsets.only(left: 4), child: Foto(x.nome, x.avatar, tamanho: 28)),
+            const SizedBox(width: 8),
+            Icone(Ic.seta, tamanho: 20, cor: Cores.texto2),
+          ]),
+        ),
+      ),
+    ]);
+  }
+
+  void _copiarId(Map<String, dynamic> p) {
+    Clipboard.setData(ClipboardData(text: '${p['numero']}'));
+    aviso(context, tr('ID {0} copiado.', [p['numero']]));
+  }
 
   Widget _atalho(String icone, String nome, String texto, VoidCallback f) => Expanded(
         child: Toque(
@@ -228,100 +354,199 @@ class _CorpoState extends State<_Corpo> {
     final p = _p!;
     final nome = (p['nome'] as String?)?.trim() ?? '', bio = (p['bio'] as String?)?.trim() ?? '';
     final asRedes = redesDe(p);
-    Widget numero(int n, String t) => Padding(
-          padding: const EdgeInsets.only(right: 30),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(curto(n), style: titulo(21)), Text(t, style: TextStyle(fontSize: 14, color: Cores.texto2))]),
-        );
-    final m = largo ? 36.0 : 18.0, foto = largo ? 128.0 : 96.0, capa = largo ? 280.0 : 226.0 + alto;
-    final l = switch (_aba) { 1 => const <Post>[], 2 => _posts.where((x) => !x.video && x.midia != null).toList(), 3 => _posts.where((x) => x.video).toList(), _ => _posts };
-    final botao = widget.meu
-        ? Botao(tr('Editar perfil'), icone: Ic.lapis, principal: false, altura: 48, aoTocar: () async {
-            if (await abrir<bool>(context, EditarPerfil(p)) == true) _carregar();
-          })
-        : _bloqueado
-            ? Botao(tr('Desbloquear'), principal: false, altura: 48, aoTocar: () => _bloquear(p['id'] as String))
-            : Row(mainAxisSize: MainAxisSize.min, children: [
-                Flexible(flex: largo ? 0 : 1, fit: largo ? FlexFit.loose : FlexFit.tight, child: BotaoSeguir(id: p['id'] as String, usuario: widget.usuario, principal: true, altura: 48, aoMudar: (v) => setState(() => _seguidores += v ? 1 : -1))),
-                const SizedBox(width: 12),
-                Botao(tr('Doar'), principal: false, altura: 48, enfeite: const Pluma(), aoTocar: () => doar(context, pessoaId: p['id'] as String, usuario: widget.usuario)),
-              ]);
-    final numeros = Row(mainAxisSize: MainAxisSize.min, children: [numero(_posts.length, _posts.length == 1 ? tr('post') : tr('posts')), numero(_seguidores, _seguidores == 1 ? tr('seguidor') : tr('seguidores')), numero(_seguindo, tr('seguindo'))]);
+    final m = largo ? 36.0 : 18.0, foto = largo ? 136.0 : 100.0, capa = largo ? 250.0 : 172.0 + alto;
+    final jogaram = _jogos.fold<int>(0, (a, j) => a + j.jogadas), id = p['id'] as String;
+    final numeros = Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+      decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)),
+      child: Row(children: [
+        for (final (i, (n, t)) in [(jogaram, jogaram == 1 ? tr('jogou') : tr('jogaram')), (_seguidores, _seguidores == 1 ? tr('seguidor') : tr('seguidores')), (_seguindo, tr('seguindo'))].indexed) ...[
+          if (i > 0) Container(width: 1, height: 38, color: Cores.linha),
+          Expanded(child: Column(children: [Text(curto(n), maxLines: 1, style: titulo(20)), FittedBox(fit: BoxFit.scaleDown, child: Text(t, maxLines: 1, style: TextStyle(fontSize: 13.5, color: Cores.texto2)))])),
+        ],
+      ]),
+    );
+    Widget quadrado(Widget x, String nome, VoidCallback f) => Tooltip(message: nome, child: Toque(aoTocar: f, nome: nome, child: Container(width: 52, height: 48, alignment: Alignment.center, decoration: BoxDecoration(color: Cores.cartao2, borderRadius: BorderRadius.circular(12)), child: x)));
+    Widget ocupa(Widget x) => largo ? x : Expanded(child: x);
+    final botoes = Row(mainAxisSize: largo ? MainAxisSize.min : MainAxisSize.max, children: [
+      if (widget.meu) ...[
+        ocupa(Botao(tr('Editar perfil'), icone: Ic.lapis, principal: false, altura: 48, aoTocar: () async {
+          if (await abrir<bool>(context, EditarPerfil(p)) == true) _carregar();
+        })),
+        const SizedBox(width: 10),
+        ocupa(Botao(tr('Destaques'), icone: Ic.estrela, principal: false, altura: 48, aoTocar: _escolherDestaques)),
+      ] else if (_bloqueado)
+        ocupa(Botao(tr('Desbloquear'), principal: false, altura: 48, aoTocar: () => _bloquear(id)))
+      else ...[
+        ocupa(BotaoSeguir(id: id, usuario: widget.usuario, principal: true, altura: 48, aoMudar: (v) => setState(() => _seguidores += v ? 1 : -1))),
+        const SizedBox(width: 10),
+        quadrado(const Icone(Ic.conversa), tr('Mandar mensagem'), () => abrirConversa(context, id, widget.usuario)),
+        const SizedBox(width: 10),
+        quadrado(const Pluma(tamanho: 26), tr('Doar'), () => doar(context, pessoaId: id, usuario: widget.usuario)),
+      ],
+    ]);
+    final identidade = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(nome.isEmpty ? '@${widget.usuario}' : nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(largo ? 34 : 26)),
+      Wrap(spacing: 9, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        if (nome.isNotEmpty) Text('@${widget.usuario}', maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
+        if (p['numero'] != null) Toque(aoTocar: () => _copiarId(p), nome: tr('Copiar o ID {0}', [p['numero']]), child: Text(tr('ID {0}', [p['numero']]), style: TextStyle(fontSize: 13, color: Cores.texto2))),
+      ]),
+    ]);
     final desenhos = Desenhos.i.lista.length;
-    const branco = [Shadow(color: Color(0xAA060B18), blurRadius: 12, offset: Offset(0, 1))];
+    final apresentacao = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (bio.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(bio, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, height: 1.45))),
+      if (asRedes.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 14), child: _redes(asRedes)),
+      numeros,
+    ]);
+    final atalhos = widget.meu && largo
+        ? Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Column(children: [
+              Row(children: [
+                _atalho(Ic.guardar, tr('Guardados'), _guardados == null ? tr('Só você vê') : (_guardados == 1 ? tr('1 guardado') : tr('{0} guardados', [_guardados])), () async {
+                  await abrir<void>(context, const Guardados());
+                  _contarGuardados();
+                }),
+              ]),
+              if (!widget.solto) ...[const SizedBox(height: 12), Row(children: [_atalho(Ic.lapis, tr('Desenhos'), desenhos == 1 ? tr('1 desenho') : tr('{0} desenhos', [desenhos]), () => Casca.irPara(context, Casca.criar))])],
+            ]),
+          )
+        : const SizedBox.shrink();
+    final jogaMuito = _favoritos.isEmpty ? const SizedBox.shrink() : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const SizedBox(height: 20), _tit(tr('Joga muito'), acao: widget.meu ? tr('Trocar') : null, f: _escolherDestaques), _fila(_favoritos, m)]);
+    final d = _destaque, outros = [for (final j in _jogos) if (j != d) j];
+    final vazio = widget.meu
+        ? Vazio(titulo_: _aba <= 1 ? tr('Você ainda não publicou') : tr('Nada por aqui'), texto: tr('Mostre o que está criando.'), acao: _aba <= 1 ? tr('Publicar um jogo') : tr('Publicar'), aoTocar: () => _aba <= 1 ? meusJogos(context) : novoPost(context))
+        : Vazio(titulo_: tr('Nada por aqui'), texto: tr('Esta pessoa ainda não publicou nada disto.'));
+    final conteudo = _bloqueado
+        ? Vazio(titulo_: tr('Você bloqueou esta pessoa'), texto: tr('O que ela publica não aparece para você.'))
+        : switch (_aba) {
+            1 => _jogos.isEmpty ? vazio : GradeJogos(_jogos),
+            2 => _posts.isEmpty ? vazio : Mural(_posts),
+            3 => _sobre(p, bio, asRedes),
+            _ => d == null && _posts.isEmpty && _favoritos.isEmpty
+                ? vazio
+                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    if (d != null) ...[_tit(tr('Em destaque'), acao: widget.meu ? tr('Trocar') : null, f: _escolherDestaques), _emDestaque(d, largo)],
+                    if (outros.isNotEmpty) ...[const SizedBox(height: 20), _tit(tr('Jogos')), _fila(outros, m)],
+                    if (!largo) jogaMuito,
+                    if (_posts.isNotEmpty) ...[const SizedBox(height: 20), _tit(tr('Posts')), Mural(_posts.take(6).toList())],
+                  ]),
+          };
+    final abas = Abas([tr('Início'), tr('Jogos'), tr('Posts'), tr('Sobre')], _aba, (n) => setState(() => _aba = n), margem: largo ? 0 : m);
     return RefreshIndicator(
       onRefresh: _carregar,
       child: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
-        SizedBox(
-          height: capa,
-          child: Stack(fit: StackFit.expand, children: [
-            Banner_(p['banner'] as String?),
-            // Qualquer banner escurece em baixo, para o nome se ler sempre.
-            const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.center, end: Alignment.bottomCenter, colors: [Color(0x00060B18), Color(0xB3060B18)]))),
-            Positioned(left: 12, right: 12, top: alto + 10, child: _botoes(context)),
-            Positioned(
-              left: m,
-              right: m,
-              bottom: largo ? 34 : 32,
-              child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Container(padding: const EdgeInsets.all(4), decoration: const BoxDecoration(color: Color(0xFFF1F4F9), shape: BoxShape.circle), child: Foto(widget.usuario, p['avatar'] as String?, tamanho: foto - 8)),
-                SizedBox(width: largo ? 20 : 13),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(nome.isEmpty ? '@${widget.usuario}' : nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(largo ? 34 : 27).copyWith(color: Colors.white, shadows: branco)),
-                    if (nome.isNotEmpty) Text('@${widget.usuario}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, shadows: branco)),
-                    const SizedBox(height: 6),
-                  ]),
-                ),
-                if (largo) botao,
-              ]),
-            ),
-            Positioned(left: 0, right: 0, bottom: -1, height: 21, child: DecoratedBox(decoration: BoxDecoration(color: Cores.fundo, borderRadius: const BorderRadius.vertical(top: Radius.circular(20))))),
-          ]),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(m, 0, m, 12),
-          child: Entra(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (bio.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 14), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 620), child: Text(bio, style: const TextStyle(fontSize: 16, height: 1.45)))),
-              if (asRedes.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: _redes(asRedes)),
-              // Com a letra muito grande os tres numeros encolhem em vez de sair da tela.
-              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: numeros),
-              const SizedBox(height: 16),
-              if (!largo) ...[SizedBox(width: double.infinity, child: botao), const SizedBox(height: 12)],
-              // No celular isto esta no menu dos tres pontinhos.
-              if (widget.meu && telaLarga(context))
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 620),
-                  child: Row(children: [
-                    _atalho(Ic.guardar, tr('Guardados'), _guardados == null ? tr('Só você vê') : (_guardados == 1 ? tr('1 guardado') : tr('{0} guardados', [_guardados])), () async {
-                      await abrir<void>(context, const Guardados());
-                      _contarGuardados();
-                    }),
-                    if (!widget.solto) ...[const SizedBox(width: 12), _atalho(Ic.lapis, tr('Desenhos'), desenhos == 1 ? tr('1 desenho') : tr('{0} desenhos', [desenhos]), () => Casca.irPara(context, Casca.criar))],
-                  ]),
-                ),
+        Stack(children: [
+          SizedBox(
+            height: capa,
+            child: Stack(fit: StackFit.expand, children: [
+              Banner_(p['banner'] as String?),
+              const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.center, end: Alignment.bottomCenter, colors: [Color(0x00060B18), Color(0x99060B18)]))),
+              Positioned(left: 12, right: 12, top: alto + 10, child: _botoes(context)),
             ]),
           ),
-        ),
-        Abas([tr('Tudo'), tr('Jogos'), tr('Imagens'), tr('Vídeos')], _aba, (n) => setState(() => _aba = n), margem: m),
-        Padding(
-          padding: EdgeInsets.fromLTRB(m, 18, m, 0),
-          child: _bloqueado
-              ? Vazio(titulo_: tr('Você bloqueou esta pessoa'), texto: tr('O que ela publica não aparece para você.'))
-              : _aba <= 1 && _jogos.isNotEmpty
-                  ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      GradeJogos(_jogos),
-                      if (l.isNotEmpty) ...[const SizedBox(height: 26), Text(tr('Posts'), style: titulo(20)), const SizedBox(height: 12), Mural(l)],
-                    ])
-              : l.isNotEmpty
-                  ? Mural(l)
-                  : widget.meu
-                      ? Vazio(titulo_: _aba == 0 ? tr('Você ainda não publicou') : tr('Nada por aqui'), texto: tr('Mostre o que está criando.'), acao: _aba == 1 ? tr('Publicar um jogo') : tr('Publicar'), aoTocar: () => _aba == 1 ? meusJogos(context) : novoPost(context))
-                      : Vazio(titulo_: tr('Nada por aqui'), texto: tr('Esta pessoa ainda não publicou nada disto.')),
-        ),
+          // A foto sai da capa e o nome fica por baixo dela, sempre sobre o fundo da app.
+          Padding(
+            padding: EdgeInsets.fromLTRB(m, capa - foto * 0.52, m, 0),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: Cores.fundo, shape: BoxShape.circle), child: Foto(widget.usuario, p['avatar'] as String?, tamanho: foto - 8)),
+              SizedBox(width: largo ? 20 : 13),
+              Expanded(child: Padding(padding: EdgeInsets.only(top: foto * 0.52 + 6), child: identidade)),
+              if (largo) Padding(padding: const EdgeInsets.only(left: 20, bottom: 4), child: botoes),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 14),
+        if (largo)
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: m),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(width: 312, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [apresentacao, atalhos, jogaMuito])),
+              const SizedBox(width: 34),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [abas, const SizedBox(height: 16), conteudo])),
+            ]),
+          )
+        else ...[
+          Padding(padding: EdgeInsets.fromLTRB(m, 0, m, 8), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [apresentacao, const SizedBox(height: 14), botoes])),
+          abas,
+          Padding(padding: EdgeInsets.fromLTRB(m, 14, m, 0), child: conteudo),
+        ],
       ]),
     );
   }
+}
+
+/// O jogo grande do perfil e ate tres de que gosto.
+class EscolherDestaques extends StatefulWidget {
+  const EscolherDestaques(this.destaque, this.favoritos, {super.key});
+  final String? destaque;
+  final List<Jogo> favoritos;
+
+  @override
+  State<EscolherDestaques> createState() => _EscolherDestaquesState();
+}
+
+class _EscolherDestaquesState extends State<EscolherDestaques> {
+  Jogo? _jogo;
+  late final _favoritos = [...widget.favoritos];
+  bool _ocupado = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.destaque case final id?) {
+      Jogos.i.porId(id).then((j) {
+        if (mounted) setState(() => _jogo ??= j);
+      }, onError: (Object _) {});
+    }
+  }
+
+  Future<void> _guardar() async {
+    setState(() => _ocupado = true);
+    final deu = await tentar(context, () => Nuvem.i.mudarDestaques(_jogo?.id, [for (final j in _favoritos) j.id]));
+    if (!mounted) return;
+    setState(() => _ocupado = false);
+    if (deu) Navigator.of(context).pop(true);
+  }
+
+  Widget _linha(Jogo j, VoidCallback tirar) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(children: [
+          ClipRRect(borderRadius: BorderRadius.circular(11), child: SizedBox(width: 104, height: 64, child: CapaPost(j, largura: 320, sinal: 22))),
+          const SizedBox(width: 13),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(j.titulo, maxLines: 1, overflow: TextOverflow.ellipsis, style: forte), Text('@${j.autor}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2))])),
+          BotaoIcone(Ic.fechar, tr('Tirar {0}', [j.titulo]), cor: Cores.texto2, aoTocar: tirar),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) => Pagina(
+        nome: tr('Destaques'),
+        largura: 620,
+        acao: Botao(tr('Guardar'), altura: 42, ocupado: _ocupado, aoTocar: _guardar),
+        child: ListView(padding: const EdgeInsets.fromLTRB(18, 10, 18, 32), children: [
+          Text(tr('Em destaque'), style: titulo(20)),
+          Text(tr('O jogo grande no topo do seu perfil. Sem escolha, fica o mais jogado.'), style: apagado),
+          const SizedBox(height: 10),
+          if (_jogo case final j?) _linha(j, () => setState(() => _jogo = null)),
+          Botao(_jogo == null ? tr('Escolher um jogo seu') : tr('Trocar'), principal: false, aoTocar: () async {
+            final j = await folha<Jogo>(context, tr('Escolher um jogo seu'), (_) => const EscolherJogo(soMeus: true));
+            if (j != null && mounted) setState(() => _jogo = j);
+          }),
+          const SizedBox(height: 30),
+          Text(tr('Joga muito'), style: titulo(20)),
+          Text(tr('Até 3 jogos de que você gosta, seus ou de outras pessoas.'), style: apagado),
+          const SizedBox(height: 10),
+          for (final j in _favoritos) _linha(j, () => setState(() => _favoritos.remove(j))),
+          if (_favoritos.length < 3)
+            Botao(tr('Juntar um jogo'), icone: Ic.mais, principal: false, aoTocar: () async {
+              final j = await folha<Jogo>(context, tr('Juntar um jogo'), (_) => const EscolherJogo());
+              if (j == null || !mounted) return;
+              if (!j.publico) return aviso(context, tr('Só jogos públicos podem aparecer no perfil.'));
+              if (!_favoritos.any((x) => x.id == j.id)) setState(() => _favoritos.add(j));
+            }),
+        ]),
+      );
 }
 
 /// So as redes que a app conhece e com um nome que serve.

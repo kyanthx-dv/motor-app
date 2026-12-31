@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'casca.dart';
+import 'contas.dart';
 import 'icones.dart';
 import 'jogos.dart';
 import 'lingua.dart';
+import 'marcas.dart';
 import 'nuvem.dart';
 import 'paisagem.dart';
 import 'pecas.dart';
@@ -169,9 +171,23 @@ class _EntrarState extends State<Entrar> {
         if (_contas.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Row(children: [const Expanded(child: Divider()), Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Text(tr('ou'), style: apagado)), const Expanded(child: Divider())]),
+            child: Row(children: [const Expanded(child: Divider()), Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Text(tr('ou entre com'), style: apagado)), const Expanded(child: Divider())]),
           ),
-          for (final c in _contas) Padding(padding: const EdgeInsets.only(bottom: 10), child: Botao(tr('Continuar com {0}', [Nuvem.contasDeFora[c]]), principal: false, aoTocar: _ocupado ? null : () => _comConta(c))),
+          Row(children: [
+            for (final (i, c) in _contas.indexed) ...[
+              if (i > 0) const SizedBox(width: 12),
+              Expanded(
+                child: Tooltip(
+                  message: tr('Entrar com {0}', [Nuvem.contasDeFora[c]]),
+                  child: Toque(
+                    aoTocar: _ocupado ? null : () => _comConta(c),
+                    nome: tr('Entrar com {0}', [Nuvem.contasDeFora[c]]),
+                    child: Container(height: 54, alignment: Alignment.center, decoration: BoxDecoration(color: Cores.cartao2, borderRadius: BorderRadius.circular(14)), child: Marca(c, tamanho: c == 'google' ? 19 : 26)),
+                  ),
+                ),
+              ),
+            ],
+          ]),
         ],
         const SizedBox(height: 14),
         Botao(
@@ -184,7 +200,11 @@ class _EntrarState extends State<Entrar> {
               }),
         ),
         const SizedBox(height: 8),
-        TextButton(style: TextButton.styleFrom(foregroundColor: Cores.texto2), onPressed: _ocupado ? null : _seguir, child: Text(tr('Entrar sem conta'))),
+        if (!Nuvem.i.logado && Nuvem.i.contas.isNotEmpty) TextButton(onPressed: _ocupado ? null : () => trocarDeConta(context), child: Text(tr('Voltar a uma conta deste aparelho'))),
+        if (Navigator.of(context).canPop())
+          TextButton(style: TextButton.styleFrom(foregroundColor: Cores.texto2), onPressed: _ocupado ? null : () => Navigator.of(context).pop(), child: Text(tr('Cancelar')))
+        else
+          TextButton(style: TextButton.styleFrom(foregroundColor: Cores.texto2), onPressed: _ocupado ? null : _seguir, child: Text(tr('Entrar sem conta'))),
         const LerTextos(),
       ]),
     );

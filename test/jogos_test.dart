@@ -13,6 +13,8 @@ import 'package:veyra/casca.dart';
 import 'package:veyra/jogo.dart';
 import 'package:veyra/jogos.dart';
 import 'package:veyra/config.dart';
+import 'package:veyra/conversas.dart';
+import 'package:veyra/moderar.dart';
 import 'package:veyra/criar.dart';
 import 'package:veyra/desenho.dart';
 import 'package:veyra/desenho_nucleo.dart';
@@ -294,13 +296,16 @@ void main() {
           {'id': 'c1', 'pai': null, 'autor': Servidor.eu, 'texto': 'Zzz', 'criado_em': DateTime.now().toIso8601String(), 'perfis': {'usuario': 'kyan'}},
         ];
         s.aoVivo = {for (final i in [id2, id3]) i: {'jogando': 2, 'rankings': [Servidor.ranking('Zzz', [(Servidor.nia, 'nia', 5)], eu: (9, 1))]}};
+        s.conversas = [{'id': Servidor.nia, 'usuario': 'nia', 'avatar': null, 'texto': '', 'jogo': true, 'em': DateTime.now().toIso8601String(), 'minha': true, 'na_app': true, 'novas': 0}, {'id': Servidor.zed, 'usuario': 'zed', 'em': null, 'novas': 0}];
+        s.abertas = {Servidor.nia: {'mensagens': [Servidor.msg('a', 'Zzz', minha: true)], 'amigos': false, 'na_app': true, 'vista': DateTime.now().toUtc().toIso8601String()}};
+        s.denuncias = [{'id': 'd', 'alvo_tipo': 'conversa', 'motivo': 'golpe', 'texto': 'Zzz', 'copia': {'mensagens': [{'dono': true, 'texto': 'Zzz'}]}, 'estado': 'aberta', 'criado_em': DateTime.now().toIso8601String(), 'dono_nome': 'zed', 'antes': 2}];
         Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
         final mapa = lg == 'en' ? en : es;
         final telas = <Widget>[
-          for (var a = 0; a < 7; a++) Casca(aba: a),
+          for (var a = 0; a < 8; a++) Casca(aba: a),
           for (var a = 0; a < 5; a++) Config(parte: a),
           const Config(), const Busca(), const Avisos(), const MeusJogos(), const Regras(aceitar: true), const SeusDados(), const Entrar(), const Entrar(criar: true), const NovoDesenho(), const NovoPost(), const PerfilTela('nia'), //
-          const CarteiraTela(), const AgradecimentoTela(Agradecimento('', 'ouro', 'plumas')), const DarPlumas(), JogoTela(Jogo(s.jogos[1])), Publicar(jogo: Jogo(s.jogos[2])), const Publicar(), CuidarRankings(Jogo(s.jogos[2])), const ListaJogos(modelos: true), PostTela(Post(s.posts.first)), Textos('x', privacidade), EditorDesenho(Documento('Zzz', 16, 16), 'z'),
+          const ConversasTela(), const ConversaTela(Servidor.nia, 'nia'), const Moderacao(), const EscolherDestaques(null, []), const CarteiraTela(), const AgradecimentoTela(Agradecimento('', 'ouro', 'plumas')), const DarPlumas(), JogoTela(Jogo(s.jogos[1])), Publicar(jogo: Jogo(s.jogos[2])), const Publicar(), CuidarRankings(Jogo(s.jogos[2])), const ListaJogos(modelos: true), PostTela(Post(s.posts.first)), Textos('x', privacidade), EditorDesenho(Documento('Zzz', 16, 16), 'z'),
         ];
         final restos = <String>{};
         for (final w in telas) {
@@ -509,6 +514,128 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  for (final (nome, tam) in [('pc', pc), ('celular', cel)]) {
+    testWidgets('conversas: abrir, mandar, falhar e tentar de novo ($nome)', (t) async {
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      s.conversas = [
+        {'id': Servidor.nia, 'usuario': 'nia', 'avatar': null, 'texto': 'Consegui!', 'jogo': false, 'em': DateTime.now().toIso8601String(), 'minha': false, 'na_app': true, 'novas': 2},
+        {'id': Servidor.zed, 'usuario': 'zed', 'avatar': null, 'texto': null, 'em': null, 'novas': 0},
+      ];
+      s.abertas = {
+        Servidor.nia: {
+          'mensagens': [Servidor.msg('a', 'Oi! Já saiu?', min: 60 * 24 * 3), Servidor.msg('b', '', minha: true, min: 9, jogo: {'codigo': 'ABCD2345', 'titulo': 'Vila dos gatos', 'capa': null, 'autor': 'nia'}), Servidor.msg('c', 'Consegui!', min: 2)],
+          'amigos': true, 'na_app': true, 'silenciada': false, 'vista': null,
+        }
+      };
+      await tela(t, const ConversasTela(), tam);
+      expect(find.text('Diga olá'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+      await t.tap(find.text('@nia'));
+      await passar(t);
+      expect(find.text('Oi! Já saiu?'), findsOneWidget);
+      expect(find.text('Vila dos gatos'), findsOneWidget);
+      expect(find.text('Hoje'), findsOneWidget);
+      expect(find.text('Na app agora'), findsOneWidget);
+      final campo = find.descendant(of: find.byType(PainelConversa), matching: find.byType(TextField));
+      await t.enterText(campo, 'vai a golpe.com');
+      await t.tap(find.bySemanticsLabel('Enviar'));
+      await passar(t);
+      expect(s.pedidos.where((x) => x.$2.endsWith('rpc/mandar')), isEmpty);
+      s.naoManda = 'Calma! São muitas mensagens seguidas. Espere um pouco.';
+      await t.enterText(campo, 'Boa!');
+      await t.tap(find.bySemanticsLabel('Enviar'));
+      await passar(t);
+      expect(find.text('Não foi. Tentar de novo'), findsOneWidget);
+      s.naoManda = null;
+      await t.pump(const Duration(seconds: 5));
+      await passar(t);
+      await t.tap(find.text('Não foi. Tentar de novo'));
+      await passar(t);
+      expect(find.text('Não foi. Tentar de novo'), findsNothing);
+      expect(find.text('Boa!'), findsOneWidget);
+      final p = [for (final x in s.pedidos) if (x.$2.endsWith('rpc/mandar')) x.$3! as Map];
+      expect(p, hasLength(2));
+      expect(p.first['id_'], p.last['id_']);
+      expect(p.first['para_'], Servidor.nia);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+      expect(Nuvem.i.conversaAberta, isNull);
+    });
+
+    testWidgets('quem nao se segue nao conversa ($nome)', (t) async {
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      s.abertas = {Servidor.zed: {'mensagens': const <Object>[], 'amigos': false, 'na_app': false, 'vista': null}};
+      await tela(t, const ConversaTela(Servidor.zed, 'zed'), tam);
+      expect(find.text('Para conversar, vocês têm de se seguir um ao outro.'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('moderar: remover pede confirmacao ($nome)', (t) async {
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      s.denuncias = [
+        {'id': 'd1', 'alvo_tipo': 'comentario', 'motivo': 'odio', 'texto': 'Me ofendeu', 'copia': {'dono': Servidor.zed, 'texto': 'Que lixo'}, 'estado': 'aberta', 'criado_em': DateTime.now().toIso8601String(), 'dono_nome': 'zed', 'antes': 1},
+        {'id': 'd2', 'alvo_tipo': 'ajuda', 'motivo': 'contestar', 'texto': 'Foi engano', 'copia': null, 'estado': 'aberta', 'criado_em': DateTime.now().toIso8601String(), 'autor': 'nia', 'antes': 0},
+      ];
+      await tela(t, const Moderacao(), tam);
+      expect(find.text('Que lixo'), findsOneWidget);
+      expect(find.text('Já teve 1 caso antes.'), findsOneWidget);
+      expect(find.text('Foi engano'), findsOneWidget);
+      await t.tap(find.text('Remover'));
+      await passar(t);
+      expect(s.pedidos.where((x) => x.$2.endsWith('rpc/moderar')), isEmpty);
+      await t.tap(find.text('Remover').last);
+      await passar(t);
+      expect(s.pedidos.singleWhere((x) => x.$2.endsWith('rpc/moderar')).$3, {'id_': 'd1', 'acao_': 'remover'});
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('perfil: destaque, joga muito e escolher ($nome)', (t) async {
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      await tela(t, const PerfilTela('nia'), tam);
+      expect(find.text('Em destaque'), findsOneWidget);
+      expect(find.text('Vila dos gatos'), findsWidgets);
+      expect(find.byTooltip('Mandar mensagem'), findsOneWidget);
+      expect(find.text('ID 27730514'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await tela(t, EscolherDestaques(null, [Jogo(s.jogos[1])]), tam);
+      await t.tap(find.text('Guardar'));
+      await passar(t);
+      expect(s.pedidos.lastWhere((x) => x.$1 == 'PATCH').$3, {'destaque': null, 'favoritos': [id2]});
+      await t.pumpWidget(const SizedBox());
+    });
+  }
+
+  test('trocar de conta: cada uma guarda a sua sessao, sair so tira a de agora', () async {
+    Map<String, Object> de(String id, String u) => {'access_token': 't-$u', 'refresh_token': 'r-$u', 'expires_in': 3600, 'user': {'id': id, 'user_metadata': {'usuario': u}}};
+    final n = Nuvem.i;
+    n.contas = [];
+    s.login = (200, de(Servidor.eu, 'kyan'));
+    await n.entrar('a@b.cv', 'umasenha9');
+    s.login = (200, de(Servidor.nia, 'nia'));
+    await n.entrar('c@d.cv', 'umasenha9');
+    expect(n.usuario, 'nia');
+    expect([for (final c in n.contas) c.usuario], ['kyan', 'nia']);
+    final f = File('${pasta.path}/contas.json').readAsStringSync();
+    expect(f, isNot(contains('umasenha9')));
+    await n.trocarPara(n.contas.first);
+    expect((n.usuario, n.usuarioId, n.contas.length), ('kyan', Servidor.eu, 2));
+    // A sessao da outra acabou: fica-se na de agora, e ela sai da lista.
+    n.contas.last.expira = DateTime.now().subtract(const Duration(hours: 2));
+    s.login = (400, {'error_code': 'refresh_token_not_found', 'msg': 'Invalid Refresh Token'});
+    await expectLater(n.trocarPara(n.contas.last), throwsA(isA<ErroNuvem>()));
+    expect((n.usuario, n.logado, n.contas.length), ('kyan', true, 1));
+    // Senha errada noutra conta nao mexe nesta.
+    s.login = (400, {'msg': 'Invalid login credentials'});
+    await expectLater(n.entrar('c@d.cv', 'errada999'), throwsA(isA<ErroNuvem>()));
+    expect(n.usuario, 'kyan');
+    s.login = null;
+    await n.sair();
+    expect((n.logado, n.contas.length), (false, 0));
+    expect(s.pedidos.where((x) => x.$2.contains('/logout')).every((x) => x.$2.endsWith('scope=local')), isTrue);
+  });
 
   test('nomes que se fazem passar pela Veyra', () async {
     for (final n in ['veyra', '_veyra_loja', 'admin1', 'suporte']) {

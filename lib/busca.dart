@@ -138,7 +138,7 @@ class _BuscaState extends State<Busca> {
                         autofocus: true,
                         onChanged: _mudou,
                         textInputAction: TextInputAction.search,
-                        decoration: InputDecoration(hintText: tr('Jogo, @usuário ou código'), prefixIcon: Padding(padding: const EdgeInsets.all(12), child: Icone(Ic.buscar, cor: Cores.texto2))),
+                        decoration: InputDecoration(hintText: tr('Jogo, @usuário, ID ou código'), prefixIcon: Padding(padding: const EdgeInsets.all(12), child: Icone(Ic.buscar, cor: Cores.texto2))),
                       ),
                     ),
                   ]),

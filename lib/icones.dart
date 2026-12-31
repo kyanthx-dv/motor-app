@@ -29,6 +29,11 @@ final _numero = RegExp(r'-?[\d.]+');
 /// Os icones da Veyra, num quadro de 24.
 class Ic {
   static const coracao = 'M12 20C5 15 3.5 12 3.5 9C3.53 6.93 4.96 5.15 6.97 4.68C8.98 4.21 11.05 5.16 12 7C12.95 5.16 15.02 4.21 17.03 4.68C19.04 5.15 20.47 6.93 20.5 9C20.5 12 19 15 12 20Z';
+  static const conversa = 'M4 5L20 5L20 16L13 16L8.5 20L8.5 16L4 16L4 5ZM8.5 10.5L8.51 10.5M12 10.5L12.01 10.5M15.5 10.5L15.51 10.5';
+  static const trocar = 'M8 10L12 6L16 10M8 14L12 18L16 14';
+  static const mudo = 'M4 9L8 9L13 5L13 19L8 15L4 15L4 9ZM17 9.5L21.5 14.5M21.5 9.5L17 14.5';
+  static const relogio = 'M12 20C16.42 20 20 16.42 20 12C20 7.58 16.42 4 12 4C7.58 4 4 7.58 4 12C4 16.42 7.58 20 12 20ZM12 8L12 12L15 14';
+  static const estrela = 'M12 3L14.7 8.9L21 9.6L16.3 13.9L17.6 20.2L12 17L6.4 20.2L7.7 13.9L3 9.6L9.3 8.9L12 3Z';
   static const pluma = 'M20.9 2.7C9.7 3.6 4.7 9.2 6.2 15.7C6.4 16.5 6.8 17.2 7.3 17.3C15 18 20.6 12.5 20.9 2.7ZM3.3 20.8L14 10';
   static const comentar = 'M4 5L20 5L20 16L10 16L6 19.5L6 16L4 16L4 5Z';
   static const tocar = 'M7 4.5L7 19.5L19 12L7 4.5Z';

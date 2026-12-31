@@ -22,6 +22,14 @@ class Servidor {
   Map<String, dynamic> nuvem = {};
   bool recusa = false;
 
+  /// Conversas: a lista, e as mensagens de cada pessoa.
+  List<Map<String, dynamic>> conversas = [], denuncias = [];
+  Map<String, Map<String, dynamic>> abertas = {};
+  bool oficial = false;
+  int porLer = 0;
+  String? naoManda;
+  static Map<String, dynamic> msg(String id, String texto, {bool minha = false, int min = 5, Map<String, dynamic>? jogo}) => {'id': id, 'minha': minha, 'texto': texto, 'em': DateTime.now().toUtc().subtract(Duration(minutes: min)).toIso8601String(), 'tem_jogo': jogo != null, 'jogo': jogo};
+
   /// As plumas. [doacao] nula = recusada.
   Map<String, dynamic> carteira = {'total': 185, 'doar': 185, 'hoje': 1000, 'oficial': false, 'agradecimento': {'texto': '', 'cor': 'ouro', 'efeito': 'plumas'}, 'movimentos': const <Object>[]};
   Map<String, dynamic> doadores = const {};
@@ -46,9 +54,9 @@ class Servidor {
   static const nia = '22222222-2222-2222-2222-222222222222';
   static const zed = '33333333-3333-3333-3333-333333333333';
   static const pessoas = [
-    {'id': nia, 'usuario': 'nia', 'nome': 'Nia Lopes', 'bio': 'Jogos de plataforma e pixel art.', 'avatar': null},
+    {'id': nia, 'usuario': 'nia', 'nome': 'Nia Lopes', 'bio': 'Jogos de plataforma e pixel art.', 'avatar': null, 'numero': 27730514, 'criado_em': '2026-11-30T10:00:00Z', 'redes': {'youtube': 'NiaFazJogos', 'tiktok': 'nia.jogos', 'instagram': 'nia.pixel', 'twitch': 'nia', 'x': 'nia', 'github': 'nia'}},
     {'id': zed, 'usuario': 'zed', 'nome': null, 'bio': null, 'avatar': null},
-    {'id': eu, 'usuario': 'kyan', 'nome': 'Kyan', 'bio': 'Faço jogos de aventura.', 'avatar': null, 'redes': {'youtube': 'kyan', 'tiktok': 'kyan.dev', 'mau': 'x'}},
+    {'id': eu, 'usuario': 'kyan', 'nome': 'Kyan', 'bio': 'Faço jogos de aventura.', 'avatar': null, 'redes': {'youtube': 'kyan', 'tiktok': 'kyan.dev', 'mau': 'x'}, 'numero': 48172093, 'criado_em': '2026-11-22T10:00:00Z'},
   ];
 
   static Map<String, dynamic> post(String id, String autor, String usuario, String titulo, {String texto = '', String? m, bool video = false, int curtidas = 0, int comentarios = 0, int horas = 2}) => {
@@ -115,6 +123,11 @@ class Servidor {
     }
     final id = corpo == null || !caminho.startsWith('/rest/v1/rpc/') ? null : (jsonDecode(corpo) as Map)['id_'];
     if (caminho == '/rest/v1/rpc/ao_vivo_do_jogo') return (200, jsonEncode(aoVivo[id]));
+    if (caminho == '/rest/v1/rpc/estou_aqui') return (200, jsonEncode({'mensagens': porLer, 'oficial': oficial, 'denuncias': denuncias.length}));
+    if (caminho == '/rest/v1/rpc/ver_conversas') return (200, jsonEncode(conversas));
+    if (caminho == '/rest/v1/rpc/ver_denuncias') return (200, jsonEncode((jsonDecode(corpo!) as Map)['abertas_'] == true ? denuncias : const <Object>[]));
+    if (caminho == '/rest/v1/rpc/ler_conversa') return (200, jsonEncode(abertas[(jsonDecode(corpo!) as Map)['outro_']]));
+    if (caminho == '/rest/v1/rpc/mandar') return naoManda != null ? (400, jsonEncode({'code': 'P0001', 'message': naoManda})) : (200, jsonEncode({'em': DateTime.now().toUtc().toIso8601String()}));
     if (caminho == '/rest/v1/rpc/carteira') return (200, jsonEncode(carteira));
     if (caminho == '/rest/v1/rpc/doadores') return (200, jsonEncode(doadores));
     if (caminho == '/rest/v1/rpc/doar') {
