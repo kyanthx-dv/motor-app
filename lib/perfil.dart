@@ -17,6 +17,7 @@ import 'editar_perfil.dart';
 import 'icones.dart';
 import 'jogo.dart';
 import 'jogos.dart';
+import 'ninho.dart';
 import 'novo_post.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
@@ -26,6 +27,7 @@ import 'publicar.dart';
 import 'privacidade.dart';
 import 'tema.dart';
 import 'topo.dart';
+import 'visual.dart';
 
 /// A secao Perfil: o meu, ou o convite para entrar.
 class MeuPerfil extends StatelessWidget {
@@ -84,16 +86,26 @@ class _CorpoState extends State<_Corpo> {
       Desenhos.i.carregar();
     }
     Posts.i.addListener(_mudou);
+    if (widget.meu) Visuais.i.addListener(_vesti);
   }
 
   @override
   void dispose() {
     Posts.i.removeListener(_mudou);
+    Visuais.i.removeListener(_vesti);
     Desenhos.i.removeListener(_redesenhar);
     super.dispose();
   }
 
   void _redesenhar() => setState(() {});
+
+  /// Pus ou tirei um enfeite: aparece logo aqui.
+  void _vesti() {
+    final v = Visuais.i.de(widget.usuario);
+    if (v != null && mounted && _p != null && v != _visual) setState(() => _visual = v);
+  }
+
+  Visual _visual = Visual.nenhum;
 
   Future<void> _contarGuardados() async {
     if (!widget.meu) return;
@@ -130,6 +142,7 @@ class _CorpoState extends State<_Corpo> {
       setState(() {
         _favoritos = [for (final x in favs) ...ld.where((j) => j.id == x)];
         _p = p;
+        _visual = Visual.de(p['visual']);
         _seguidores = a;
         _seguindo = b;
         _bloqueado = bloq.any((x) => x['id'] == id);
@@ -359,9 +372,10 @@ class _CorpoState extends State<_Corpo> {
     final asRedes = redesDe(p);
     final m = largo ? 36.0 : 18.0, foto = largo ? 136.0 : 100.0, capa = largo ? 250.0 : 172.0 + alto;
     final jogaram = _jogos.fold<int>(0, (a, j) => a + j.jogadas), id = p['id'] as String;
+    final tema = TemaPerfil.de(_visual.tema), cartao = tema?.cartao ?? Cores.cartao, cartao2 = tema?.cartao2 ?? Cores.cartao2;
     final numeros = Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-      decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: cartao, borderRadius: BorderRadius.circular(16)),
       child: Row(children: [
         for (final (i, (n, t)) in [(jogaram, jogaram == 1 ? tr('jogou') : tr('jogaram')), (_seguidores, _seguidores == 1 ? tr('seguidor') : tr('seguidores')), (_seguindo, tr('seguindo'))].indexed) ...[
           if (i > 0) Container(width: 1, height: 38, color: Cores.linha),
@@ -369,11 +383,11 @@ class _CorpoState extends State<_Corpo> {
         ],
       ]),
     );
-    Widget quadrado(Widget x, String nome, VoidCallback f) => Tooltip(message: nome, child: Toque(aoTocar: f, nome: nome, child: Container(width: 52, height: 48, alignment: Alignment.center, decoration: BoxDecoration(color: Cores.cartao2, borderRadius: BorderRadius.circular(12)), child: x)));
+    Widget quadrado(Widget x, String nome, VoidCallback f) => Tooltip(message: nome, child: Toque(aoTocar: f, nome: nome, child: Container(width: 52, height: 48, alignment: Alignment.center, decoration: BoxDecoration(color: cartao2, borderRadius: BorderRadius.circular(12)), child: x)));
     Widget ocupa(Widget x) => largo ? x : Expanded(child: x);
     final botoes = Row(mainAxisSize: largo ? MainAxisSize.min : MainAxisSize.max, children: [
       if (widget.meu) ...[
-        ocupa(Botao(tr('Editar perfil'), icone: Ic.lapis, principal: false, altura: 48, aoTocar: () async {
+        ocupa(Botao(tr('Editar perfil'), icone: Ic.lapis, principal: false, altura: 48, cor: tema?.cartao2, aoTocar: () async {
           await abrir<void>(context, EditarPerfil(p, destaque: _destaque, favoritos: _favoritos));
           if (mounted) _carregar();
         })),
@@ -444,8 +458,9 @@ class _CorpoState extends State<_Corpo> {
                     if (_posts.isNotEmpty) ...[const SizedBox(height: 20), _tit(tr('Posts')), Mural(_posts.take(6).toList())],
                   ]),
           };
-    final abas = Abas([tr('Início'), tr('Jogos'), tr('Posts'), tr('Sobre')], _aba, (n) => setState(() => _aba = n), margem: largo ? 0 : m);
-    return RefreshIndicator(
+    final abas = Abas([tr('Início'), tr('Jogos'), tr('Posts'), tr('Sobre')], _aba, (n) => setState(() => _aba = n), margem: largo ? 0 : m, cor: tema?.destaque);
+    final efeito = EfeitoPerfil.de(_visual.efeito);
+    return CenarioPerfil(visual: _visual, child: RefreshIndicator(
       onRefresh: _carregar,
       child: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
         Stack(children: [
@@ -461,7 +476,19 @@ class _CorpoState extends State<_Corpo> {
           Padding(
             padding: EdgeInsets.fromLTRB(m, capa - foto * 0.52, m, 0),
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: Cores.fundo, shape: BoxShape.circle), child: Foto(widget.usuario, p['avatar'] as String?, tamanho: foto - 8)),
+              Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+                if (efeito?.modo == 'asas') Positioned(left: -foto * 0.75, top: -foto * 0.95, child: AsasPerfil(efeito!, tamanho: foto * 2.5)),
+                Toque(
+                  aoTocar: _visual.moldura == null ? null : () => verItem(context, 'moldura', _visual.moldura!),
+                  raio: foto / 2,
+                  nome: _visual.moldura == null ? null : tr('Ver a moldura'),
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(color: _visual.moldura == null ? tema?.fundo ?? Cores.fundo : null, shape: BoxShape.circle),
+                    child: Foto(widget.usuario, p['avatar'] as String?, tamanho: _visual.moldura == null ? foto - 8 : foto + 14, moldura: _visual.moldura, semMoldura: _visual.moldura == null),
+                  ),
+                ),
+              ]),
               SizedBox(width: largo ? 20 : 13),
               Expanded(child: Padding(padding: EdgeInsets.only(top: foto * 0.52 + 6), child: identidade)),
               if (largo) Padding(padding: const EdgeInsets.only(left: 20, bottom: 4), child: botoes),
@@ -484,7 +511,7 @@ class _CorpoState extends State<_Corpo> {
           Padding(padding: EdgeInsets.fromLTRB(m, 14, m, 0), child: conteudo),
         ],
       ]),
-    );
+    ));
   }
 }
 

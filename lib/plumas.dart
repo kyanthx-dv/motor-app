@@ -9,6 +9,7 @@ import 'conversas.dart';
 import 'icones.dart';
 import 'jogos.dart';
 import 'lingua.dart';
+import 'ninho.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'posts.dart';
@@ -107,9 +108,10 @@ class Movimento {
         'recebeu' => jogo == null ? tr('{0} doou a você', [_quem]) : tr('{0} doou ao seu jogo', [_quem]),
         'doou' => tr('Você doou a {0}', [jogo ?? _quem]),
         'deu' => tr('Você deu a {0}', [_quem]),
+        'comprou' => tr('Comprou no Ninho'),
         _ => tr('Presente da Veyra'),
       };
-  String get detalhe => [if (motivo == 'recebeu' && jogo != null) jogo!, if (texto.isNotEmpty) texto, haQuanto(em)].join(', ');
+  String get detalhe => [if (motivo == 'recebeu' && jogo != null) jogo!, if (motivo != 'comprou' && texto.isNotEmpty) texto, haQuanto(em)].join(', ');
 }
 
 class DadosCarteira {
@@ -172,7 +174,7 @@ class _CarteiraTelaState extends State<CarteiraTela> {
   Widget _linha(Movimento m) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 9),
         child: Row(children: [
-          m.nome == null || m.motivo == 'presente' ? const Pluma(tamanho: 46) : Foto(m.nome!, m.avatar, tamanho: 46),
+          m.motivo == 'comprou' ? SizedBox.square(dimension: 46, child: Center(child: Icone(Ic.presente, tamanho: 26, cor: ouro))) : m.nome == null || m.motivo == 'presente' ? const Pluma(tamanho: 46) : Foto(m.nome!, m.avatar, tamanho: 46),
           const SizedBox(width: 13),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -208,6 +210,7 @@ class _CarteiraTelaState extends State<CarteiraTela> {
             decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(18)),
             child: Column(children: [
               if (d.oficial) _opcao(Ic.enviar, tr('Dar plumas'), () => abrir<void>(context, const DarPlumas()).then((_) => _ler())),
+              if (telaLarga(context)) _opcao(Ic.presente, tr('Ninho'), () => abrirNinho(context)),
               _opcao(Ic.coracao, tr('O seu agradecimento'), () => abrir<void>(context, AgradecimentoTela(d.agradecimento)).then((_) => _ler())),
               _opcao(Ic.podio, tr('Quem doou a você'), () => quemDoou(context, pessoa: Nuvem.i.usuarioId)),
             ]),

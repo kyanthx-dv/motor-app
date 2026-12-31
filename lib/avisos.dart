@@ -6,6 +6,7 @@ import 'cartoes.dart';
 import 'jogo.dart';
 import 'jogos.dart';
 import 'lingua.dart';
+import 'ninho.dart';
 import 'nuvem.dart';
 import 'oficial.dart';
 import 'pecas.dart';
@@ -84,6 +85,7 @@ class _AvisosState extends State<Avisos> {
         'removido' => tr('removeu {0} por quebrar as regras. Toque para ver ou contestar', [_doque(n['alvo_tipo'])]),
         'suspenso' => tr('removeu {0} e suspendeu a sua conta. Toque para ver ou contestar', [_doque(n['alvo_tipo'])]),
         'plumas' => tr('deu {0} plumas a você', [pontosBonitos((n['quanto'] as num?) ?? 0)]),
+        'item' => tr('deu um presente a você. Está no Ninho'),
         _ => tr('começou a seguir você'),
       };
 
@@ -91,6 +93,7 @@ class _AvisosState extends State<Avisos> {
 
   Future<void> _abrir(Map<String, dynamic> n) async {
     if (n['tipo'] == 'removido' || n['tipo'] == 'suspenso') return abrir<void>(context, const RecadosTela());
+    if (n['tipo'] == 'item') return abrirNinho(context, meus: true);
     final id = n['alvo_id'] as String?;
     final jogo = n['alvo_tipo'] == 'jogo';
     if (n['tipo'] == 'plumas') return abrirCarteira(context);

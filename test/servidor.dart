@@ -35,6 +35,19 @@ class Servidor {
   List<Map<String, dynamic>> avisos = [], recados = [], registro = [], gente = [], mandados = [];
   List<String> porApagar = [];
   int? nivel;
+
+  /// O Ninho: os itens, o que uso e o que as outras pessoas usam.
+  static Map<String, dynamic> item(String id, String tipo, int preco, {bool meu = false, Map? dados, String? nome, int? limite, int? restam, int? cheio, String? ate}) => {'id': id, 'tipo': tipo, 'preco': preco, 'cheio': cheio ?? preco, 'meu': meu, 'vende': true, 'a_venda': true, 'dados': dados, 'nome': nome, 'limite': limite, 'restam': restam, 'ate': ate, 'tem': 3};
+  List<Map<String, dynamic>> loja = [
+    item('p_noite', 'pack', 1033, cheio: 1600, dados: {'itens': ['m_lua', 't_galaxia', 'e_estrelas']}),
+    for (final (i, p) in const [('m_blocos', 300), ('m_outono', 400), ('m_vagalumes', 500), ('m_cometa', 500), ('m_asas', 600), ('m_lua', 700), ('m_plumas', 800), ('m_cristais', 900)]) item(i, 'moldura', p, meu: i == 'm_lua'),
+    for (final (i, p) in const [('t_floresta', 400), ('t_oceano', 400), ('t_doce', 500), ('t_brasa', 500), ('t_poente', 600), ('t_galaxia', 800)]) item(i, 'tema', p),
+    for (final (i, p) in const [('e_outono', 500), ('e_estrelas', 600), ('e_plumas', 700), ('e_bolhas', 500), ('e_fogos', 600), ('e_aurora', 700), ('e_chamas', 800), ('e_asas', 900)]) item(i, 'efeito', p),
+    item('x_abcdefghijkl', 'efeito', 50, nome: 'Neve', dados: {'modo': 'cai', 'forma': 'floco', 'cores': ['#FFFFFF']}, limite: 20, restam: 12),
+  ];
+  Map<String, Object?> visual = {};
+  Map<String, Map<String, Object?>> visuais = {};
+  int total = 2074;
   static Map<String, dynamic> msg(String id, String texto, {bool minha = false, int min = 5, Map<String, dynamic>? jogo}) => {'id': id, 'minha': minha, 'texto': texto, 'em': DateTime.now().toUtc().subtract(Duration(minutes: min)).toIso8601String(), 'tem_jogo': jogo != null, 'jogo': jogo};
 
   /// As plumas. [doacao] nula = recusada.
@@ -148,6 +161,21 @@ class Servidor {
     if (caminho == '/rest/v1/rpc/procurar_gente') return (200, jsonEncode(gente));
     if (caminho == '/rest/v1/rpc/ver_avisos') return (200, jsonEncode(mandados));
     if (caminho == '/rest/v1/rpc/contar_aviso' || caminho == '/rest/v1/rpc/mandar_aviso') return (200, '14');
+    if (caminho == '/rest/v1/rpc/ver_loja') return (200, jsonEncode({'itens': loja, 'usando': visual, 'total': total, 'oficial': false}));
+    if (caminho == '/rest/v1/rpc/comprar') {
+      final x = loja.firstWhere((x) => x['id'] == (jsonDecode(corpo!) as Map)['item_']);
+      x['meu'] = true;
+      total -= x['preco'] as int;
+      return (200, jsonEncode({'itens': loja, 'usando': visual, 'total': total, 'oficial': false}));
+    }
+    if (caminho == '/rest/v1/rpc/usar_item') {
+      final p = jsonDecode(corpo!) as Map;
+      p['item_'] == null ? visual.remove(p['tipo_']) : visual['${p['tipo_']}'] = p['item_'];
+      return (200, jsonEncode(visual));
+    }
+    if (caminho == '/rest/v1/rpc/itens_da_equipe') return (200, jsonEncode(loja));
+    if (caminho == '/rest/v1/rpc/dar_item') return (200, '4');
+    if (caminho.startsWith('/rest/v1/perfis?') && caminho.endsWith('select=usuario,visual')) return (200, jsonEncode([for (final e in visuais.entries) {'usuario': e.key, 'visual': e.value}]));
     if (caminho == '/rest/v1/rpc/agir') return (200, '"feito"');
     if (caminho == '/rest/v1/rpc/midia_por_apagar') return (200, jsonEncode(porApagar));
     if (caminho == '/rest/v1/rpc/com_gente') return (200, jsonEncode([for (final e in agora.entries) {'id': e.key, 'n': e.value}]));
@@ -182,7 +210,7 @@ class Servidor {
                 (q['titulo'] == null || (j['titulo'] as String).toLowerCase().contains(q['titulo']!.replaceAll(RegExp('ilike.|[*]'), '').toLowerCase()))) j
         ],
       'perfis' when q['cargos'] != null => [for (final p in pessoas) if (p['cargos'] != null) p],
-      'perfis' when q['usuario']?.startsWith('eq.') ?? false => [for (final p in pessoas) if ('eq.${p['usuario']}' == q['usuario']) p],
+      'perfis' when q['usuario']?.startsWith('eq.') ?? false => [for (final p in pessoas) if ('eq.${p['usuario']}' == q['usuario']) {...p, 'visual': visuais[p['usuario']] ?? const <String, Object?>{}}],
       'perfis' when q['id']?.startsWith('eq.') ?? false => [for (final p in pessoas) if ('eq.${p['id']}' == q['id']) p],
       'perfis' => pessoas,
       'comentarios' => comentarios,

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'cargos.dart';
 import 'cartoes.dart';
 import 'conversas.dart';
+import 'cuidar_ninho.dart';
 import 'icones.dart';
 import 'lingua.dart';
 import 'moderar.dart';
@@ -77,6 +78,7 @@ class _PainelEquipeState extends State<PainelEquipe> {
             _quadro(Ic.escudo, Cores.erro, tr('Denúncias'), d <= 0 ? tr('Nada por resolver') : tr('{0} por resolver', [d]), const Moderacao(), conta: d),
             _quadro(Ic.pessoa, Cores.menta, tr('Pessoas'), tr('Buscar por nome ou ID'), const PessoasTela()),
             if (n.nivel >= 2) _quadro(Ic.megafone, Cores.menta, tr('Avisos'), tr('Para todos ou só alguns'), const AvisosMandados()),
+            if (n.nivel >= 3) _quadro(Ic.presente, Cores.menta, tr('Ninho'), tr('Criar, vender e dar itens'), const CuidarNinho()),
             _quadro(Ic.coroa, Cargo.todos['fundador']!.cor, tr('Cargos'), n.nivel >= 3 ? tr('Dar e tirar') : tr('Só o Fundador muda'), const CargosTela()),
           ];
           return Pagina(
@@ -122,6 +124,9 @@ String fraseDoRegistro(Map r) {
     'pediu_banir' => tr('pediu para banir {0}', [s]),
     'deu_cargo' => tr('deu o cargo {0} a {1}', [cargo, s]),
     'tirou_cargo' => tr('tirou o cargo {0} a {1}', [cargo, s]),
+    'item_criou' => tr('criou o item {0}', ['${r['detalhe']}']),
+    'item_mudou' => tr('mudou o item {0}', ['${r['detalhe']}']),
+    'item_deu' => tr('deu um item: {0}', ['${r['detalhe']}'.split(' ').skip(1).join(' ')]),
     'avisou' => tr('mandou um aviso: {0}', ['${r['detalhe']}'.split(': ').skip(1).join(': ')]),
     _ => '${r['acao']}',
   };

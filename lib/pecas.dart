@@ -6,6 +6,7 @@ import 'lingua.dart';
 import 'nuvem.dart';
 import 'registro.dart';
 import 'tema.dart';
+import 'visual.dart';
 
 bool semMovimento(BuildContext c) => MediaQuery.disableAnimationsOf(c);
 
@@ -136,7 +137,7 @@ class _ToqueState extends State<Toque> {
 
 /// Botao da Veyra. O principal e verde com base mais escura, que afunda ao apertar.
 class Botao extends StatefulWidget {
-  const Botao(this.texto, {super.key, required this.aoTocar, this.icone, this.principal = true, this.ocupado = false, this.altura = 50, this.sobreImagem = false, this.compacto = false, this.enfeite});
+  const Botao(this.texto, {super.key, required this.aoTocar, this.icone, this.principal = true, this.ocupado = false, this.altura = 50, this.sobreImagem = false, this.compacto = false, this.enfeite, this.cor});
   final String texto;
   final String? icone;
 
@@ -153,6 +154,9 @@ class Botao extends StatefulWidget {
   /// Menos margem, para tres botoes numa linha.
   final bool compacto;
 
+  /// O fundo de um botao secundario, quando o perfil tem tema.
+  final Color? cor;
+
   @override
   State<Botao> createState() => _BotaoState();
 }
@@ -165,7 +169,7 @@ class _BotaoState extends State<Botao> {
     final vivo = widget.aoTocar != null && !widget.ocupado;
     final p = widget.principal;
     final cores = widget.sobreImagem ? Paleta.de[Tema.noite]! : Cores.atual;
-    final cor = p ? Color.lerp(cores.menta, Colors.white, _sobre ? 0.15 : 0)! : (_sobre ? Cores.linha : Cores.cartao2);
+    final cor = p ? Color.lerp(cores.menta, Colors.white, _sobre ? 0.15 : 0)! : (_sobre ? Cores.linha : widget.cor ?? Cores.cartao2);
     final letra = p ? cores.sobreMenta : Cores.texto;
     return Semantics(
       button: true,
@@ -215,13 +219,26 @@ class _BotaoState extends State<Botao> {
 
 /// Foto do perfil, sempre redonda. Sem foto, o passaro com um ? no lugar da cara, numa cor que depende do nome.
 class Foto extends StatelessWidget {
-  const Foto(this.usuario, this.url, {super.key, this.tamanho = 40});
+  const Foto(this.usuario, this.url, {super.key, this.tamanho = 40, this.moldura, this.semMoldura = false});
   final String usuario;
   final String? url;
   final double tamanho;
 
+  /// Uma moldura para experimentar; sem ela aparece a que a pessoa usa.
+  final Object? moldura;
+  final bool semMoldura;
+
   @override
   Widget build(BuildContext context) {
+    if (moldura != null) return ComMoldura(moldura: moldura!, tamanho: tamanho, foto: _so);
+    if (semMoldura) return _so(tamanho);
+    return ListenableBuilder(
+      listenable: Visuais.i,
+      builder: (_, __) => switch (Visuais.i.de(usuario)?.moldura) { final m? => ComMoldura(moldura: m, tamanho: tamanho, foto: _so), _ => _so(tamanho) },
+    );
+  }
+
+  Widget _so(double tamanho) {
     final guest = CustomPaint(size: Size.square(tamanho), painter: PintaPassaro(Passaro.fundoDe(usuario), semCara: true));
     return ClipOval(
       child: SizedBox.square(
@@ -320,7 +337,8 @@ class BotaoIcone extends StatelessWidget {
 
 /// Abas de texto com um risco por baixo da escolhida.
 class Abas extends StatelessWidget {
-  const Abas(this.nomes, this.atual, this.mudar, {super.key, this.margem = 18, this.junto = false});
+  const Abas(this.nomes, this.atual, this.mudar, {super.key, this.margem = 18, this.junto = false, this.cor});
+  final Color? cor;
 
   /// Menos espaco, para caberem mais no celular.
   final bool junto;
@@ -348,7 +366,7 @@ class Abas extends StatelessWidget {
                       duration: const Duration(milliseconds: 160),
                       constraints: const BoxConstraints(minHeight: 46),
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(border: Border(bottom: BorderSide(width: 3, color: i == atual ? Cores.menta : Colors.transparent))),
+                      decoration: BoxDecoration(border: Border(bottom: BorderSide(width: 3, color: i == atual ? cor ?? Cores.menta : Colors.transparent))),
                       child: Text(tr(n), style: TextStyle(fontSize: junto && !telaLarga(context) ? 13.5 : null, fontWeight: FontWeight.w800, color: i == atual ? Cores.texto : Cores.texto2)),
                     ),
                   ),
@@ -411,7 +429,7 @@ class BotaoOpcoes extends StatelessWidget {
 }
 
 /// Pergunta antes de algo serio. true = sim.
-Future<bool> confirmar(BuildContext c, String pergunta, String texto, String sim) async =>
+Future<bool> confirmar(BuildContext c, String pergunta, String texto, String sim, {bool perigo = true}) async =>
     await showDialog<bool>(
       context: c,
       builder: (d) => AlertDialog(
@@ -419,7 +437,7 @@ Future<bool> confirmar(BuildContext c, String pergunta, String texto, String sim
         content: Text(texto),
         actions: [
           TextButton(style: TextButton.styleFrom(foregroundColor: Cores.texto2), onPressed: () => Navigator.pop(d, false), child: Text(tr('Cancelar'))),
-          TextButton(style: TextButton.styleFrom(foregroundColor: Cores.erro), onPressed: () => Navigator.pop(d, true), child: Text(sim)),
+          TextButton(style: TextButton.styleFrom(foregroundColor: perigo ? Cores.erro : Cores.menta), onPressed: () => Navigator.pop(d, true), child: Text(sim)),
         ],
       ),
     ) ??

@@ -19,6 +19,9 @@ import 'package:veyra/bemvindo.dart';
 import 'package:veyra/equipe.dart';
 import 'package:veyra/oficial.dart';
 import 'package:veyra/video.dart';
+import 'package:veyra/ninho.dart';
+import 'package:veyra/cuidar_ninho.dart';
+import 'package:veyra/visual.dart';
 import 'package:veyra/editar_perfil.dart';
 import 'package:veyra/prefs.dart';
 import 'package:veyra/criar.dart';
@@ -320,7 +323,7 @@ void main() {
           for (var a = 0; a < 7; a++) Casca(aba: a),
           for (var a = 0; a < 6; a++) Config(parte: a),
           const Config(), const Busca(), const Avisos(), const MeusJogos(), const Regras(aceitar: true), const SeusDados(), const Entrar(), const Entrar(criar: true), const NovoDesenho(), const NovoPost(), const PerfilTela('nia'), //
-          const ConversasTela(), const ConversaTela(Servidor.nia, 'nia'), const Moderacao(), const PainelEquipe(), const RegistroTela(), const PessoasTela(texto: 'zed'), const CargosTela(), const AvisosMandados(), const NovoAviso(), const AvisosDaVeyra(), const RecadosTela(), const BemVindo(), const BemVindo(passo: 1), const BemVindo(passo: 2), const Videos(), const EscolherDestaques(null, []), const EditarPerfil({'usuario': 'kyan', 'nome': 'Zzz'}), const Busca(), const CarteiraTela(), const AgradecimentoTela(Agradecimento('', 'ouro', 'plumas')), const DarPlumas(), JogoTela(Jogo(s.jogos[1])), Publicar(jogo: Jogo(s.jogos[2])), const Publicar(), CuidarRankings(Jogo(s.jogos[2])), const ListaJogos(modelos: true), PostTela(Post(s.posts.first)), Textos('x', privacidade), EditorDesenho(Documento('Zzz', 16, 16), 'z'),
+          const ConversasTela(), const ConversaTela(Servidor.nia, 'nia'), const Moderacao(), const PainelEquipe(), for (final t in tiposDeItem.keys) CriarItem(t, itens: [for (final x in s.loja) Item(x)]), const CuidarNinho(), const Ninho(), const Ninho(meus: true), ItemTela(Item(s.loja.first), outros: [for (final x in s.loja) Item(x)], uso: Visual.nenhum), ItemTela(Item(s.loja.last), outros: const [], uso: Visual.nenhum), const RegistroTela(), const PessoasTela(texto: 'zed'), const CargosTela(), const AvisosMandados(), const NovoAviso(), const AvisosDaVeyra(), const RecadosTela(), const BemVindo(), const BemVindo(passo: 1), const BemVindo(passo: 2), const Videos(), const EscolherDestaques(null, []), const EditarPerfil({'usuario': 'kyan', 'nome': 'Zzz'}), const Busca(), const CarteiraTela(), const AgradecimentoTela(Agradecimento('', 'ouro', 'plumas')), const DarPlumas(), JogoTela(Jogo(s.jogos[1])), Publicar(jogo: Jogo(s.jogos[2])), const Publicar(), CuidarRankings(Jogo(s.jogos[2])), const ListaJogos(modelos: true), PostTela(Post(s.posts.first)), Textos('x', privacidade), EditorDesenho(Documento('Zzz', 16, 16), 'z'),
         ];
         final restos = <String>{};
         for (final w in telas) {

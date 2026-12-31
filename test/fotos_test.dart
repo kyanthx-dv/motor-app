@@ -21,6 +21,9 @@ import 'package:veyra/cargos.dart';
 import 'package:veyra/equipe.dart';
 import 'package:veyra/oficial.dart';
 import 'package:veyra/video.dart';
+import 'package:veyra/ninho.dart';
+import 'package:veyra/cuidar_ninho.dart';
+import 'package:veyra/visual.dart';
 import 'package:veyra/editar_perfil.dart';
 import 'package:veyra/editor.dart';
 import 'package:veyra/editor_cenas.dart';
@@ -302,6 +305,25 @@ void main() {
       ..mensagens.value = 2
       ..avisosNovos.value = 1
       ..moderador.value = 2;
+    final itens = [for (final x in s.loja) Item(x)];
+    await foto(t, 'ninho_packs', const Ninho());
+    await foto(t, 'ninho_molduras', const Ninho(), tocar: 'Molduras');
+    await foto(t, 'ninho_temas', const Ninho(), tocar: 'Temas');
+    await foto(t, 'ninho_efeitos', const Ninho(), tocar: 'Efeitos');
+    await foto(t, 'ninho_item', ItemTela(itens[7], outros: itens, uso: Visual.nenhum));
+    await foto(t, 'ninho_efeito', ItemTela(itens.firstWhere((x) => x.id == 'e_aurora'), outros: itens, uso: const Visual(moldura: 'm_plumas')));
+    await foto(t, 'cuidar_ninho', const CuidarNinho());
+    await foto(t, 'criar_efeito', CriarItem('efeito', itens: itens));
+    await foto(t, 'criar_moldura', CriarItem('moldura', itens: itens));
+    for (final (n, v) in const [('plumas', {'moldura': 'm_plumas', 'tema': 't_floresta', 'efeito': 'e_plumas'}), ('noite', {'moldura': 'm_lua', 'tema': 't_galaxia', 'efeito': 'e_estrelas'}), ('asas', {'moldura': 'm_cristais', 'tema': 't_oceano', 'efeito': 'e_asas'}), ('chamas', {'moldura': 'm_outono', 'efeito': 'e_chamas'}), ('aurora', {'moldura': 'm_vagalumes', 'efeito': 'e_aurora'}), ('mar', {'moldura': 'm_cometa', 'efeito': 'e_bolhas'}), ('fogos', {'moldura': 'm_blocos', 'tema': 't_poente', 'efeito': 'e_fogos'})]) {
+      s.visuais = {'nia': v};
+      await foto(t, 'visual_$n', PerfilTela('nia', key: UniqueKey()), ms: 2900);
+    }
+    Cores.tema = Prefs.i.tema = Tema.claro;
+    await foto(t, 'visual_claro', PerfilTela('nia', key: UniqueKey()));
+    Cores.tema = Prefs.i.tema = Tema.noite;
+    Visuais.i.limpar();
+    s.visuais = {'nia': {'moldura': 'm_plumas'}, 'zed': {'moldura': 'm_lua'}, 'luma': {'moldura': 'm_cristais'}, 'davi': {'moldura': 'm_asas'}, 'kyan': {'moldura': 'm_cometa'}};
     await foto(t, 'menu_equipe', const _Folha());
     await foto(t, 'painel', const PainelEquipe());
     await foto(t, 'pessoa', const PessoasTela(texto: 'zed'));

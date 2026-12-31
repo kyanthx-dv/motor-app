@@ -11,10 +11,12 @@ import 'icones.dart';
 import 'jogos.dart';
 import 'lingua.dart';
 import 'marcas.dart';
+import 'ninho.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'perfil.dart';
 import 'posts.dart';
+import 'regras.dart';
 import 'tema.dart';
 
 /// Editar o perfil. Nada muda para os outros antes de Guardar; no PC ve-se ao lado como fica.
@@ -293,6 +295,9 @@ class _EditarPerfilState extends State<EditarPerfil> {
           ),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _tit(tr('Enfeites')),
+      _caixa([LinhaMenu(Ic.presente, tr('Moldura, tema e efeito'), texto: tr('Escolha no Ninho'), aoTocar: () => abrirNinho(context, meus: true))]),
+      const SizedBox(height: 14),
       _tit(tr('Destaques')),
       _caixa([
         linha(_destaque, _destaque?.titulo ?? tr('Em destaque'), tr('O jogo no topo do perfil')),

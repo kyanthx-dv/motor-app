@@ -15,6 +15,7 @@ import 'pacote.dart';
 import 'plumas.dart';
 import 'rankings.dart';
 import 'registro.dart';
+import 'visual.dart';
 
 // Chave PUBLICA (anon): pode ficar no app. A seguranca vem das regras (RLS) no banco, nao do segredo desta chave.
 const _url = 'https://lzydscfeqzifxtvcpnmz.supabase.co';
@@ -546,6 +547,7 @@ class Nuvem extends ChangeNotifier {
     moderador.value = null;
     plumas.value = null;
     amigos.value = const [];
+    Visuais.i.limpar();
     nivel = porBanir = 0;
     oficial = oculto = false;
   }
@@ -1113,6 +1115,30 @@ class Nuvem extends ChangeNotifier {
     final l = await _req('GET', '/rest/v1/perfis?usuario=in.($lista)&select=usuario,avatar', auth: logado) as List;
     return {for (final e in l) (e as Map)['usuario'] as String: e['avatar'] as String?};
   }
+
+  /// O que cada um destes usa no perfil: moldura, tema e efeito.
+  Future<Map<String, Object?>> visuaisDe(List<String> usuarios) async {
+    final l = await _req('GET', '/rest/v1/perfis?usuario=in.(${usuarios.map(Uri.encodeQueryComponent).join(',')})&select=usuario,visual', auth: logado) as List;
+    return {for (final e in l) '${(e as Map)['usuario']}': e['visual']};
+  }
+
+  // ------------------------------------------------------------ Ninho
+  Future<Map> loja() async {
+    final r = await _rpc('ver_loja', const {});
+    return r is Map ? r : const {};
+  }
+
+  /// [preco]: o que se viu. O servidor recusa se ja for outro.
+  Future<Map> comprar(String item, int preco) async => await _rpc('comprar', {'item_': item, 'preco_': preco}) as Map;
+
+  /// [item] nulo tira o que estiver. Devolve o que fica em uso.
+  Future<Object?> usarItem(String tipo, String? item) => _rpc('usar_item', {'tipo_': tipo, 'item_': item});
+
+  Future<List<Map<String, dynamic>>> itensDaEquipe() async => _linhas(await _rpc('itens_da_equipe', const {}));
+  Future<void> criarItem(String id, String tipo, String nome, int preco, Map dados, {required bool vende, int? limite, DateTime? ate}) =>
+      _rpc('criar_item', {'id_': id, 'tipo_': tipo, 'nome_': nome, 'preco_': preco, 'dados_': dados, 'a_venda_': vende, 'limite_': limite, 'ate_': ate?.toUtc().toIso8601String()});
+  Future<void> mudarItem(String id, int preco, {required bool vende, int? limite, DateTime? ate}) => _rpc('mudar_item', {'id_': id, 'preco_': preco, 'a_venda_': vende, 'limite_': limite, 'ate_': ate?.toUtc().toIso8601String()});
+  Future<int> darItem(String id, String grupo, List<String> para) async => (await _rpc('dar_item', {'id_': id, 'grupo_': grupo, 'para_': para}) as num?)?.toInt() ?? 0;
 
   /// Envia o PNG e passa a ser a foto do perfil. A foto do comeco (o passaro com ?) nao volta: o servidor recusa.
   Future<String> definirAvatar(File arquivo) async {

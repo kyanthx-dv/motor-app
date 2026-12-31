@@ -22,6 +22,9 @@ import 'package:veyra/privacidade.dart';
 import 'package:veyra/regras.dart';
 import 'package:veyra/tema.dart';
 import 'package:veyra/video.dart';
+import 'package:veyra/ninho.dart';
+import 'package:veyra/cuidar_ninho.dart';
+import 'package:veyra/visual.dart';
 import 'package:veyra/bemvindo.dart';
 import 'package:veyra/cartoes.dart';
 import 'package:veyra/equipe.dart';
@@ -818,5 +821,99 @@ void main() {
     await passar(t);
     expect(find.text('Cargos da Veyra'), findsOneWidget);
     expect(t.takeException(), isNull);
+  });
+
+  for (final (nome, tam) in [('pc', pc), ('celular', cel)]) {
+    testWidgets('Ninho: comprar pergunta, cobra o que se viu e poe logo no perfil ($nome)', (t) async {
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      await tela(t, const Ninho(), tam);
+      await t.tap(find.text('Molduras'));
+      await passar(t);
+      await t.tap(find.text('Blocos'));
+      await passar(t);
+      await t.tap(find.text('Comprar por 300'));
+      await passar(t);
+      expect(s.pedidos.where((x) => x.$2.endsWith('rpc/comprar')), isEmpty);
+      await t.tap(find.text('Comprar'));
+      await passar(t);
+      expect(s.pedidos.singleWhere((x) => x.$2.endsWith('rpc/comprar')).$3, {'item_': 'm_blocos', 'preco_': 300});
+      expect(s.pedidos.singleWhere((x) => x.$2.endsWith('rpc/usar_item')).$3, {'tipo_': 'moldura', 'item_': 'm_blocos'});
+      expect(Nuvem.i.plumas.value, 1774);
+      expect(Visuais.i.de('kyan')?.moldura, 'm_blocos');
+      expect(find.text('Tirar do perfil'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('Ninho: sem plumas nao se compra, e um pack veste tudo ($nome)', (t) async {
+      s.total = 100;
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      Nuvem.i.plumas.value = 100;
+      final l = [for (final x in s.loja) Item(x)];
+      await tela(t, ItemTela(l.first, outros: l, uso: Visual.nenhum), tam);
+      expect(find.text('Faltam 933 plumas.'), findsOneWidget);
+      Nuvem.i.plumas.value = 2000;
+      await passar(t);
+      await t.ensureVisible(find.text('Comprar por 1 033'));
+      await t.tap(find.text('Comprar por 1 033'));
+      await passar(t);
+      await t.tap(find.text('Comprar'));
+      await passar(t);
+      expect(s.visual, {'moldura': 'm_lua', 'tema': 't_galaxia', 'efeito': 'e_estrelas'});
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('perfil com tema, moldura e cada efeito ($nome)', (t) async {
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      for (final e in <Object>[...EfeitoPerfil.daCasa.keys, {'id': 'x', 'modo': 'sobe', 'forma': 'coracao', 'cores': ['#FF7BAC', 'mau'], 'quantos': 9999}, {'modo': 7}, 'nao_existe']) {
+        s.visuais = {'nia': {'moldura': 'm_lua', 'tema': 't_doce', 'efeito': e}};
+        await tela(t, PerfilTela('nia', key: UniqueKey()), tam);
+        expect(find.byType(ComMoldura), findsWidgets, reason: '$e');
+        await t.pump(const Duration(seconds: 9));
+        expect(t.takeException(), isNull, reason: '$e');
+      }
+      await t.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('o Fundador cria um item limitado, com previa ($nome)', (t) async {
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      Nuvem.i.nivel = 3;
+      await tela(t, const CriarItem('efeito', itens: []), tam);
+      await t.enterText(find.byType(TextField).first, 'Neve de janeiro');
+      await t.ensureVisible(find.text('Floco'));
+      await t.tap(find.text('Floco'));
+      await passar(t);
+      await t.dragUntilVisible(find.text('Vazio: sem limite'), find.byType(ListView).last, const Offset(0, -200));
+      await t.enterText(find.byType(TextField).last, '50');
+      await passar(t);
+      await t.tap(find.text('Criar'));
+      await passar(t);
+      final x = s.pedidos.singleWhere((x) => x.$2.endsWith('rpc/criar_item')).$3! as Map;
+      expect((x['nome_'], x['limite_'], x['a_venda_'], (x['dados_'] as Map)['forma']), ('Neve de janeiro', 50, true, 'floco'));
+      expect(x['id_'], matches(RegExp(r'^x_[a-z]{12}\$')));
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('a moldura aparece em qualquer foto da pessoa, com um pedido so', (t) async {
+    s
+      ..posts = exemplos()
+      ..visuais = {'nia': {'moldura': 'm_blocos'}, 'zed': {'moldura': {'id': 'x', 'anel': '#FF0000', 'forma': 'estrela', 'cores': ['#FFFFFF'], 'quantos': 6}}};
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    await tela(t, Column(children: const [Foto('nia', null, tamanho: 20), Foto('nia', null, tamanho: 52), Foto('zed', null, tamanho: 80), Foto('kyan', null)]), cel);
+    expect(find.byType(ComMoldura), findsNWidgets(3));
+    expect(s.pedidos.where((x) => x.$2.contains('visual')), hasLength(1));
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  test('cores e receitas estranhas nao passam', () {
+    expect(corDe('#12345G'), isNull);
+    expect(corDe('red'), isNull);
+    expect(EfeitoPerfil.de({'modo': 'x', 'segundos': 900, 'veloz': double.nan})!.segundos, 20);
+    expect(TemaPerfil.de({'baixo': '#000000'}), isNull);
+    expect(MolduraFeita.de({'quantos': -5})!.quantos, 3);
   });
 }
