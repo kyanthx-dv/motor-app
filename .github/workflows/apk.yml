@@ -19,6 +19,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: Segredos (so diz se existem e se o de leitura e valido)
+        env: { LEITURA: "${{ secrets.MOTOR_RUNTIME_TOKEN }}", ASSINATURA: "${{ secrets.VEYRA_ASSINATURA }}" }
+        run: |
+          echo "SEGREDO assinatura: $([ -n "$ASSINATURA" ] && echo existe || echo falta)"
+          if [ -z "$LEITURA" ]; then echo "SEGREDO leitura: falta"; exit 0; fi
+          for r in veyra-runtime veyra-editor; do
+            echo "SEGREDO leitura $r: $(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $LEITURA" "https://api.github.com/repos/kyanthx-dv/$r/contents/README.md")"
+          done
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
         id: guardado
