@@ -98,7 +98,7 @@ void main() {
       baixado();
       Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
       await tela(t, const Casca(), tam);
-      expect(find.byType(CartaoJogo), findsNWidgets(2)); // com poucos, o do topo tambem esta na lista
+      expect(find.byType(tam == pc ? CartaoJogo : CartaoDestaque), findsOneWidget); // o do topo nao se repete em baixo
       expect(find.text('Segredo'), findsNothing);
       expect(find.text('Continuar jogando'), findsNothing);
       await t.tap(find.text('Jogar'));
@@ -258,11 +258,26 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('pagina do jogo: a barra com o nome aparece ao rolar', (t) async {
+    Nuvem.i.entrarNoTeste(Servidor.zed, 'zed');
+    await tela(t, JogoTela(Jogo({...s.jogos[2], 'descricao': 'Linha\n' * 60})), cel);
+    final nome = s.jogos[2]['titulo'] as String;
+    expect(find.text(nome), findsOneWidget);
+    await t.tap(find.text('Mostrar mais'));
+    await passar(t);
+    expect(find.text('Mostrar menos'), findsOneWidget);
+    await t.drag(find.byType(ListView).first, const Offset(0, -420));
+    await passar(t);
+    expect(find.byType(BarraAoRolar), findsOneWidget);
+    expect(find.descendant(of: find.byType(AnimatedSwitcher), matching: find.text(nome)), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('com um so jogo o Inicio nao fica vazio', (t) async {
     s.jogos = [s.jogos.first];
     await tela(t, const Casca(), cel);
-    expect(find.text('Novos'), findsOneWidget);
-    expect(find.byType(CartaoJogo), findsOneWidget);
+    expect(find.byType(CartaoDestaque), findsOneWidget);
+    expect(find.text('Novos'), findsNothing);
     expect(find.text('O próximo pode ser o seu'), findsOneWidget);
     expect(t.takeException(), isNull);
   });

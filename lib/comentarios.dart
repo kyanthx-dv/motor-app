@@ -20,10 +20,13 @@ class _Comentario {
 
 /// Os comentarios de um post com o campo para escrever em baixo. [cabeca] rola junto com eles.
 class Comentarios extends StatefulWidget {
-  const Comentarios(this.p, {super.key, this.cabeca, this.margem = 18, this.topo = 14});
+  const Comentarios(this.p, {super.key, this.cabeca, this.margem = 18, this.topo = 14, this.titulo_});
   final Post p;
   final Widget? cabeca;
   final double margem, topo;
+
+  /// Para quem quer rolar ate aqui.
+  final GlobalKey? titulo_;
 
   @override
   State<Comentarios> createState() => _ComentariosState();
@@ -151,8 +154,17 @@ class _ComentariosState extends State<Comentarios> {
     return Column(children: [
       Expanded(
         child: ListView(padding: EdgeInsets.only(top: widget.topo, bottom: 24), children: [
-          if (widget.cabeca != null) widget.cabeca!,
-          Padding(padding: EdgeInsets.symmetric(horizontal: widget.margem), child: Text(tr('Comentários'), style: titulo(19))),
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (widget.cabeca != null) widget.cabeca!,
+            Padding(
+              key: widget.titulo_,
+              padding: EdgeInsets.symmetric(horizontal: widget.margem),
+              child: Row(children: [
+                Text(tr('Comentários'), style: titulo(19)),
+                if (_lista.isNotEmpty) Padding(padding: const EdgeInsets.only(left: 9), child: Text(curto(_lista.fold(0, (a, c) => a + 1 + c.respostas.length)), style: titulo(19).copyWith(color: Cores.texto2))),
+              ]),
+            ),
+          ]),
           if (_carregando)
             const Carregando()
           else if (_erro != null)

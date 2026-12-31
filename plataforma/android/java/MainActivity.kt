@@ -1,12 +1,15 @@
 package com.kyanthx.veyra
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.media.AudioAttributes
+import android.media.MediaMetadataRetriever
 import android.media.SoundPool
 import io.flutter.FlutterInjector
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 class MainActivity : FlutterActivity() {
     companion object {
@@ -27,6 +30,28 @@ class MainActivity : FlutterActivity() {
         for (n in nomes) {
             assets.openFd(FlutterInjector.instance().flutterLoader().getLookupKeyForAsset("assets/sons/$n.wav")).use { prontos[n] = p.load(it, 1) }
         }
+    }
+
+    /** Tira uma imagem do comeco de um video e guarda-a em [para]. So baixa a parte de que precisa. */
+    private fun quadro(url: String, para: String, resposta: MethodChannel.Result) {
+        Thread {
+            var erro: String? = null
+            val v = MediaMetadataRetriever()
+            try {
+                v.setDataSource(url, HashMap())
+                val q = v.getFrameAtTime(500_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: throw Exception("sem imagem")
+                val k = minOf(1f, 640f / maxOf(q.width, q.height))
+                val b = Bitmap.createScaledBitmap(q, maxOf(1, (q.width * k).toInt()), maxOf(1, (q.height * k).toInt()), true)
+                val t = File("$para.tmp")
+                t.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 82, it) }
+                if (!t.renameTo(File(para))) throw Exception("nao guardou")
+            } catch (e: Throwable) {
+                erro = e.message ?: "falhou"
+            } finally {
+                try { v.release() } catch (_: Exception) {}
+            }
+            runOnUiThread { if (erro == null) resposta.success(null) else resposta.error("quadro", erro, null) }
+        }.start()
     }
 
     override fun onDestroy() {
@@ -50,6 +75,7 @@ class MainActivity : FlutterActivity() {
                     startActivity(convite(pedido.arguments as String))
                     resposta.success(null)
                 }
+                "quadro" -> quadro(pedido.argument<String>("url")!!, pedido.argument<String>("para")!!, resposta)
                 else -> resposta.notImplemented()
             }
         }

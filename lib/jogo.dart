@@ -23,6 +23,7 @@ import 'publicar.dart';
 import 'rankings.dart';
 import 'regras.dart';
 import 'tema.dart';
+import 'visual.dart';
 
 void abrirJogo(BuildContext c, Jogo j) => abrir<void>(c, JogoTela(j));
 
@@ -74,6 +75,12 @@ class _JogoTelaState extends State<JogoTela> {
   late Jogo _j = widget.j;
   bool _saiu = false;
   AoVivoDoJogo? _agora;
+  final _comentarios = GlobalKey();
+
+  void _irAosComentarios() {
+    final c = _comentarios.currentContext;
+    if (c != null) Scrollable.ensureVisible(c, alignment: 0.15, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+  }
 
   @override
   void initState() {
@@ -213,9 +220,10 @@ class _JogoTelaState extends State<JogoTela> {
         ),
       );
 
-  Widget _dado(String a, String b) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [SizedBox(width: 130, child: Text(a, style: apagado)), Expanded(child: Text(b, style: const TextStyle(fontWeight: FontWeight.w700)))]),
+  Widget _dado(String t) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(9)),
+        child: Text(t, style: TextStyle(fontSize: 14, color: Cores.texto2)),
       );
 
   Widget _corpo() => Padding(
@@ -228,7 +236,11 @@ class _JogoTelaState extends State<JogoTela> {
               child: Toque(
                 aoTocar: () => abrirPerfil(context, _j.autor),
                 nome: tr('Perfil de @{0}', [_j.autor]),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [Foto(_j.autor, Posts.i.fotoDe(_j.autor), tamanho: 30), const SizedBox(width: 9), Flexible(child: Text('@${_j.autor}', overflow: TextOverflow.ellipsis, style: forte))]),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Foto(_j.autor, Posts.i.fotoDe(_j.autor), tamanho: 42),
+                  const SizedBox(width: 11),
+                  Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NomeDe(_j.autor, estilo: forte), Text(tr('Atualizado {0}', [haQuanto(_j.atualizado)]), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2))])),
+                ]),
               ),
             ),
             const SizedBox(width: 12),
@@ -264,12 +276,15 @@ class _JogoTelaState extends State<JogoTela> {
               _acao(Ic.coracao, curto(_j.curtidas), _j.curti ? tr('Descurtir, {0}', [_j.curtidas]) : tr('Curtir, {0}', [_j.curtidas]), () => curtir(context, _j), ligado: _j.curti),
               _acao(Ic.guardar, _j.guardei ? tr('Guardado') : tr('Guardar'), _j.guardei ? tr('Tirar dos guardados') : tr('Guardar'), () => guardar(context, _j), ligado: _j.guardei),
               if (_meu) _acao(Ic.pluma, curto(_agora?.doadores.total ?? 0), tr('Quem doou'), _quemDoou, moeda: true) else if (_podeDoar) _acao(Ic.pluma, tr('Doar'), tr('Doar a este jogo'), _doar, moeda: true),
-              _acao(Ic.comentar, curto(_j.comentarios), tr('{0} comentários', [_j.comentarios]), null),
+              _acao(Ic.comentar, curto(_j.comentarios), tr('{0} comentários', [_j.comentarios]), _irAosComentarios),
               _acao(Ic.compartilhar, tr('Enviar'), tr('Enviar o jogo a alguém'), () => enviarConvite(context, _j)),
             ]),
           ),
-          if (_agora case final a? when a.rankings.isNotEmpty) ...[const SizedBox(height: 14), SecaoRankings(_j, a.rankings), const SizedBox(height: 8)],
-          if (_j.texto.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: SelectableText(_j.texto, style: const TextStyle(fontSize: 16, height: 1.5))),
+          if (_j.texto.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: TextoQueAbre(_j.texto)),
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Wrap(spacing: 8, runSpacing: 8, children: [_dado(tr('PC e celular, {0}', [_j.vertical ? tr('em pé') : tr('deitado')])), _dado(_j.megas), _dado(tr('Versão {0}', [_j.versao]))]),
+          ),
           if (_j.novidades.isNotEmpty)
             Container(
               margin: const EdgeInsets.only(top: 18),
@@ -279,14 +294,11 @@ class _JogoTelaState extends State<JogoTela> {
                 Text(tr('O que há de novo'), style: titulo(17)),
                 Text(tr('Versão {0}, {1}', [_j.versao, haQuanto(_j.atualizado)]), style: TextStyle(fontSize: 14, color: Cores.texto2)),
                 const SizedBox(height: 8),
-                SelectableText(_j.novidades, style: const TextStyle(height: 1.45)),
+                TextoQueAbre(_j.novidades, estilo: const TextStyle(height: 1.45)),
               ]),
             ),
+          if (_agora case final a? when a.rankings.isNotEmpty) ...[const SizedBox(height: 22), SecaoRankings(_j, a.rankings)],
           if (_j.base != null) ...[const SizedBox(height: 18), _Origem(_j)],
-          const SizedBox(height: 20),
-          _dado(tr('Funciona em'), tr('PC e celular, {0}', [_j.vertical ? tr('em pé') : tr('deitado')])),
-          _dado(tr('Tamanho'), _j.megas),
-          _dado(tr('Versão'), '${_j.versao}, ${haQuanto(_j.atualizado)}'),
         ]),
       );
 
@@ -306,7 +318,7 @@ class _JogoTelaState extends State<JogoTela> {
               Positioned(right: 18, top: 18, child: mais),
             ]),
           ),
-          SizedBox(width: 480, child: Comentarios(_j, key: ValueKey(_j.id), cabeca: _corpo(), topo: 0)),
+          SizedBox(width: 480, child: Comentarios(_j, key: ValueKey(_j.id), titulo_: _comentarios, cabeca: _corpo(), topo: 0)),
         ]),
       );
     }
@@ -314,15 +326,19 @@ class _JogoTelaState extends State<JogoTela> {
       body: SafeArea(
         top: false,
         child: Stack(children: [
-          Comentarios(
+          BarraAoRolar(
+            nome: _j.titulo,
+            desde: 250,
+            child: Comentarios(
             _j,
             key: ValueKey(_j.id),
+            titulo_: _comentarios,
             topo: 0,
             cabeca: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               SizedBox(height: 250 + alto, child: Stack(fit: StackFit.expand, children: [CapaGrande(_j, largura: 900), Padding(padding: EdgeInsets.only(top: alto), child: _flutuantes())])),
               Transform.translate(offset: const Offset(0, -22), child: DecoratedBox(decoration: BoxDecoration(color: Cores.fundo, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))), child: _corpo())),
             ]),
-          ),
+          )),
           Positioned(left: 12, top: alto + 10, child: voltar),
           Positioned(right: 12, top: alto + 10, child: mais),
         ]),
@@ -421,6 +437,49 @@ String nomeDePasta(String t) {
 }
 
 // ------------------------------------------------------------------ cartoes e listas
+/// O jogo escolhido, em grande: a capa sem nada por cima, e por baixo o nome inteiro e o botao. No PC, lado a lado.
+class CartaoDestaque extends StatelessWidget {
+  const CartaoDestaque(this.j, {super.key, this.largo = false, this.autor = true});
+  final Jogo j;
+  final bool largo, autor;
+
+  @override
+  Widget build(BuildContext context) {
+    final conta = j.jogadas == 1 ? tr('1 pessoa jogou') : tr('{0} jogaram', [curto(j.jogadas)]);
+    final textos = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(j.titulo, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(largo ? 26 : 19).copyWith(height: 1.2)),
+      const SizedBox(height: 2),
+      Text(autor ? '@${j.autor}, $conta' : conta, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
+      if (largo && j.texto.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(j.texto, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(height: 1.45))),
+    ]);
+    final jogar = BotaoJogar(j, key: ValueKey('jogar ${j.id}'), altura: largo ? 50 : 46);
+    return Toque(
+      aoTocar: () => abrirJogo(context, j),
+      raio: 18,
+      sobe: true,
+      nome: tr('Jogo {0}, de @{1}', [j.titulo, j.autor]),
+      child: Moldada(
+        raio: 18,
+        child: ColoredBox(
+          color: Cores.cartao,
+          child: largo
+              ? SizedBox(
+                  height: 280 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.4),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Expanded(flex: 6, child: CapaGrande(j, largura: 1100)),
+                    Expanded(flex: 5, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [textos, const SizedBox(height: 20), jogar]))),
+                  ]),
+                )
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  AspectRatio(aspectRatio: 16 / 9, child: CapaGrande(j, largura: 900)),
+                  Padding(padding: const EdgeInsets.fromLTRB(15, 13, 15, 15), child: Row(children: [Expanded(child: textos), const SizedBox(width: 12), jogar])),
+                ]),
+        ),
+      ),
+    );
+  }
+}
+
 /// Capa com o nome por baixo.
 class CartaoJogo extends StatelessWidget {
   const CartaoJogo(this.j, {super.key, this.linha});
@@ -434,7 +493,7 @@ class CartaoJogo extends StatelessWidget {
         raio: 14,
         nome: tr('Jogo {0}, de @{1}', [j.titulo, j.autor]),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          ClipRRect(borderRadius: BorderRadius.circular(14), child: AspectRatio(aspectRatio: 16 / 9.4, child: CapaPost(j))),
+          Moldada(child: AspectRatio(aspectRatio: 16 / 9.4, child: CapaPost(j))),
           const SizedBox(height: 9),
           Text(j.titulo, maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
           Text(linha ?? '@${j.autor}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
@@ -469,7 +528,7 @@ class LinhaJogo extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 9),
           child: Row(children: [
-            ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 132, height: 84, child: CapaPost(j, largura: 400))),
+            Moldada(raio: 12, child: SizedBox(width: 132, height: 84, child: CapaPost(j, largura: 400))),
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

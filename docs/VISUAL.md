@@ -149,3 +149,11 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - Efeito: `cai`, `sobe`, `fundo` (cena que toma o lugar do fundo) ou `asas`; `segundos` 0 = sempre, senão toca ao abrir e dá lugar ao tema. Com menos animações, tudo fica parado.
 - `ninho.dart`: loja e item. `cuidar_ninho.dart`: o Fundador cria, vende, limita e dá. O preço, o que falta de um pack e o que resta vêm do servidor (`servidor/0.12.0.sql`).
 - Item novo da casa: uma linha em `privado.loja`, o desenho em `visual.dart` e o nome em `nomesDosItens`.
+
+## 0.12.1: telas arrumadas
+
+- Início: o topo fica preso; o jogo em destaque é `CartaoDestaque` (capa sem texto por cima, nome inteiro em baixo) e não se repete na lista. Com 8 jogos ou mais aparece "Mais jogados"; "Da Comunidade" mostra posts com imagem.
+- `Moldada`: toda capa leva um fio à volta, para uma imagem escura não se perder no fundo.
+- Página do jogo: nome, autor, jogar, ações, texto, novidades, ranking e comentários, por esta ordem. `BarraAoRolar` põe o nome no topo depois de a capa subir (também no perfil).
+- Perfil no PC: uma coluna ao meio (até 1040), sem coluna lateral. O que só o dono vê (Guardados) é um botão, não uma caixa no perfil.
+- Vídeos: no Android a capa é um quadro do próprio vídeo (`QuadroNuvem`, tirado no aparelho). No Windows fica o fundo com o sinal de tocar.

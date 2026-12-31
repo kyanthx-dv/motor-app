@@ -2080,4 +2080,8 @@ const es = <String, String>{
   'Terror': 'Terror',
   'A letra do seu nome. Junta-se com um efeito': 'La letra de tu nombre. Se combina con un efecto',
   'Esta parte ainda está a chegar ao servidor. Tente mais tarde.': 'Esta parte todavía está llegando al servidor. Inténtalo más tarde.',
+  'Atualizado {0}': 'Actualizado {0}',
+  'Versão {0}': 'Versión {0}',
+  'Mostrar menos': 'Mostrar menos',
+  'Da Comunidade': 'De la Comunidad',
 };

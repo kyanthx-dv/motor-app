@@ -70,7 +70,7 @@ class Topo extends StatelessWidget {
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.1,
           child: Row(children: [
-            Expanded(child: Semantics(header: true, child: Text(nome, maxLines: 1, overflow: TextOverflow.ellipsis, style: titulo(25)))),
+            Expanded(child: Semantics(header: true, child: Align(alignment: Alignment.centerLeft, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(nome, maxLines: 1, style: titulo(25)))))),
             const SizedBox(width: 8),
             const Saldo(),
             const SizedBox(width: 2),

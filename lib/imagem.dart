@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'nuvem.dart';
@@ -117,6 +118,48 @@ class ImagemNuvem extends ImageProvider<ImagemNuvem> {
 
   @override
   bool operator ==(Object o) => o is ImagemNuvem && o.url == url;
+
+  @override
+  int get hashCode => url.hashCode;
+}
+
+/// Uma imagem tirada do comeco de um video da nuvem. Faz-se no aparelho, uma de cada vez, e fica guardada com as outras.
+@immutable
+class QuadroNuvem extends ImageProvider<QuadroNuvem> {
+  const QuadroNuvem(this.url);
+  final String url;
+
+  static const _canal = MethodChannel('veyra/jogo');
+  static Future<void> _vez = Future.value();
+  static final _semImagem = <String>{};
+
+  Future<Uint8List> _bytes() async {
+    final f = File('${(await (ImagemNuvem._pasta ??= ImagemNuvem._abrirPasta())).path}/${url.substring(Nuvem.pastaPublica.length).replaceAll(RegExp('[^A-Za-z0-9._-]'), '_')}.jpg');
+    if (!f.existsSync()) {
+      if (_semImagem.contains(url)) throw StateError('video sem imagem');
+      final antes = _vez, fim = Completer<void>();
+      _vez = fim.future;
+      await antes;
+      try {
+        if (!f.existsSync()) await _canal.invokeMethod<void>('quadro', {'url': url, 'para': f.path}).timeout(const Duration(seconds: 25));
+      } catch (_) {
+        _semImagem.add(url);
+        rethrow;
+      } finally {
+        fim.complete();
+      }
+    }
+    return f.readAsBytes();
+  }
+
+  @override
+  Future<QuadroNuvem> obtainKey(ImageConfiguration c) => SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(QuadroNuvem key, ImageDecoderCallback decode) => MultiFrameImageStreamCompleter(codec: _bytes().then(ui.ImmutableBuffer.fromUint8List).then(decode), scale: 1, debugLabel: url);
+
+  @override
+  bool operator ==(Object o) => o is QuadroNuvem && o.url == url;
 
   @override
   int get hashCode => url.hashCode;

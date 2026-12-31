@@ -543,3 +543,85 @@ class Pagina extends StatelessWidget {
         ),
       );
 }
+
+/// Uma barra com o nome da tela, que so aparece depois de a capa subir: sem ela o texto passava por tras das horas.
+class BarraAoRolar extends StatefulWidget {
+  const BarraAoRolar({super.key, required this.nome, required this.desde, required this.child, this.voltar = false, this.cor});
+  final String nome;
+
+  /// Quanto se rola ate ela aparecer.
+  final double desde;
+  final bool voltar;
+  final Color? cor;
+  final Widget child;
+
+  @override
+  State<BarraAoRolar> createState() => _BarraAoRolarState();
+}
+
+class _BarraAoRolarState extends State<BarraAoRolar> {
+  bool _mostra = false;
+
+  bool _rolou(ScrollNotification n) {
+    if (n.depth == 0 && n.metrics.axis == Axis.vertical) {
+      final v = n.metrics.pixels > widget.desde;
+      if (v != _mostra) setState(() => _mostra = v);
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final alto = MediaQuery.paddingOf(context).top;
+    return Stack(children: [
+      Positioned.fill(child: NotificationListener<ScrollNotification>(onNotification: _rolou, child: widget.child)),
+      Positioned(
+        left: 0,
+        right: 0,
+        top: 0,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 160),
+          child: !_mostra
+              ? const SizedBox.shrink()
+              : Container(
+                  height: alto + 62,
+                  padding: EdgeInsets.fromLTRB(12, alto, 12, 0),
+                  decoration: BoxDecoration(color: widget.cor ?? Cores.fundo, border: Border(bottom: BorderSide(color: Cores.linha))),
+                  child: Row(children: [
+                    SizedBox(width: 48, child: widget.voltar ? BotaoIcone(Ic.voltar, tr('Voltar'), aoTocar: () => Navigator.of(context).maybePop()) : null),
+                    Expanded(child: Text(widget.nome, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: titulo(18))),
+                    const SizedBox(width: 48),
+                  ]),
+                ),
+        ),
+      ),
+    ]);
+  }
+}
+
+/// Um texto comprido comeca cortado, para o resto da pagina nao fugir para baixo.
+class TextoQueAbre extends StatefulWidget {
+  const TextoQueAbre(this.texto, {super.key, this.estilo = const TextStyle(fontSize: 16, height: 1.5)});
+  final String texto;
+  final TextStyle estilo;
+
+  @override
+  State<TextoQueAbre> createState() => _TextoQueAbreState();
+}
+
+class _TextoQueAbreState extends State<TextoQueAbre> {
+  bool _aberto = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final grande = widget.texto.length > 220 || '\n'.allMatches(widget.texto).length > 4;
+    if (!grande) return SelectableText(widget.texto, style: widget.estilo);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (_aberto) SelectableText(widget.texto, style: widget.estilo) else Text(widget.texto, maxLines: 4, overflow: TextOverflow.ellipsis, style: widget.estilo),
+      Toque(
+        aoTocar: () => setState(() => _aberto = !_aberto),
+        child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(_aberto ? tr('Mostrar menos') : tr('Mostrar mais'), style: TextStyle(fontWeight: FontWeight.w800, color: Cores.menta))),
+      ),
+    ]);
+  }
+}

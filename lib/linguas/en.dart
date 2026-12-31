@@ -2080,4 +2080,8 @@ const en = <String, String>{
   'Terror': 'Horror',
   'A letra do seu nome. Junta-se com um efeito': 'The font of your name. Works together with an effect',
   'Esta parte ainda está a chegar ao servidor. Tente mais tarde.': 'This part is still being set up on the server. Try again later.',
+  'Atualizado {0}': 'Updated {0}',
+  'Versão {0}': 'Version {0}',
+  'Mostrar menos': 'Show less',
+  'Da Comunidade': 'From the Community',
 };

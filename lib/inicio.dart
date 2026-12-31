@@ -13,6 +13,7 @@ import 'lingua.dart';
 import 'nuvem.dart';
 import 'paisagem.dart';
 import 'pecas.dart';
+import 'posts.dart';
 import 'prefs.dart';
 import 'publicar.dart';
 import 'tema.dart';
@@ -40,7 +41,7 @@ class Inicio extends StatelessWidget {
     return SizedBox(
       height: largo ? 360 : 214 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.2),
       child: Stack(fit: StackFit.expand, children: [
-        if (j == null) Paisagem(key: ValueKey(Prefs.i.hora)) else GestureDetector(onTap: () => abrirJogo(context, j), child: CapaPost(j, largura: largo ? 1600 : 900)),
+        if (j == null) Paisagem(key: ValueKey(Prefs.i.hora)) else GestureDetector(onTap: () => abrirJogo(context, j), child: CapaGrande(j, largura: largo ? 1600 : 900)),
         const Align(alignment: Alignment.bottomCenter, child: FractionallySizedBox(heightFactor: 0.7, child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x000B1220), Color(0xB30B1220)])), child: SizedBox.expand())))),
         if (largo)
           Positioned(
@@ -69,9 +70,7 @@ class Inicio extends StatelessWidget {
           right: largo ? 36 : 16,
           bottom: largo ? 54 : 16,
           child: Entra(
-            child: j != null
-                ? Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Expanded(child: IgnorePointer(child: textos)), SizedBox(width: largo ? 24 : 12), botao])
-                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [IgnorePointer(child: textos), const SizedBox(height: 14), botao]),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [IgnorePointer(child: textos), const SizedBox(height: 14), botao]),
           ),
         ),
       ]),
@@ -86,28 +85,40 @@ class Inicio extends StatelessWidget {
       builder: (context, _) {
         final g = Jogos.i;
         final destaque = g.novos.isEmpty ? null : g.novos.reduce((a, b) => _peso(b) > _peso(a) ? b : a);
-        // Com poucos jogos o do topo aparece tambem na lista: sem isso o Inicio ficava vazio por baixo.
-        final novos = (g.novos.length > 4 ? g.novos.where((x) => x != destaque) : g.novos).take(largo ? 8 : 6).toList();
+        // O do topo nao se repete em baixo.
+        final novos = g.novos.where((x) => x != destaque).take(largo ? 8 : 6).toList();
+        final jogados = g.novos.length < 8 ? const <Jogo>[] : (g.novos.where((x) => x != destaque && x.jogadas > 0).toList()..sort((a, b) => b.jogadas.compareTo(a.jogadas))).take(10).toList();
         final modelos = g.modelos.take(largo ? 3 : 4).toList();
-        Widget tit(String t, {Widget? tudo}) => Padding(
+        Widget tit(String t, {VoidCallback? tudo}) => Padding(
               padding: EdgeInsets.fromLTRB(m, 0, m - 8, 6),
               child: SizedBox(
                 height: 44,
                 child: Row(children: [
                   Expanded(child: Semantics(header: true, child: Text(t, style: titulo(largo ? 22 : 20)))),
-                  if (tudo != null) TextButton(onPressed: () => abrir<void>(context, tudo), child: Text(tr('Ver todos'))),
+                  if (tudo != null) TextButton(onPressed: tudo, child: Text(tr('Ver todos'))),
                 ]),
               ),
             );
-        return RefreshIndicator(
+        Widget fila(List<Jogo> l, String Function(Jogo) linha) => SizedBox(
+              height: (largo ? 210 : 176) + 46 * (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0, 2),
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.symmetric(horizontal: m),
+                itemCount: l.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 14),
+                itemBuilder: (_, i) => SizedBox(width: largo ? 250 : 200, child: Entra(ordem: i, child: CartaoJogo(l[i], linha: linha(l[i])))),
+              ),
+            );
+        final lista = RefreshIndicator(
           onRefresh: g.carregar,
           child: ListView(padding: EdgeInsets.only(bottom: largo ? 0 : 24), children: [
             if (largo)
               _topo(context, largo, destaque)
-            else ...[
-              const Topo('veyra'),
-              Padding(padding: const EdgeInsets.fromLTRB(18, 8, 18, 0), child: ClipRRect(borderRadius: BorderRadius.circular(18), child: _topo(context, largo, destaque))),
-            ],
+            else
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+                child: destaque == null ? ClipRRect(borderRadius: BorderRadius.circular(18), child: _topo(context, largo, null)) : Entra(child: CartaoDestaque(destaque)),
+              ),
             Transform.translate(
               offset: Offset(0, largo ? -24 : 0),
               child: Container(
@@ -118,16 +129,7 @@ class Inicio extends StatelessWidget {
                   // Fica mesmo sem internet: sao os que ja estao no aparelho.
                   if (g.continuar.isNotEmpty) ...[
                     tit(tr('Continuar jogando')),
-                    SizedBox(
-                      height: (largo ? 210 : 176) + 46 * (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0, 2),
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        padding: EdgeInsets.symmetric(horizontal: m),
-                        itemCount: g.continuar.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 14),
-                        itemBuilder: (_, i) => SizedBox(width: largo ? 250 : 200, child: Entra(ordem: i, child: CartaoJogo(g.continuar[i], linha: _jogou(g.continuar[i])))),
-                      ),
-                    ),
+                    fila(g.continuar, _jogou),
                     const SizedBox(height: 18),
                   ],
                   if (g.carregando && !g.carregou)
@@ -137,11 +139,21 @@ class Inicio extends StatelessWidget {
                   else if (g.novos.isEmpty)
                     Vazio(titulo_: tr('Ainda não há jogos por aqui'), texto: tr('O primeiro pode ser o seu. Exporte no editor e publique aqui.'), acao: tr('Ir para a Comunidade'), aoTocar: () => Casca.irPara(context, Casca.comunidade))
                   else ...[
+                    if (jogados.length >= 4) ...[
+                      tit(tr('Mais jogados'), tudo: () => abrir<void>(context, const ListaJogos(modelos: false))),
+                      fila(jogados, (j) => j.jogadas == 1 ? tr('1 pessoa jogou') : tr('{0} jogaram', [curto(j.jogadas)])),
+                      const SizedBox(height: 18),
+                    ],
                     if (novos.isNotEmpty) ...[
-                      tit(tr('Novos'), tudo: const ListaJogos(modelos: false)),
-                      Padding(padding: EdgeInsets.symmetric(horizontal: m), child: GradeJogos(novos)),
+                      tit(tr('Novos'), tudo: () => abrir<void>(context, const ListaJogos(modelos: false))),
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: m),
+                        // Um ou dois numa grade deixavam meia tela vazia.
+                        child: largo || novos.length > 2 ? GradeJogos(novos) : Column(children: [for (final j in novos) LinhaJogo(j)]),
+                      ),
                       const SizedBox(height: 26),
                     ],
+                    DaComunidade(margem: m, titulo_: (f) => tit(tr('Da Comunidade'), tudo: f)),
                     if (g.novos.length <= 4)
                       Padding(
                         padding: EdgeInsets.fromLTRB(m, 0, m, 26),
@@ -158,7 +170,7 @@ class Inicio extends StatelessWidget {
                         ),
                       ),
                     if (modelos.isNotEmpty) ...[
-                      tit(tr('Comece de um modelo'), tudo: const ListaJogos(modelos: true)),
+                      tit(tr('Comece de um modelo'), tudo: () => abrir<void>(context, const ListaJogos(modelos: true))),
                       Padding(
                         padding: EdgeInsets.symmetric(horizontal: m),
                         child: LayoutBuilder(builder: (_, c) {
@@ -174,6 +186,8 @@ class Inicio extends StatelessWidget {
             ),
           ]),
         );
+        // No celular o topo fica preso: a lista nao passa por tras das horas.
+        return largo ? lista : Column(children: [const Topo('veyra'), Expanded(child: lista)]);
       },
     );
   }
@@ -182,6 +196,50 @@ class Inicio extends StatelessWidget {
 
   // Curtidas e quem jogou contam, mas um jogo perde lugar com os dias.
   static double _peso(Jogo j) => (j.curtidas * 3 + j.jogadas + 4) / (1 + DateTime.now().difference(j.atualizado).inHours / 72);
+}
+
+/// Os ultimos posts com imagem, numa fila. Some enquanto nao ha nenhum.
+class DaComunidade extends StatelessWidget {
+  const DaComunidade({super.key, required this.margem, required this.titulo_});
+  final double margem;
+  final Widget Function(VoidCallback) titulo_;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Posts.i,
+        builder: (context, _) {
+          final l = Posts.i.lista.where((p) => p.midia != null && !p.video).take(10).toList();
+          if (l.isEmpty) return const SizedBox.shrink();
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            titulo_(() => Casca.irPara(context, Casca.comunidade)),
+            SizedBox(
+              height: 160 + 52 * MediaQuery.textScalerOf(context).scale(1),
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.symmetric(horizontal: margem),
+                itemCount: l.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 14),
+                itemBuilder: (_, i) => SizedBox(
+                  width: 160,
+                  child: Toque(
+                    aoTocar: () => abrirPost(context, l[i]),
+                    sobe: true,
+                    raio: 14,
+                    nome: tr('{0}, de @{1}', [l[i].titulo, l[i].autor]),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Moldada(child: SizedBox.square(dimension: 160, child: CapaPost(l[i], largura: 400))),
+                      const SizedBox(height: 7),
+                      Text(l[i].titulo, maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
+                      Text('@${l[i].autor}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+          ]);
+        },
+      );
 }
 
 /// Os amigos, numa fila: um toque abre a conversa. Primeiro quem escreveu, depois quem esta na app.
@@ -234,8 +292,26 @@ class _FilaAmigosState extends State<FilaAmigos> {
                   child: ListView.builder(
                     scrollDirection: Axis.horizontal,
                     padding: EdgeInsets.symmetric(horizontal: widget.margem - 5),
-                    itemCount: l.length,
+                    itemCount: l.length + 1,
                     itemBuilder: (_, i) {
+                      if (i == l.length) {
+                        return Toque(
+                          aoTocar: () => abrir<void>(context, const Busca()),
+                          raio: 14,
+                          nome: tr('Encontrar pessoas'),
+                          child: ExcludeSemantics(
+                            child: SizedBox(
+                              width: 74,
+                              child: Column(children: [
+                                const SizedBox(height: 6),
+                                Container(width: 58, height: 58, alignment: Alignment.center, decoration: BoxDecoration(color: Cores.cartao, shape: BoxShape.circle, border: Border.all(color: Cores.linha)), child: Icone(Ic.mais, cor: Cores.texto2)),
+                                const SizedBox(height: 6),
+                                Text(tr('Achar'), maxLines: 1, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Cores.texto2)),
+                              ]),
+                            ),
+                          ),
+                        );
+                      }
                       final c = l[i], n = c.silenciada ? 0 : c.novas;
                       return Toque(
                         aoTocar: () async {

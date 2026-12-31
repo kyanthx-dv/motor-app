@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -152,6 +153,21 @@ class AutorPost extends StatelessWidget {
       );
 }
 
+/// Cantos redondos e um fio a volta: uma capa escura nao se perde no fundo escuro da app.
+class Moldada extends StatelessWidget {
+  const Moldada({super.key, required this.child, this.raio = 14});
+  final Widget child;
+  final double raio;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(raio)),
+        foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(raio), border: Border.all(color: Cores.claro ? const Color(0x1A060B18) : const Color(0x24FFFFFF))),
+        child: child,
+      );
+}
+
 /// A imagem do post, ou o fundo escuro com o sinal de tocar se for video.
 class CapaPost extends StatelessWidget {
   const CapaPost(this.p, {super.key, this.largura = 620, this.sinal = 52});
@@ -164,7 +180,22 @@ class CapaPost extends StatelessWidget {
     if (p.video || p.midia == null) {
       return DecoratedBox(
         decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2B2F6B), Color(0xFF14203F)])),
-        child: Center(child: Icone(p.video ? Ic.tocar : Ic.comentar, tamanho: sinal, cor: Colors.white, cheio: p.video)),
+        child: Stack(fit: StackFit.expand, children: [
+          // So o Android sabe tirar uma imagem do video; nos outros fica o fundo.
+          if (p.video && p.midia != null && Platform.isAndroid)
+            Image(
+              image: ResizeImage(QuadroNuvem(p.midia!), width: largura > 640 ? 640 : largura),
+              fit: BoxFit.cover,
+              excludeFromSemantics: true,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              frameBuilder: (c, child, quadro, ja) => ja ? child : AnimatedOpacity(opacity: quadro == null ? 0 : 1, duration: const Duration(milliseconds: 250), child: child),
+            ),
+          Center(
+            child: p.video
+                ? Container(width: sinal, height: sinal, alignment: Alignment.center, decoration: const BoxDecoration(color: Color(0x99060B18), shape: BoxShape.circle), child: Icone(Ic.tocar, tamanho: sinal * 0.48, cor: Colors.white, cheio: true))
+                : Icone(Ic.comentar, tamanho: sinal, cor: Colors.white),
+          ),
+        ]),
       );
     }
     return Image(
@@ -272,7 +303,7 @@ class CartaoPost extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(p.titulo, maxLines: 5, overflow: TextOverflow.ellipsis, style: titulo(17)), linha]),
             )
           : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              ClipRRect(borderRadius: BorderRadius.circular(16), child: AspectRatio(aspectRatio: p.proporcao, child: CapaPost(p))),
+              Moldada(raio: 16, child: AspectRatio(aspectRatio: p.proporcao, child: CapaPost(p))),
               Padding(
                 padding: const EdgeInsets.fromLTRB(2, 9, 0, 0),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(p.titulo, maxLines: 2, overflow: TextOverflow.ellipsis, style: forte.copyWith(height: 1.3)), linha]),
@@ -337,7 +368,7 @@ class LinhaPost extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(children: [
-            p.midia == null ? Foto(p.autor, Posts.i.fotoDe(p.autor), tamanho: 64) : ClipRRect(borderRadius: BorderRadius.circular(14), child: SizedBox.square(dimension: 64, child: CapaPost(p, largura: 200, sinal: 24))),
+            p.midia == null ? Foto(p.autor, Posts.i.fotoDe(p.autor), tamanho: 64) : Moldada(child: SizedBox.square(dimension: 64, child: CapaPost(p, largura: 200, sinal: 30))),
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
