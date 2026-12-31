@@ -2079,4 +2079,5 @@ const en = <String, String>{
   'Futuro': 'Future',
   'Terror': 'Horror',
   'A letra do seu nome. Junta-se com um efeito': 'The font of your name. Works together with an effect',
+  'Esta parte ainda está a chegar ao servidor. Tente mais tarde.': 'This part is still being set up on the server. Try again later.',
 };

@@ -387,6 +387,7 @@ class Nuvem extends ChangeNotifier {
     if (baixo.contains('rate limit') || status == 429) return 'Muitas tentativas. Espere um pouco e tente de novo.';
     if (baixo.contains('valid email') || baixo.contains('invalid email') || cod == 'validation_failed') return 'E-mail inválido.';
     if (cod == 'same_password') return 'A senha nova tem de ser diferente da atual.';
+    if (cod == 'PGRST202') return tr('Esta parte ainda está a chegar ao servidor. Tente mais tarde.');
     if (cod == '23505') return 'Esse nome de usuário já existe.';
     if (cod == '42501') return 'Você não pode fazer isto aqui.';
     if (status == 401 || status == 403) return 'Sem permissão. Entre de novo.';

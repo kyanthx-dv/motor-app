@@ -2079,4 +2079,5 @@ const es = <String, String>{
   'Futuro': 'Futuro',
   'Terror': 'Terror',
   'A letra do seu nome. Junta-se com um efeito': 'La letra de tu nombre. Se combina con un efecto',
+  'Esta parte ainda está a chegar ao servidor. Tente mais tarde.': 'Esta parte todavía está llegando al servidor. Inténtalo más tarde.',
 };

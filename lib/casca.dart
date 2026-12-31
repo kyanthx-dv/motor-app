@@ -220,7 +220,7 @@ class _Aba extends StatelessWidget {
                 : Icone(icone, cor: cor, cheio: ligada && icone == Ic.inicio),
         const SizedBox(height: 4),
         // A barra tem altura fixa: aqui a letra grande nao pode crescer sem limite.
-        ExcludeSemantics(child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.15, child: Text(nome, maxLines: 1, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: cor)))),
+        ExcludeSemantics(child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.15, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: FittedBox(fit: BoxFit.scaleDown, child: Text(nome, maxLines: 1, softWrap: false, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: cor)))))),
       ]),
     );
   }
