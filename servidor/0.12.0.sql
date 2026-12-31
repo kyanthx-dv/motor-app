@@ -3,7 +3,7 @@
 
 create table privado.loja (
   id text primary key check (id ~ '^[a-z_]{2,24}$'),
-  tipo text not null check (tipo in ('moldura', 'tema', 'efeito', 'pack')),
+  tipo text not null check (tipo in ('moldura', 'tema', 'efeito', 'nome', 'pack')),
   preco integer not null check (preco > 0),
   ordem integer not null,
   a_venda boolean not null default true,
@@ -31,7 +31,8 @@ insert into privado.loja (id, tipo, preco, ordem) values
   ('m_asas', 'moldura', 600, 5), ('m_lua', 'moldura', 700, 6), ('m_plumas', 'moldura', 800, 7), ('m_cristais', 'moldura', 900, 8),
   ('t_floresta', 'tema', 400, 1), ('t_oceano', 'tema', 400, 2), ('t_doce', 'tema', 500, 3), ('t_brasa', 'tema', 500, 4), ('t_poente', 'tema', 600, 5), ('t_galaxia', 'tema', 800, 6),
   ('e_outono', 'efeito', 500, 1), ('e_estrelas', 'efeito', 600, 2), ('e_plumas', 'efeito', 700, 3),
-  ('e_bolhas', 'efeito', 500, 4), ('e_fogos', 'efeito', 600, 5), ('e_aurora', 'efeito', 700, 6), ('e_chamas', 'efeito', 800, 7), ('e_asas', 'efeito', 900, 8);
+  ('e_bolhas', 'efeito', 500, 4), ('e_fogos', 'efeito', 600, 5), ('e_aurora', 'efeito', 700, 6), ('e_chamas', 'efeito', 800, 7), ('e_asas', 'efeito', 900, 8),
+  ('n_onda', 'nome', 300, 1), ('n_escrito', 'nome', 300, 2), ('n_gelo', 'nome', 400, 3), ('n_ouro', 'nome', 500, 4), ('n_neon', 'nome', 500, 5), ('n_fogo', 'nome', 600, 6), ('n_arcoiris', 'nome', 700, 7);
 -- Um pack tem em `dados` o que traz.
 insert into privado.loja (id, tipo, preco, ordem, dados) values
   ('p_outono', 'pack', 1100, 1, '{"itens": ["m_outono", "t_brasa", "e_outono"]}'),
@@ -123,7 +124,7 @@ create function privado.usar_item(tipo_ text, item_ text) returns jsonb language
 declare eu uuid := auth.uid(); v jsonb; x jsonb;
 begin
   if eu is null then raise exception 'Entre na sua conta.' using errcode = 'P0001'; end if;
-  if tipo_ is null or tipo_ not in ('moldura', 'tema', 'efeito') then raise exception 'Este pedido não serve.' using errcode = 'P0001'; end if;
+  if tipo_ is null or tipo_ not in ('moldura', 'tema', 'efeito', 'nome') then raise exception 'Este pedido não serve.' using errcode = 'P0001'; end if;
   if item_ is not null and not exists (select 1 from privado.itens i join privado.loja l on l.id = i.item where i.usuario = eu and i.item = item_ and l.tipo = tipo_) then
     raise exception 'Isto ainda não é seu.' using errcode = 'P0001';
   end if;
@@ -140,7 +141,7 @@ alter table public.notificacoes add constraint notificacoes_tipo_check check (ti
 create function privado.criar_item(id_ text, tipo_ text, nome_ text, preco_ integer, dados_ jsonb, a_venda_ boolean, limite_ integer, ate_ timestamptz) returns void language plpgsql security definer set search_path to '' as $$
 begin
   if privado.nivel() < 3 then raise exception 'Só o Fundador cuida do Ninho.' using errcode = 'P0001'; end if;
-  if id_ is null or id_ !~ '^x_[a-z]{12}$' or dados_ is null or jsonb_typeof(dados_) <> 'object' or char_length(dados_::text) > 1000 or tipo_ not in ('moldura', 'tema', 'efeito', 'pack') then raise exception 'Este pedido não serve.' using errcode = 'P0001'; end if;
+  if id_ is null or id_ !~ '^x_[a-z]{12}$' or dados_ is null or jsonb_typeof(dados_) <> 'object' or char_length(dados_::text) > 1000 or tipo_ not in ('moldura', 'tema', 'efeito', 'nome', 'pack') then raise exception 'Este pedido não serve.' using errcode = 'P0001'; end if;
   if tipo_ = 'pack' and (jsonb_typeof(dados_ -> 'itens') is distinct from 'array' or jsonb_array_length(dados_ -> 'itens') not between 2 and 6
       or (select count(*) from privado.loja x where dados_ -> 'itens' ? x.id and x.tipo <> 'pack') <> jsonb_array_length(dados_ -> 'itens')) then raise exception 'Um pack junta de 2 a 6 itens.' using errcode = 'P0001'; end if;
   if char_length(btrim(coalesce(nome_, ''))) not between 2 and 24 then raise exception 'O nome tem de 2 a 24 letras.' using errcode = 'P0001'; end if;

@@ -16,6 +16,7 @@ import 'posts.dart';
 import 'privacidade.dart';
 import 'regras.dart';
 import 'tema.dart';
+import 'visual.dart';
 import 'topo.dart';
 
 /// Uma linha da lista de conversas. Um amigo com quem ainda nao falei tem [em] nulo.
@@ -159,7 +160,7 @@ class _ConversasTelaState extends State<ConversasTela> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Flexible(child: Text('@${c.usuario}', maxLines: 1, overflow: TextOverflow.ellipsis, style: forte.copyWith(fontSize: 16))),
+                Flexible(child: NomeDe(c.usuario, estilo: forte.copyWith(fontSize: 16))),
                 if (c.cargo != null) Padding(padding: const EdgeInsets.only(left: 6), child: Icone(Cargo.todos[c.cargo]?.icone ?? Ic.escudo, tamanho: 17, cor: Cargo.todos[c.cargo]?.cor)),
               ]),
               Text(c.resumo, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: nova ? FontWeight.w700 : FontWeight.w400, color: nova ? Cores.texto : Cores.texto2)),
@@ -562,7 +563,7 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
-                        Flexible(child: Text('@${widget.usuario}', maxLines: 1, overflow: TextOverflow.ellipsis, style: forte.copyWith(fontSize: 16))),
+                        Flexible(child: NomeDe(widget.usuario, estilo: forte.copyWith(fontSize: 16), mexe: true)),
                         if (_cargo != null) Padding(padding: const EdgeInsets.only(left: 8), child: EtiquetaCargo(_cargo!, toca: false)),
                       ]),
                       if (_naApp) Text(tr('Na app agora'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Cores.menta)),

@@ -96,7 +96,7 @@ class _Menu extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              CaixaLinhas(sobreCartao: true, [LinhaMenu(Ic.presente, tr('Ninho'), texto: tr('Molduras, temas e efeitos'), aoTocar: () => ir(abrirNinho))]),
+              CaixaLinhas(sobreCartao: true, [LinhaMenu(Ic.presente, tr('Ninho'), texto: tr('Molduras, temas, efeitos e nomes'), aoTocar: () => ir(abrirNinho))]),
               TituloCaixa(tr('O que é seu')),
               CaixaLinhas(sobreCartao: true, [
                 LinhaMenu(Ic.controle, tr('Jogos'), aoTocar: () => ir(meusJogos)),

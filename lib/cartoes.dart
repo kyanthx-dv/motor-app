@@ -12,6 +12,7 @@ import 'perfil.dart';
 import 'post.dart';
 import 'posts.dart';
 import 'tema.dart';
+import 'visual.dart';
 
 /// Pede para entrar antes de uma acao que precisa de conta. true = ja tem conta.
 bool comConta(BuildContext c, String para) {
@@ -145,7 +146,7 @@ class AutorPost extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Foto(p.autor, Posts.i.fotoDe(p.autor), tamanho: 44),
             const SizedBox(width: 12),
-            Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('@${p.autor}', overflow: TextOverflow.ellipsis, style: forte), Text(haQuanto(p.quando), style: TextStyle(fontSize: 14, color: Cores.texto2))])),
+            Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NomeDe(p.autor, estilo: forte), Text(haQuanto(p.quando), style: TextStyle(fontSize: 14, color: Cores.texto2))])),
           ]),
         ),
       );

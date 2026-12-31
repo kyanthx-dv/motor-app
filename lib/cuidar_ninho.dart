@@ -47,6 +47,7 @@ class _CuidarNinhoState extends State<CuidarNinho> {
             ('efeito', Ic.varinha, tr('Efeito de perfil'), tr('Coisas a cair, fundo animado ou asas')),
             ('moldura', Ic.elipse, tr('Moldura da foto'), tr('Um anel com enfeites à volta')),
             ('tema', Ic.paleta, tr('Tema de perfil'), tr('As cores do perfil')),
+            ('nome', Ic.letra, tr('Efeito de nome'), tr('O nome com fogo, brilho ou a aparecer')),
             ('pack', Ic.presente, tr('Pack'), tr('Vários itens juntos, mais baratos')),
           ])
             LinhaMenu_(ic, n, x, () => Navigator.pop(d, t)),
@@ -56,7 +57,7 @@ class _CuidarNinhoState extends State<CuidarNinho> {
   }
 
   String _estado(Item i) => [
-        tr(const {'pack': 'Pack', 'moldura': 'Moldura', 'tema': 'Tema', 'efeito': 'Efeito'}[i.tipo] ?? ''),
+        tr(const {'pack': 'Pack', 'moldura': 'Moldura', 'tema': 'Tema', 'efeito': 'Efeito', 'nome': 'Nome'}[i.tipo] ?? ''),
         i.vende ? tr('{0} plumas', [pontosBonitos(i.preco)]) : (i.aVenda ? tr('O prazo acabou') : tr('Fora da loja')),
         i.limite == null ? (i.tem == 1 ? tr('1 pessoa tem') : tr('{0} têm', [i.tem])) : tr('{0} de {1} vendidos', [i.tem, i.limite]),
       ].join(', ');
@@ -245,6 +246,7 @@ class _CriarItemState extends State<CriarItem> {
     'efeito' => {'modo': 'cai', 'forma': 'estrela', 'cena': 'aurora', 'cores': ['#FFC857', '#6BE8BB'], 'quantos': 14, 'veloz': 1.0, 'segundos': 0},
     'moldura' => {'anel': '#FFC857', 'forma': 'estrela', 'cores': ['#FFE6A6', '#FFC857'], 'quantos': 8, 'gira': true},
     'tema' => {'cima': '#27175A', 'baixo': '#0B0A22', 'cor': '#6BE8BB'},
+    'nome' => {'modo': 'brilho', 'cores': ['#FFC857', '#FF7BAC']},
     _ => {'itens': <String>[]},
   };
   bool _ocupado = false;
@@ -297,6 +299,13 @@ class _CriarItemState extends State<CriarItem> {
             TituloCaixa(tr('Quanto tempo')),
             Escolhas({'0': tr('Sempre'), for (final n in const [5, 8, 12]) '$n': tr('{0} segundos ao abrir', [n])}, '${_d['segundos']}', (v) => _por('segundos', int.parse(v))),
           ],
+        ];
+      case 'nome':
+        return [
+          TituloCaixa(tr('O que faz')),
+          Escolhas(nomes(NomeEnfeitado.modos), '${_d['modo']}', (v) => _por('modo', v)),
+          TituloCaixa(tr('Cores, até 5')),
+          _cores('cores', _paleta, varias: true),
         ];
       case 'moldura':
         return [
@@ -361,10 +370,10 @@ class _CriarItemState extends State<CriarItem> {
     // A previa fica sempre a vista, por cima dos campos.
     final previa = Container(
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 10),
-      child: Center(child: SizedBox(width: widget.tipo == 'moldura' ? null : 210, child: DesenhoItem(i, key: ValueKey('$_d'), outros: widget.itens, altura: widget.tipo == 'moldura' ? 190 : 230))),
+      child: Center(child: SizedBox(width: widget.tipo == 'moldura' ? null : 210, child: DesenhoItem(i, key: ValueKey('$_d'), outros: widget.itens, altura: widget.tipo == 'moldura' ? 190 : (widget.tipo == 'nome' ? 110 : 230)))),
     );
     return Pagina(
-      nome: tr(const {'pack': 'Novo pack', 'moldura': 'Nova moldura', 'tema': 'Novo tema', 'efeito': 'Novo efeito'}[widget.tipo]!),
+      nome: tr(const {'pack': 'Novo pack', 'moldura': 'Nova moldura', 'tema': 'Novo tema', 'efeito': 'Novo efeito', 'nome': 'Novo efeito de nome'}[widget.tipo]!),
       largura: 680,
       acao: Botao(tr('Criar'), altura: 42, ocupado: _ocupado, aoTocar: _pronto ? _criar : null),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

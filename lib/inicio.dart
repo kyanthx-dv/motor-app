@@ -16,6 +16,7 @@ import 'pecas.dart';
 import 'prefs.dart';
 import 'publicar.dart';
 import 'tema.dart';
+import 'visual.dart';
 import 'topo.dart';
 
 /// Inicio: so jogos. O que esta em alta ocupa o topo; sem nenhum jogo, fica a paisagem.
@@ -254,7 +255,7 @@ class _FilaAmigosState extends State<FilaAmigos> {
                                 if (n > 0) Positioned(right: -5, top: -4, child: Conta(n)),
                               ]),
                               const SizedBox(height: 6),
-                              Text(c.usuario, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: n > 0 ? FontWeight.w800 : FontWeight.w600)),
+                              NomeDe(c.usuario, texto: c.usuario, estilo: TextStyle(fontSize: 13.5, fontWeight: n > 0 ? FontWeight.w800 : FontWeight.w600)),
                             ]),
                           ),
                         ),

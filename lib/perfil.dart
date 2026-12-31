@@ -408,7 +408,7 @@ class _CorpoState extends State<_Corpo> {
     ]);
     final identidade = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Flexible(child: Text(nome.isEmpty ? '@${widget.usuario}' : nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(largo ? 34 : 26))),
+        Flexible(child: _visual.nome == null ? Text(nome.isEmpty ? '@${widget.usuario}' : nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(largo ? 34 : 26)) : NomeDe(widget.usuario, texto: nome.isEmpty ? null : nome, linhas: 2, mexe: true, efeito: _visual.nome, estilo: titulo(largo ? 34 : 26))),
         if (widget.usuario == contaVeyra) Padding(padding: const EdgeInsets.only(left: 8), child: Tooltip(message: tr('Conta oficial'), child: Icone(Ic.selo, tamanho: 22, cor: Cores.menta))),
       ]),
       Wrap(spacing: 9, crossAxisAlignment: WrapCrossAlignment.center, children: [

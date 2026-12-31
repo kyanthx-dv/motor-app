@@ -11,18 +11,20 @@ import 'tema.dart';
 
 // ------------------------------------------------------------------ o que cada pessoa usa
 class Visual {
-  const Visual({this.moldura, this.tema, this.efeito});
+  const Visual({this.moldura, this.tema, this.efeito, this.nome});
   Visual.de(Object? j)
       : moldura = j is Map ? j['moldura'] : null,
         tema = j is Map ? j['tema'] : null,
-        efeito = j is Map ? j['efeito'] : null;
+        efeito = j is Map ? j['efeito'] : null,
+        nome = j is Map ? j['nome'] : null;
 
   /// O id de um da casa, ou a receita (um mapa com `id`).
-  final Object? moldura, tema, efeito;
+  final Object? moldura, tema, efeito, nome;
+  static const tipos = ['moldura', 'tema', 'efeito', 'nome'];
   static const nenhum = Visual();
   static String? id(Object? x) => x is String ? x : (x is Map ? x['id'] as String? : null);
-  Visual com(String tipo, Object? x) => Visual(moldura: tipo == 'moldura' ? x : moldura, tema: tipo == 'tema' ? x : tema, efeito: tipo == 'efeito' ? x : efeito);
-  Object? operator [](String tipo) => switch (tipo) { 'moldura' => moldura, 'tema' => tema, _ => efeito };
+  Visual com(String tipo, Object? x) => Visual(moldura: tipo == 'moldura' ? x : moldura, tema: tipo == 'tema' ? x : tema, efeito: tipo == 'efeito' ? x : efeito, nome: tipo == 'nome' ? x : nome);
+  Object? operator [](String tipo) => switch (tipo) { 'moldura' => moldura, 'tema' => tema, 'nome' => nome, _ => efeito };
 }
 
 /// As molduras de quem aparece na app. Cada foto pede a sua; os pedidos do mesmo quadro vao juntos.
@@ -57,7 +59,7 @@ class Visuais extends ChangeNotifier {
       for (final u in l) {
         _de[u] = (Visual.de(r[u]), agora);
       }
-      if (l.any((u) => _de[u]!.$1.moldura != null)) notifyListeners();
+      if (l.any((u) => _de[u]!.$1.moldura != null || _de[u]!.$1.nome != null)) notifyListeners();
     } on ErroNuvem {
       _parado = DateTime.now();
     }
@@ -186,6 +188,26 @@ Color corDaMoldura(Object? m) => switch (m) {
       Map() => MolduraFeita.de(m)!.anel,
       _ => const Color(0xFFFFC857),
     };
+
+/// [modo]: brilho (a cor corre), neon (pulsa), escrito (letra a letra) ou onda (as letras balancam).
+class NomeEnfeitado {
+  const NomeEnfeitado(this.modo, this.cores);
+  final String modo;
+  final List<Color> cores;
+
+  static const daCasa = {
+    'n_onda': NomeEnfeitado('onda', [Color(0xFF6BE8BB), Color(0xFF6FD3FF)]),
+    'n_escrito': NomeEnfeitado('escrito', [Color(0xFFFFE6A6)]),
+    'n_gelo': NomeEnfeitado('brilho', [Color(0xFF8FE9FF), Color(0xFFFFFFFF), Color(0xFF6FB2FF)]),
+    'n_ouro': NomeEnfeitado('brilho', [Color(0xFFFFC857), Color(0xFFFFF3CF), Color(0xFFE79A2B)]),
+    'n_neon': NomeEnfeitado('neon', [Color(0xFFFF7BE5), Color(0xFF8FE9FF)]),
+    'n_fogo': NomeEnfeitado('fogo', [Color(0xFFFFE27A), Color(0xFFFF9A3D), Color(0xFFFF4B2B)]),
+    'n_arcoiris': NomeEnfeitado('brilho', [Color(0xFFFF6B6B), Color(0xFFFFC857), Color(0xFF6BE8BB), Color(0xFF6FB2FF), Color(0xFFC79BFF)]),
+  };
+  static const modos = {'brilho': 'Brilho', 'neon': 'Neon', 'fogo': 'Fogo', 'escrito': 'Escrito', 'onda': 'Onda'};
+
+  static NomeEnfeitado? de(Object? x) => x is String ? daCasa[x] : (x is! Map ? null : NomeEnfeitado(modos.containsKey(x['modo']) ? x['modo'] as String : 'brilho', _cores(x['cores'], const [Color(0xFF6BE8BB)])));
+}
 
 // ------------------------------------------------------------------ formas
 const _tau = math.pi * 2;
@@ -788,4 +810,149 @@ class _PintaAsas extends CustomPainter {
 
   @override
   bool shouldRepaint(_PintaAsas o) => o.cores != cores;
+}
+
+// ------------------------------------------------------------------ nome
+/// O nome de alguem, com o efeito que a pessoa usa. [mexe]: so onde ha um nome grande; nas listas a cor fica parada.
+class NomeDe extends StatelessWidget {
+  const NomeDe(this.usuario, {super.key, this.texto, required this.estilo, this.mexe = false, this.linhas = 1, this.efeito});
+  final String usuario;
+
+  /// Em vez do @.
+  final String? texto;
+  final TextStyle estilo;
+  final bool mexe;
+  final int linhas;
+
+  /// Um efeito para experimentar.
+  final Object? efeito;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = texto ?? '@$usuario';
+    if (efeito != null) return _com(NomeEnfeitado.de(efeito), t);
+    return ListenableBuilder(listenable: Visuais.i, builder: (_, __) => _com(NomeEnfeitado.de(Visuais.i.de(usuario)?.nome), t));
+  }
+
+  Widget _com(NomeEnfeitado? n, String t) => n == null ? Text(t, maxLines: linhas, overflow: TextOverflow.ellipsis, style: estilo) : _NomeVivo(n, t, estilo, linhas, mexe);
+}
+
+class _NomeVivo extends StatefulWidget {
+  const _NomeVivo(this.n, this.texto, this.estilo, this.linhas, this.mexe);
+  final NomeEnfeitado n;
+  final String texto;
+  final TextStyle estilo;
+  final int linhas;
+  final bool mexe;
+
+  @override
+  State<_NomeVivo> createState() => _NomeVivoState();
+}
+
+class _NomeVivoState extends State<_NomeVivo> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(seconds: 4));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _acertar();
+  }
+
+  @override
+  void didUpdateWidget(_NomeVivo a) {
+    super.didUpdateWidget(a);
+    if (a.n != widget.n || a.mexe != widget.mexe) _acertar();
+  }
+
+  bool get _vivo => widget.mexe && !semMovimento(context);
+  void _acertar() {
+    if (_vivo) {
+      if (!_c.isAnimating) _c.repeat();
+    } else {
+      _c.stop();
+      _c.value = 0.3;
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  // Sobre fundo claro as cores escurecem, para o nome se ler.
+  static Color _le(Color c) => Cores.claro ? Color.lerp(c, Colors.black, 0.48)! : c;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.n, cores = [for (final c in n.cores) _le(c)];
+    final volta = [...cores, cores.first];
+    Text letras(String t, TextStyle e) => Text(t, maxLines: widget.linhas, overflow: TextOverflow.ellipsis, style: e);
+    return Semantics(
+      label: widget.texto,
+      excludeSemantics: true,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, __) {
+          final t = _c.value;
+          switch (n.modo) {
+            case 'neon':
+              final v = .55 + .45 * math.sin(t * _tau);
+              return letras(widget.texto, widget.estilo.copyWith(color: cores.first, shadows: Cores.claro ? null : [Shadow(color: n.cores.last.withValues(alpha: .9 * v), blurRadius: 12), Shadow(color: n.cores.first.withValues(alpha: .7 * v), blurRadius: 5)]));
+            case 'escrito':
+              // Escreve no primeiro terco, fica, e volta ao comeco. O espaco do nome inteiro nunca muda.
+              final letra = widget.texto.characters.toList(), k = !_vivo ? letra.length : (t / .35 * letra.length).ceil().clamp(1, letra.length), cor = widget.estilo.copyWith(color: cores.first);
+              return Text.rich(TextSpan(children: [TextSpan(text: letra.take(k).join()), TextSpan(text: letra.skip(k).join(), style: const TextStyle(color: Colors.transparent))]), maxLines: widget.linhas, overflow: TextOverflow.ellipsis, style: cor);
+            case 'onda' when _vivo:
+              final letra = widget.texto.characters.toList();
+              return FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  for (final (i, l) in letra.indexed) Transform.translate(offset: Offset(0, 3 * math.sin(_tau * (t * 2 - i / 9))), child: Text(l, style: widget.estilo.copyWith(color: Color.lerp(cores.first, cores.last, (math.sin(_tau * (t - i / 14)) + 1) / 2)))),
+                ]),
+              );
+            default:
+              final fogo = n.modo == 'fogo';
+              return ShaderMask(
+                blendMode: BlendMode.srcIn,
+                shaderCallback: (r) => fogo
+                    ? LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: cores, stops: cores.length == 3 ? [0, .42 + .2 * math.sin(t * _tau * 2), 1] : null).createShader(r)
+                    : LinearGradient(colors: volta, tileMode: TileMode.repeated, transform: _Desliza(t)).createShader(r),
+                child: Stack(clipBehavior: Clip.none, children: [
+                  letras(widget.texto, widget.estilo.copyWith(color: Colors.white)),
+                  if (fogo && _vivo) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _Fagulhas(t)))),
+                ]),
+              );
+          }
+        },
+      ),
+    );
+  }
+}
+
+class _Desliza extends GradientTransform {
+  const _Desliza(this.t);
+  final double t;
+
+  @override
+  Matrix4? transform(Rect r, {TextDirection? textDirection}) => Matrix4.translationValues(r.width * t, 0, 0);
+}
+
+/// As fagulhas que sobem das letras.
+class _Fagulhas extends CustomPainter {
+  const _Fagulhas(this.t);
+  final double t;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final n = (s.width / 12).round().clamp(4, 18);
+    for (var i = 0; i < n; i++) {
+      final a = _acaso(i), x = t * 2 + a, p = x - x.floorToDouble();
+      c.drawCircle(Offset((i + a) / n * s.width + 3 * math.sin(p * 9 + i), s.height * .5 - p * s.height * .62), 1.7 * (1 - p), Paint()..color = Colors.white.withValues(alpha: 1 - p));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Fagulhas o) => o.t != t;
 }

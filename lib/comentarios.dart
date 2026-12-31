@@ -8,6 +8,7 @@ import 'pecas.dart';
 import 'posts.dart';
 import 'privacidade.dart';
 import 'tema.dart';
+import 'visual.dart';
 
 class _Comentario {
   _Comentario(this.id, this.autor, this.texto, this.quando, {this.meu = false});
@@ -121,7 +122,8 @@ class _ComentariosState extends State<Comentarios> {
           const SizedBox(width: 11),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text.rich(TextSpan(text: '@${c.autor}  ', style: forte, children: [
+              Text.rich(TextSpan(style: forte, children: [
+                WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 8), child: NomeDe(c.autor, estilo: DefaultTextStyle.of(context).style.merge(forte)))),
                 if (c.autor == widget.p.autor)
                   WidgetSpan(
                     alignment: PlaceholderAlignment.middle,
