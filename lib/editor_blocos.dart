@@ -716,7 +716,7 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
                 if (t != null) _juntar(_novo(t));
               }),
               Expanded(
-                child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(vertical: 6), children: [
+                child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: SizedBox(height: 42, child: Row(children: [
                   for (final c in cats)
                     Semantics(
                       selected: c == _cat,
@@ -736,7 +736,7 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
                         ),
                       ),
                     ),
-                ]),
+                ]))),
               ),
               BotaoIcone(Ic.pontos, tr('Opções dos blocos'), aoTocar: () async {
                 await folhaOpcoesDosBlocos(context, r);

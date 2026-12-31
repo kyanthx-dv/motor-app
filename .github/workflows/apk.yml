@@ -65,6 +65,7 @@ jobs:
           # Os jogos feitos no editor, para os abrir no motor fora daqui.
           for f in "$JOGOS"/*.motor; do echo "JOGO $(basename "$f" .motor) $(base64 -w0 "$f")"; done
       - name: Fotos das telas
+        if: ${{ !cancelled() }}
         # As linhas IMG deixam ver as fotos pelo registro, sem baixar o artefato (como no motor-editor).
         run: |
           mkdir -p fotos && FOTOS="$PWD/fotos" flutter test test/fotos_test.dart

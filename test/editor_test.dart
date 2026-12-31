@@ -315,6 +315,8 @@ void main() {
       }
 
       // Tocar junta no fim.
+      await t.ensureVisible(gaveta('controle'));
+      await passar(t, 2);
       await t.tap(gaveta('controle'));
       await passar(t, 3);
       expect(corpo(), ['controle']);
@@ -418,7 +420,8 @@ void main() {
     // Uma copia usa os mesmos blocos ate se separar.
     m.duplicar(a);
     final copia = m.sel!, r2 = Roteiro(m, copia);
-    expect((r2.arquivo, r2.iguais), (r.arquivo, [a]));
+    expect(r2.arquivo, r.arquivo);
+    expect(r2.iguais, [a]);
     r2.separar();
     expect(r2.iguais, isEmpty);
     expect(r2.arquivo, isNot(r.arquivo));
