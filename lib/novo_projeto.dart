@@ -185,14 +185,11 @@ class OsProjetos extends StatelessWidget {
       return;
     }
     final c = TextEditingController(text: p.nome);
-    final n = await folha<String>(context, tr('Nome do jogo'), (d) => Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(d).bottom),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final n = await folha<String>(context, tr('Nome do jogo'), (d) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             TextField(controller: c, autofocus: true, maxLength: 40, onSubmitted: (t) => Navigator.pop(d, t)),
             const SizedBox(height: 8),
             Botao(tr('Guardar'), aoTocar: () => Navigator.pop(d, c.text)),
-          ]),
-        ));
+          ]));
     if (n != null) Projetos.i.mudou(p, nome: n);
   }
 

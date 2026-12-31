@@ -5,12 +5,12 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show Offset, Rect, Size;
 import 'package:flutter/services.dart';
 
 import 'nucleo/ui_modelo.dart' show imagemPronta;
 import 'nucleo/camadas.dart';
 import 'nucleo/ffi.dart';
-import 'nucleo/camadas.dart' show imagemDaCamada;
 import 'nucleo/hitbox.dart';
 import 'nucleo/mapa.dart';
 import 'nucleo/modelos_projeto.dart';
@@ -21,6 +21,15 @@ import 'projetos.dart';
 import 'registro.dart';
 
 typedef Json = Map<String, dynamic>;
+
+/// O que o gerenciador mostra de cada cena.
+class InfoCena {
+  InfoCena(this.nome, this.primeira, this.aberta, this.mapa, this.cor);
+  final String nome;
+  final bool primeira, aberta;
+  final Size mapa;
+  final List<int>? cor;
+}
 
 /// O projeto aberto no editor do celular: o que o nucleo diz da cena, o que esta escolhido e as acoes de tocar.
 /// As regras (o que e valido, desfazer, gravar) sao do nucleo Rust, o mesmo do PC.
@@ -33,6 +42,7 @@ class Mesa extends ChangeNotifier {
       rethrow;
     }
     ler();
+    _prenderComandos();
   }
 
   final Projeto projeto;
@@ -69,6 +79,209 @@ class Mesa extends ChangeNotifier {
   Rect? caixa(int? id) => switch (indice(id)) { final int i => Rect.fromLTWH(quadro.x(i), quadro.y(i), quadro.w(i), quadro.h(i)), _ => null };
   String nomeDe(int id) => switch (indice(id)) { final int i when i < nomes.length && nomes[i].isNotEmpty => nomes[i], _ => 'objeto $id' };
   Json? comp(int id, String c) => comps[id]?[c] is Map ? Json.from(comps[id]![c] as Map) : null;
+  // ------------------------------------------------------------ o mapa e a camera
+  /// O maior mapa que se faz no celular: dez telas para cada lado. Um maior, vindo do PC, abre na mesma.
+  static const mapaMax = Size(8000, 4500);
+
+  Json? get _camera => estado['camera'] is Map ? Json.from(estado['camera'] as Map) : null;
+
+  /// O tamanho do mapa: o que a camera deixa ver, ou a propria tela.
+  Size get mapa => _mapaDe(estado, telaW, telaH);
+  static Size _mapaDe(Json e, double w, double h) {
+    double n(Object? x, double d) => x is num ? x.toDouble() : d;
+    final l = e['camera'] is Map ? (e['camera'] as Map)['limites'] : null;
+    return l is Map ? Size(max(w, n(l['x1'], w)), max(h, n(l['y1'], h))) : Size(w, h);
+  }
+
+  bool get cameraSegue => _camera?['seguir'] != null;
+
+  void _porMapa(Size s) {
+    final w = s.width.clamp(telaW, max(mapaMax.width, mapa.width)).round(), h = s.height.clamp(telaH, max(mapaMax.height, mapa.height)).round();
+    ed.definirEstado(
+        'camera',
+        jsonEncode({
+          'x': telaW / 2, 'y': telaH / 2, 'zoom': 1, 'suavizar': 6, //
+          'seguir': 'jogador',
+          ...?_camera,
+          'modo': 'restrito',
+          'limites': {'x0': 0, 'y0': 0, 'x1': w, 'y1': h},
+        }));
+  }
+
+  /// Um mapa maior que a tela liga a camera sozinho.
+  void tamanhoDoMapa(Size s) => fazer(() => _porMapa(s));
+
+  void seguirJogador(bool sim) => fazer(() {
+        final c = {'x': telaW / 2, 'y': telaH / 2, 'zoom': 1, ...?_camera}..remove('seguir');
+        if (sim) c.addAll({'seguir': 'jogador', 'suavizar': 6});
+        ed.definirEstado('camera', jsonEncode(c));
+      });
+
+  /// Puxar a borda do mapa com o dedo.
+  void puxarBorda(bool direita, Offset mundo) {
+    try {
+      double p(double v) => (v / 50).round() * 50.0;
+      _porMapa(direita ? Size(p(mundo.dx), mapa.height) : Size(mapa.width, p(mundo.dy)));
+      final e = _json(ed.estadoJson());
+      estado = e is Map ? Json.from(e) : {};
+      notifyListeners();
+    } on ErroEditor catch (e) {
+      aoFalhar?.call(e.mensagem);
+    }
+  }
+
+  void comecarBorda() => ed.iniciarHistorico();
+  void acabarBorda() {
+    ed.concluirHistorico();
+    ler();
+    _guardarLogo();
+  }
+
+  // ------------------------------------------------------------ o fundo
+  static bool _tapa(Object? i, double w, double h) {
+    double n(Object? x) => x is num ? x.toDouble() : 0;
+    return i is Map && i['forma'] == null && n(i['x']) <= 0 && n(i['y']) <= 0 && n(i['x']) + n(i['w']) >= w && n(i['y']) + n(i['h']) >= h;
+  }
+
+  static List<int>? _corDe(Json e, double w, double h) {
+    if (e['camadas'] case final List l) {
+      for (final c in l) {
+        if (c is! Map || c['itens'] is! List) continue;
+        for (final i in c['itens'] as List) {
+          if (_tapa(i, w, h) && (i as Map)['cor'] is List) return [for (final x in i['cor'] as List) (x as num).round()];
+        }
+      }
+    }
+    return null;
+  }
+
+  List<int>? get corDoFundo => _corDe(estado, telaW, telaH);
+  String? get imagemDoFundo => lerCamadas(estado['camadas']).map(imagemDaCamada).nonNulls.firstOrNull;
+
+  /// A camada do fundo: a que ja tem uma cor que tapa tudo, ou uma nova por tras das outras.
+  void _noFundo(void Function(Map<String, dynamic>) f) => fazer(() {
+        final l = lerCamadas(estado['camadas']);
+        var i = l.indexWhere((c) => corDaCamada(c) != null || imagemDaCamada(c) != null || ((c['itens'] as List?)?.any((x) => _tapa(x, telaW, telaH)) ?? false));
+        if (i < 0) {
+          l.insert(0, {'id': nomeLivre('fundo', [for (final c in l) '${c['id']}']), 'fator': 0});
+          i = 0;
+        }
+        f(l[i]);
+        ed.definirEstado('camadas', l.isEmpty ? '' : jsonEncode(l));
+      });
+
+  void porCorDoFundo(List<int> cor) => _noFundo((c) {
+        (c['itens'] as List?)?.removeWhere((i) => _tapa(i, telaW, telaH));
+        porCorNaCamada(c, cor);
+      });
+
+  Future<void> porImagemDoFundo(File? png) async {
+    if (png == null) return _noFundo((c) => porImagemNaCamada(c, null));
+    final img = (await (await ui.instantiateImageCodec(await png.readAsBytes())).getNextFrame()).image;
+    final w = img.width.toDouble(), h = img.height.toDouble();
+    img.dispose();
+    _noFundo((c) {
+      final a = ed.importarAsset(png.path);
+      c['fator'] = 0; // parada atras de tudo: cobre a tela em qualquer aparelho
+      porImagemNaCamada(c, a, largura: w, altura: h, telaW: telaW, telaH: telaH);
+    });
+  }
+
+  // ------------------------------------------------------------ cenas
+  String get cena => ed.cenaAtual;
+  File _arquivoDaCena(String n) => File('${projeto.raiz}/cenas/$n.json');
+  File miniatura(String n) => File('${projeto.pasta}/miniaturas/$n.png');
+
+  List<InfoCena> get cenas => [
+        for (final c in ed.cenas())
+          () {
+            Json e = {};
+            if (c.nome == cena) {
+              e = estado;
+            } else {
+              final j = _json(_arquivoDaCena(c.nome).readAsStringSync());
+              if (j is Map && j['estado'] is Map) e = Json.from(j['estado'] as Map);
+            }
+            return InfoCena(c.nome, c.inicial, c.aberta, _mapaDe(e, telaW, telaH), _corDe(e, telaW, telaH));
+          }(),
+      ];
+
+  /// Guarda a cena aberta e a fotografia dela antes de mexer nas outras.
+  Future<bool> _naCena(void Function() f) async {
+    guardar();
+    await fotografar();
+    if (_fechada) return false;
+    var deu = true;
+    try {
+      f();
+    } on ErroEditor catch (e) {
+      deu = false;
+      aoFalhar?.call(e.mensagem);
+    } on FileSystemException catch (e) {
+      deu = false;
+      Registro.erro('Cena: $e');
+      aoFalhar?.call('Não deu para mexer nesta cena.');
+    }
+    ler();
+    Projetos.i.mudou(projeto);
+    return deu;
+  }
+
+  Future<bool> abrirCena(String n) => n == cena ? Future.value(true) : _naCena(() {
+        sel = null;
+        ed.cenaAbrir(n);
+      });
+
+  /// Uma cena nova joga-se da mesma maneira que a de onde se veio.
+  Future<bool> criarCena(String n) {
+    final antes = estado;
+    return _naCena(() {
+      sel = null;
+      ed.cenaCriar(n);
+      for (final k in const ['tipo', 'gravidade', 'filtro_imagem', 'ordenar_por_y', 'camera', 'interface']) {
+        if (antes[k] != null) ed.definirEstado(k, jsonEncode(antes[k]));
+      }
+      ed.salvar();
+    });
+  }
+
+  Future<bool> duplicarCena(String n) => _naCena(() {
+        final novo = nomeLivre(n, [for (final c in ed.cenas()) c.nome]);
+        _arquivoDaCena(n).copySync(_arquivoDaCena(novo).path);
+        if (miniatura(n).existsSync()) miniatura(n).copySync(miniatura(novo).path);
+      });
+
+  Future<bool> renomearCena(String n, String novo) => _naCena(() {
+        ed.cenaRenomear(n, novo);
+        if (miniatura(n).existsSync()) miniatura(n).renameSync(miniatura(novo).path);
+      });
+
+  Future<bool> apagarCena(String n) => _naCena(() {
+        ed.cenaExcluir(n);
+        if (miniatura(n).existsSync()) miniatura(n).deleteSync();
+      });
+
+  Future<bool> comecarPor(String n) => _naCena(() => ed.cenaDefinirInicial(n));
+
+  /// Projetos de antes: um botao a direita ficava a meio da tela nos celulares compridos.
+  void _prenderComandos() {
+    final ui = estado['interface'];
+    if (ui is! List) return;
+    var mudou = false;
+    final novo = [
+      for (final e in ui)
+        if (e is Map && e['so_em'] == 'celular' && e['ancora'] == null && e['x'] is num && e['y'] is num && e['w'] is num && e['h'] is num && (e['y'] as num) > telaH / 2)
+          () {
+            mudou = true;
+            final dir = (e['x'] as num) + (e['w'] as num) / 2 > telaW / 2;
+            return {...e, 'ancora': dir ? 'base_dir' : 'base_esq', if (dir) 'x': (e['x'] as num) + (e['w'] as num) - telaW, 'y': (e['y'] as num) + (e['h'] as num) - telaH};
+          }()
+        else
+          e,
+    ];
+    if (mudou) mudarEstado('interface', novo);
+  }
+
   bool get plataforma => estado['tipo'] == 'plataforma';
 
   static Object? _json(String t) {
@@ -172,8 +385,8 @@ class Mesa extends ChangeNotifier {
       quadro: quadro,
       sel: null,
       vp: vista,
-      telaW: telaW,
-      telaH: telaH,
+      telaW: mapa.width,
+      telaH: mapa.height,
       previa: jogo,
       rotulo: false,
       sprites: sprites,
@@ -390,9 +603,9 @@ class Mesa extends ChangeNotifier {
   void _comandos(int id) {
     final ui = [...?(estado['interface'] as List?)];
     bool tem(String k, String v) => ui.any((x) => x is Map && x[k] == v);
-    if (!tem('tipo', 'joystick')) ui.add({'id': 'joystick', 'tipo': 'joystick', 'x': 30, 'y': telaH - 150, 'w': 120, 'h': 120, 'mover': true, 'so_em': 'celular'});
+    if (!tem('tipo', 'joystick')) ui.add({'id': 'joystick', 'tipo': 'joystick', 'ancora': 'base_esq', 'x': 30, 'y': -30, 'w': 120, 'h': 120, 'mover': true, 'so_em': 'celular'});
     if (plataforma) {
-      if (!tem('id', 'pular')) ui.add({'id': 'pular', 'tipo': 'botao', 'texto': 'Pular', 'x': telaW - 114, 'y': telaH - 90, 'w': 84, 'h': 60, 'fonte': 'motor/padrao.ttf', 'so_em': 'celular'});
+      if (!tem('id', 'pular')) ui.add({'id': 'pular', 'tipo': 'botao', 'texto': 'Pular', 'ancora': 'base_dir', 'x': -30, 'y': -30, 'w': 84, 'h': 60, 'fonte': 'motor/padrao.ttf', 'so_em': 'celular'});
       const script = 'scripts/jogador.luau';
       if (!File('${projeto.raiz}/assets/$script').existsSync()) {
         final m = modelosDeProjeto.firstWhere((m) => m.id == 'plataforma');
@@ -445,17 +658,24 @@ class Mesa extends ChangeNotifier {
     ed.exportar(d.path);
   }
 
-  /// Uma fotografia do mapa com o fundo, para a lista de projetos.
+  /// Uma fotografia do jogo a volta do jogador, com o fundo: a da cena e, se for a primeira, a do projeto.
   Future<void> fotografar() async {
     try {
       const w = 480;
       final z = w / telaW, h = (telaH * z).round();
       final g = ui.PictureRecorder();
-      pintor(VistaViewport(zoom: z), jogo: true).paint(ui.Canvas(g), ui.Size(w.toDouble(), h.toDouble()));
+      final j = nomes.indexOf('jogador'), c = j < 0 || j >= quadro.n ? Offset.zero : Offset(quadro.x(j), quadro.y(j));
+      final pan = Offset((c.dx - telaW / 2).clamp(0, mapa.width - telaW), (c.dy - telaH / 2).clamp(0, mapa.height - telaH)) * -z;
+      final n = cena, primeira = n == ed.projetoTexto(2);
+      pintor(VistaViewport(zoom: z, pan: pan), jogo: true).paint(ui.Canvas(g), Size(w.toDouble(), h.toDouble()));
       final img = await g.endRecording().toImage(w, h);
       final b = await img.toByteData(format: ui.ImageByteFormat.png);
       img.dispose();
-      if (b != null) await projeto.capa.writeAsBytes(b.buffer.asUint8List());
+      if (b == null) return;
+      final f = miniatura(n);
+      await f.parent.create(recursive: true);
+      await f.writeAsBytes(b.buffer.asUint8List());
+      if (primeira || !projeto.capa.existsSync()) await f.copy(projeto.capa.path);
     } catch (e) {
       Registro.erro('Capa do projeto: $e');
     }

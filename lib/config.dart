@@ -21,7 +21,7 @@ import 'registro.dart';
 import 'regras.dart';
 import 'tema.dart';
 
-const versaoApp = '0.9.0';
+const versaoApp = '0.9.1';
 
 /// As paginas oficiais da Veyra. O convite do Discord nao expira; se for apagado la, muda-se aqui.
 const discordVeyra = 'https://discord.gg/rZAhG6cr5K';

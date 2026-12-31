@@ -194,37 +194,86 @@ class _Cena extends StatelessWidget {
   const _Cena(this.m);
   final Mesa m;
 
+  Future<void> _imagem(BuildContext context, Future<ImagemEscolhida?> Function(BuildContext) de) async {
+    final i = await de(context);
+    if (i != null) await m.porImagemDoFundo(i.png);
+  }
+
+  Widget _tit(String t) => Padding(padding: const EdgeInsets.only(top: 20, bottom: 10), child: Text(t, style: forte.copyWith(fontSize: 16)));
+
+  /// Quantas telas de largo tem o mapa.
+  Widget _telas(int n) {
+    final sim = m.mapa.width.round() == (m.telaW * n).round();
+    return Expanded(
+      child: Semantics(
+        selected: sim,
+        child: Toque(
+          aoTocar: () => m.tamanhoDoMapa(Size(m.telaW * n, m.mapa.height)),
+          child: Container(height: 44, alignment: Alignment.center, decoration: BoxDecoration(color: sim ? Cores.mentaFundo : Cores.cartao2, borderRadius: BorderRadius.circular(12), border: Border.all(width: 2, color: sim ? Cores.menta : Colors.transparent)), child: Text(n == 1 ? tr('1 tela') : tr('{0} telas', [n]), style: forte)),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: m,
         builder: (context, _) {
           final g = m.estado['gravidade'], gy = g is Map && g['y'] is num ? (g['y'] as num).toDouble() : 0.0;
-          final lados = m.plataforma;
+          final lados = m.plataforma, s = m.mapa, imagem = m.imagemDoFundo;
+          final maxW = s.width > Mesa.mapaMax.width ? s.width : Mesa.mapaMax.width, maxH = s.height > Mesa.mapaMax.height ? s.height : Mesa.mapaMax.height;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(tr('Como se joga'), style: forte),
+            Text(tr('Tamanho do mapa'), style: forte.copyWith(fontSize: 16)),
             const SizedBox(height: 10),
-            IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Expanded(child: _Escolha(tr('Visto de cima'), tr('Anda para todos os lados'), !lados, () => m.fazer(() => m.ed
-                ..definirEstado('tipo', '"rpg"')
-                ..definirEstado('gravidade', '')))),
+            Row(children: [_telas(1), const SizedBox(width: 9), _telas(2), const SizedBox(width: 9), _telas(5)]),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: CampoNumero(tr('Largura'), s.width, (v) => m.tamanhoDoMapa(Size(v, s.height)), min: m.telaW, max: maxW)),
               const SizedBox(width: 10),
-              Expanded(child: _Escolha(tr('De lado'), tr('Cai e pula'), lados, () => m.fazer(() => m.ed
-                ..definirEstado('tipo', '"plataforma"')
-                ..definirEstado('gravidade', '{"x": 0, "y": 1000}')))),
-            ])),
-            if (lados) ...[const SizedBox(height: 14), CampoNumero(tr('Gravidade'), gy, (v) => m.mudarEstado('gravidade', {'x': 0, 'y': v}), min: 0, max: 5000)],
+              Expanded(child: CampoNumero(tr('Altura'), s.height, (v) => m.tamanhoDoMapa(Size(s.width, v)), min: m.telaH, max: maxH)),
+            ]),
             const SizedBox(height: 8),
-            _Liga(tr('Mostrar o fundo enquanto edito'), m.verFundo, (v) {
+            Text(tr('A tela tem {0} × {1}. O máximo é {2} × {3}.', [m.telaW.round(), m.telaH.round(), maxW.round(), maxH.round()]), style: apagado.copyWith(fontSize: 13.5)),
+            _Liga(tr('A câmera segue o jogador'), m.cameraSegue, m.seguirJogador),
+            _tit(tr('Fundo')),
+            FilaDeCores(m.corDoFundo, m.porCorDoFundo, cores: _coresDeFundo),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(child: Botao(tr('Meus desenhos'), icone: Ic.lapis, principal: false, compacto: true, aoTocar: () => _imagem(context, deDesenho))),
+              const SizedBox(width: 10),
+              Expanded(child: Botao(tr('Galeria'), icone: Ic.imagem, principal: false, compacto: true, aoTocar: () => _imagem(context, daGaleria))),
+            ]),
+            if (imagem != null) TextButton(onPressed: () => m.porImagemDoFundo(null), child: Text(tr('Tirar a imagem do fundo'))),
+            _tit(tr('Como se joga')),
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: _Escolha(tr('Visto de cima'), tr('Anda para todos os lados'), !lados, () => m.fazer(() => m.ed
+                  ..definirEstado('tipo', '"rpg"')
+                  ..definirEstado('gravidade', '')))),
+                const SizedBox(width: 10),
+                Expanded(child: _Escolha(tr('De lado'), tr('Cai e pula'), lados, () => m.fazer(() => m.ed
+                  ..definirEstado('tipo', '"plataforma"')
+                  ..definirEstado('gravidade', '{"x": 0, "y": 1000}')))),
+              ]),
+            ),
+            if (lados) ...[const SizedBox(height: 10), CampoNumero(tr('Gravidade'), gy, (v) => m.mudarEstado('gravidade', {'x': 0, 'y': v}), min: 0, max: 5000)],
+            const SizedBox(height: 6),
+            _Liga(tr('Cena escura'), m.estado['luz'] is Map, (v) => m.mudarEstado('luz', v ? {'escuro': 0.85} : null), texto: tr('Só se vê onde há luz')),
+            _tit(tr('Enquanto edito')),
+            _Liga(tr('Mostrar o fundo'), m.verFundo, (v) {
               m.verFundo = v;
               m.escolher(m.sel);
             }),
-            _Liga(tr('Cena escura'), m.estado['luz'] is Map, (v) => m.mudarEstado('luz', v ? {'escuro': 0.85} : null), texto: tr('Só se vê onde há luz')),
-            const SizedBox(height: 6),
-            Text(tr('A tela do jogo tem {0} × {1}.', [m.telaW.round(), m.telaH.round()]), style: apagado),
+            _Liga(tr('Prender à grade'), m.ima, (v) {
+              m.ima = v;
+              m.escolher(m.sel);
+            }),
           ]);
         },
       );
 }
+
+const _coresDeFundo = [0x70ACD6, 0xA9D8F5, 0xF6C9A8, 0xC95B6B, 0x5B3F78, 0x16213F, 0x0B0F1A, 0x568054, 0x2F5E38, 0xD8B56A, 0x8A6A4A, 0x5C6276, 0x2B2D31, 0xE3E8EF, 0xE58BC0, 0x2F7F86];
 
 class _Escolha extends StatelessWidget {
   const _Escolha(this.nome, this.texto, this.sim, this.f);
@@ -342,6 +391,31 @@ class _CampoNumeroState extends State<CampoNumero> {
 // ------------------------------------------------------------ ajustes do objeto
 const _coresProntas = [0xFFFFFF, 0xC9CED6, 0x7B8290, 0x2B2F36, 0xE05C50, 0xF2913D, 0xFFD640, 0x6BC46D, 0x3AA981, 0x57B3F5, 0x3B6FD4, 0x8E4EC6, 0xE58BC0, 0xA9815A, 0x5C4632, 0xFFDCA0];
 
+/// Cores para tocar; a escolhida tem moldura.
+class FilaDeCores extends StatelessWidget {
+  const FilaDeCores(this.atual, this.aoEscolher, {super.key, this.cores = _coresProntas});
+  final List<Object?>? atual;
+  final void Function(List<int>) aoEscolher;
+  final List<int> cores;
+
+  @override
+  Widget build(BuildContext context) {
+    int n(Object? x) => x is num ? x.round() : 0;
+    final l = atual, a = l == null || l.length < 3 ? -1 : n(l[0]) << 16 | n(l[1]) << 8 | n(l[2]);
+    return Wrap(spacing: 9, runSpacing: 9, children: [
+      for (final (i, c) in cores.indexed)
+        Semantics(
+          selected: a == c,
+          child: Toque(
+            aoTocar: () => aoEscolher([c >> 16, c >> 8 & 255, c & 255]),
+            nome: tr('Cor {0}', [i + 1]),
+            child: Container(width: 44, height: 44, decoration: BoxDecoration(color: Color(0xFF000000 | c), borderRadius: BorderRadius.circular(12), border: Border.all(width: a == c ? 3 : 1, color: a == c ? Cores.menta : Cores.linha))),
+          ),
+        ),
+    ]);
+  }
+}
+
 class PainelAjustes extends StatefulWidget {
   const PainelAjustes(this.m, {super.key, required this.aoFechar});
   final Mesa m;
@@ -371,7 +445,6 @@ class _PainelAjustesState extends State<PainelAjustes> {
           TextField(controller: c, autofocus: true, maxLength: 40, onSubmitted: (t) => Navigator.pop(d, t)),
           const SizedBox(height: 8),
           Botao(tr('Guardar'), aoTocar: () => Navigator.pop(d, c.text)),
-          SizedBox(height: MediaQuery.viewInsetsOf(d).bottom),
         ]));
     if (n != null && n.trim().isNotEmpty) m.fazer(() => m.ed.nome(x, n.trim()));
   }
@@ -391,21 +464,7 @@ class _PainelAjustesState extends State<PainelAjustes> {
     ];
   }
 
-  Widget _cores(List<Object?>? atual, void Function(List<int>) f) {
-    final a = atual == null || atual.length < 3 ? -1 : _n(atual[0]).round() << 16 | _n(atual[1]).round() << 8 | _n(atual[2]).round();
-    return Wrap(spacing: 9, runSpacing: 9, children: [
-      for (final (i, c) in _coresProntas.indexed)
-        Semantics(
-          selected: a == c,
-          child: Toque(
-            aoTocar: () => f([c >> 16, c >> 8 & 255, c & 255]),
-            raio: 12,
-            nome: tr('Cor {0}', [i + 1]),
-            child: Container(width: 44, height: 44, decoration: BoxDecoration(color: Color(0xFF000000 | c), borderRadius: BorderRadius.circular(12), border: Border.all(width: a == c ? 3 : 1, color: a == c ? Cores.menta : Cores.linha))),
-          ),
-        ),
-    ]);
-  }
+  Widget _cores(List<Object?>? atual, void Function(List<int>) f) => FilaDeCores(atual, f);
 
   List<Widget> _aparencia() {
     final sp = m.sprites[id], p = m.ed.propriedades(id), texto = m.comp(id, 'Texto'), luz = m.comp(id, 'Luz'), ap = m.comp(id, 'Aparencia');

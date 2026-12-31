@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'carregar_jogo.dart';
+import 'editor_cenas.dart';
 import 'editor_folhas.dart';
 import 'icones.dart';
 import 'lingua.dart';
@@ -45,7 +46,7 @@ Future<void> abrirEditor(BuildContext c, Projeto p) async {
   }
 }
 
-enum _Gesto { nada, mapa, mover, puxar }
+enum _Gesto { nada, mapa, mover, puxar, borda }
 
 /// O mapa com o dedo: tocar escolhe, arrastar o escolhido move, puxar um canto muda o tamanho, dois dedos aproximam.
 class EditorJogo extends StatefulWidget {
@@ -104,23 +105,30 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
   // ------------------------------------------------------------ mapa
   /// Ao abrir ve-se de perto, a volta do jogador: um jogo deitado inteiro num celular em pe fica pequeno para o dedo.
   void _abrirVista(Size t) {
-    _vista.enquadrar(t, m.telaW, m.telaH, margem: 18);
+    _vista.enquadrar(t, m.mapa.width, m.mapa.height, margem: 18);
     final z = min(1.0, t.height * 0.72 / m.telaH);
     if (z <= _vista.zoom * 1.15) return;
     final j = m.nomes.indexOf('jogador');
-    final c = j < 0 || j >= m.quadro.n ? Offset(m.telaW / 2, m.telaH / 2) : Offset(m.quadro.x(j), m.quadro.y(j));
+    final c = j < 0 || j >= m.quadro.n ? Offset(m.mapa.width / 2, m.mapa.height / 2) : Offset(m.quadro.x(j), m.quadro.y(j));
     final meio = t.width / 2 / z;
     _vista
       ..zoom = z
-      ..pan = Offset(t.width / 2 - c.dx.clamp(meio - 20, max(meio - 20, m.telaW - meio + 20)) * z, (t.height - m.telaH * z) / 2);
+      ..pan = Offset(t.width / 2 - c.dx.clamp(meio - 20, max(meio - 20, m.mapa.width - meio + 20)) * z, t.height / 2 - c.dy.clamp(m.telaH / 2, m.mapa.height - m.telaH / 2) * z);
   }
 
-  void _enquadrar() => setState(() => _vista.enquadrar(_area, m.telaW, m.telaH, margem: 18));
+  void _enquadrar() => setState(() => _vista.enquadrar(_area, m.mapa.width, m.mapa.height, margem: 18));
+
+  /// Os puxadores da borda do mapa: a direita e em baixo, a meio do que se ve dela.
+  (Offset, Offset) get _bordas {
+    final a = _vista.tela(Offset.zero), b = _vista.tela(Offset(m.mapa.width, m.mapa.height));
+    double meio(double i, double f, double t) => ((max(i, 0.0) + min(f, t)) / 2).clamp(0.0, t);
+    return (Offset(b.dx, meio(a.dy, b.dy, _area.height)), Offset(meio(a.dx, b.dx, _area.width), b.dy));
+  }
 
   /// O meio do que se ve, dentro da tela do jogo: e ali que nasce um objeto.
   Offset get _meio {
     final c = _vista.mundo(_area.center(Offset.zero));
-    return Offset(c.dx.clamp(20, m.telaW - 20), c.dy.clamp(20, m.telaH - 20));
+    return Offset(c.dx.clamp(20, m.mapa.width - 20), c.dy.clamp(20, m.mapa.height - 20));
   }
 
   Rect? get _caixaNaTela {
@@ -132,7 +140,17 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
     _escala = 1;
     _gesto = _Gesto.mapa;
     final r = _caixaNaTela, p = d.localFocalPoint;
-    if (r == null || d.pointerCount > 1) return;
+    if (d.pointerCount > 1) return;
+    if (r == null) {
+      final (dir, bai) = _bordas;
+      if ((p - dir).distance < 30 || (p - bai).distance < 30) {
+        _gesto = _Gesto.borda;
+        _direita = (p - dir).distance < 30;
+        _desvio = p - (_direita ? dir : bai);
+        m.comecarBorda();
+      }
+      return;
+    }
     _inicio = _vista.mundo(p);
     // Os cantos ficam por fora do desenho; num objeto pequeno, o meio continua a servir para mover.
     final mol = _moldura(r);
@@ -157,7 +175,7 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
 
   void _andar(ScaleUpdateDetails d) {
     if (d.pointerCount > 1 && _gesto != _Gesto.mapa) {
-      m.acabarGesto();
+      _gesto == _Gesto.borda ? m.acabarBorda() : m.acabarGesto();
       _gesto = _Gesto.mapa;
       _escala = d.scale;
     }
@@ -166,6 +184,8 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
         m.arrastar(_vista.mundo(d.localFocalPoint) - _inicio);
       case _Gesto.puxar:
         m.puxar(_direita, _baixo, _vista.mundo(d.localFocalPoint - _desvio));
+      case _Gesto.borda:
+        m.puxarBorda(_direita, _vista.mundo(d.localFocalPoint - _desvio));
       case _Gesto.mapa:
         setState(() {
           _vista.deslocar(d.focalPointDelta);
@@ -179,6 +199,7 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
 
   void _acabar(ScaleEndDetails d) {
     if (_gesto == _Gesto.mover || _gesto == _Gesto.puxar) m.acabarGesto();
+    if (_gesto == _Gesto.borda) m.acabarBorda();
     _gesto = _Gesto.nada;
   }
 
@@ -219,6 +240,12 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
     if (feito && mounted) setState(() => _painel = false);
   }
 
+  Future<void> _cenas() async {
+    final antes = m.cena;
+    await abrir<void>(context, GerenteCenas(m), inteira: true);
+    if (mounted && m.cena != antes) setState(() => _abrirVista(_area));
+  }
+
   Future<void> _objetos() async {
     final id = await folhaObjetos(context, m);
     if (id == null || !mounted) return;
@@ -255,7 +282,7 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
                 onScaleStart: _comecar,
                 onScaleUpdate: _andar,
                 onScaleEnd: _acabar,
-                child: ClipRect(child: CustomPaint(size: Size.infinite, painter: m.pintor(_vista), foregroundPainter: _Marca(r))),
+                child: ClipRect(child: CustomPaint(size: Size.infinite, painter: m.pintor(_vista), foregroundPainter: _Marca(r, r == null ? _bordas : null, _gesto == _Gesto.borda ? m.mapa : null))),
               ),
             ),
           ),
@@ -264,10 +291,6 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
             top: 12,
             child: Row(children: [
               _ficha(Text('${(_vista.zoom * 100).round()}%', style: forte), tr('Ver a tela toda'), _enquadrar),
-              const SizedBox(width: 8),
-              _ficha(Icone(m.verFundo ? Ic.olho : Ic.olhoFechado, tamanho: 21, cor: m.verFundo ? Cores.menta : Cores.texto2), m.verFundo ? tr('Esconder o fundo') : tr('Mostrar o fundo'), () => setState(() => m.verFundo = !m.verFundo)),
-              const SizedBox(width: 8),
-              _ficha(Icone(Ic.grade, tamanho: 21, cor: m.ima ? Cores.menta : Cores.texto2), m.ima ? tr('Soltar da grade') : tr('Prender à grade'), () => setState(() => m.ima = !m.ima)),
             ]),
           ),
           if (m.quadro.n == 0)
@@ -321,10 +344,14 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
           _sair(),
           const SizedBox(width: 2),
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(m.projeto.nome, maxLines: 1, overflow: TextOverflow.ellipsis, style: titulo(16.5)),
-              Text(m.ed.cenaAtual, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: Cores.texto2)),
-            ]),
+            child: Toque(
+              aoTocar: _cenas,
+              nome: tr('Cenas do jogo'),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(m.projeto.nome, maxLines: 1, overflow: TextOverflow.ellipsis, style: titulo(16.5)),
+                Row(children: [Flexible(child: Text(m.cena, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: Cores.texto2))), const SizedBox(width: 4), Icone(Ic.baixo, tamanho: 15, cor: Cores.texto2)]),
+              ]),
+            ),
           ),
           _desfazer(),
           _refazer(),
@@ -338,7 +365,7 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
         child: Toque(aoTocar: _juntar, nome: tr('Juntar'), raio: 16, child: Container(width: w, height: h, alignment: Alignment.center, decoration: BoxDecoration(color: Cores.menta, borderRadius: BorderRadius.circular(16)), child: Icone(Ic.mais, tamanho: 27, cor: Cores.sobreMenta))),
       );
 
-  List<(String, String, VoidCallback)> get _abas => [(Ic.camadas, tr('Objetos'), _objetos), (Ic.config, tr('Cena'), () => folhaCena(context, m))];
+  List<(String, String, VoidCallback)> get _abas => [(Ic.camadas, tr('Objetos'), _objetos), (Ic.config, tr('Cena'), () => folhaCena(context, m)), (Ic.videos, tr('Cenas'), _cenas)];
 
   Widget _barra() => DecoratedBox(
         decoration: BoxDecoration(color: Cores.cartao, border: Border(top: BorderSide(color: Cores.linha))),
@@ -347,7 +374,7 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
           child: SizedBox(
             height: 68,
             child: Row(children: [
-              for (final (i, (ic, n, f)) in _abas.indexed) ...[
+              for (final (i, (ic, n, f)) in _abas.take(2).indexed) ...[
                 if (i == 1) Expanded(child: Center(child: _mais(60, 50))),
                 Expanded(
                   child: Toque(
@@ -402,14 +429,38 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
 
 /// O contorno do objeto escolhido, com cantos grandes para o dedo.
 class _Marca extends CustomPainter {
-  _Marca(this.r);
+  _Marca(this.r, this.bordas, this.medida);
   final Rect? r;
+  final (Offset, Offset)? bordas;
+
+  /// O tamanho do mapa, enquanto se puxa a borda.
+  final Size? medida;
 
   @override
   void paint(Canvas c, Size s) {
     final x = r;
-    if (x == null) return;
     final cor = Cores.menta;
+    if (bordas case (final Offset d, final Offset b)) {
+      for (final (p, w, h) in [(d, 9.0, 46.0), (b, 46.0, 9.0)]) {
+        final r = RRect.fromRectAndRadius(Rect.fromCenter(center: p, width: w, height: h), const Radius.circular(5));
+        c
+          ..drawRRect(r, Paint()..color = cor)
+          ..drawRRect(
+              r,
+              Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 2
+                ..color = Cores.cartao);
+      }
+      if (medida != null) {
+        final t = TextPainter(text: TextSpan(text: '${medida!.width.round()} × ${medida!.height.round()}', style: TextStyle(fontFamily: 'Nunito', fontSize: 17, fontWeight: FontWeight.w800, color: Cores.texto)), textDirection: TextDirection.ltr)..layout();
+        final o = Offset((s.width - t.width) / 2, 18);
+        c.drawRRect(RRect.fromRectAndRadius((o & t.size).inflate(10), const Radius.circular(12)), Paint()..color = Cores.cartao);
+        t.paint(c, o);
+        t.dispose();
+      }
+    }
+    if (x == null) return;
     c.drawRect(
         _EditorJogoState._moldura(x),
         Paint()
@@ -425,7 +476,7 @@ class _Marca extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Marca o) => o.r != r;
+  bool shouldRepaint(_Marca o) => o.r != r || o.bordas != bordas || o.medida != medida;
 }
 
 /// O jogo como capa, enquanto o teste abre.

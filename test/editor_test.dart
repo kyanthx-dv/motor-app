@@ -9,6 +9,7 @@ import 'package:veyra/criar.dart';
 import 'package:veyra/desenho_nucleo.dart';
 import 'package:veyra/desenhos.dart';
 import 'package:veyra/editor.dart';
+import 'package:veyra/editor_cenas.dart';
 import 'package:veyra/main.dart';
 import 'package:veyra/mesa.dart';
 import 'package:veyra/motor.dart';
@@ -269,6 +270,117 @@ void main() {
     expect(find.text('Ilha'), findsNothing);
     expect(Directory('${pasta.path}/projetos').listSync(), isEmpty);
     expect(t.takeException(), isNull);
+  }, skip: nucleo == null);
+
+  testWidgets('mapa: tamanho com maximo, borda com o dedo, fundo e camera', (t) async {
+    final m = await mesa(t, 'vazio');
+    expect((m.mapa, m.cameraSegue), (const Size(800, 450), false));
+    await tela(t, EditorJogo(m), cel);
+    await t.tap(find.byTooltip('Ver a tela toda'));
+    await passar(t, 2);
+    await t.dragFrom(em(t, m, const Offset(800, 225)), const Offset(80, 0));
+    await passar(t, 3);
+    expect(m.mapa.width, greaterThan(900));
+    expect(m.mapa.width % 50, 0);
+    expect((m.mapa.height, m.cameraSegue), (450, true)); // maior que a tela: a camera liga sozinha
+    await t.tap(find.byTooltip('Desfazer'));
+    await passar(t, 3);
+    expect(m.mapa, const Size(800, 450));
+    await t.tap(find.text('Cena'));
+    await passar(t);
+    await t.tap(find.text('2 telas'));
+    await passar(t, 3);
+    expect(m.mapa, const Size(1600, 450));
+    await t.enterText(find.widgetWithText(TextField, '1600'), '99999');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await passar(t, 3);
+    expect(m.mapa.width, Mesa.mapaMax.width);
+    await t.ensureVisible(find.bySemanticsLabel('Cor 1'));
+    await passar(t, 2);
+    await t.tap(find.bySemanticsLabel('Cor 1'));
+    await passar(t, 3);
+    expect(m.corDoFundo, [0x70, 0xAC, 0xD6]);
+    final d = Directory('${pasta.path}/saida');
+    m.exportar(d);
+    if (Platform.environment['JOGOS'] case final String s) File('$s/mapa_sem_jogador.motor').writeAsBytesSync(lerJogo(d.path).bytes);
+    expect(t.takeException(), isNull);
+    await t.pump(const Duration(seconds: 1));
+    await t.pumpWidget(const SizedBox());
+    m.dispose();
+  }, skip: nucleo == null);
+
+  testWidgets('cenas: criar, voltar, dizer qual comeca, duplicar, mudar o nome e apagar', (t) async {
+    final m = await mesa(t, 'plataforma');
+    final erros = <String>[];
+    await tela(t, EditorJogo(m), cel);
+    m.aoFalhar = erros.add;
+    await t.tap(find.text('principal'));
+    await passar(t, 12);
+    expect(find.text('Começa aqui'), findsOneWidget);
+    expect(find.text('1600 × 450'), findsOneWidget);
+    await t.tap(find.text('Nova'));
+    await passar(t);
+    await t.enterText(find.byType(TextField), 'caverna');
+    await t.tap(find.text('Guardar'));
+    await passar(t, 14);
+    expect(find.byType(GerenteCenas), findsNothing); // abre logo a nova
+    expect((m.cena, m.quadro.n, m.plataforma, m.mapa.width), ('caverna', 0, true, 1600));
+    m.juntar('chao', const Offset(300, 300));
+    await t.tap(find.text('caverna'));
+    await passar(t, 12);
+    await t.tap(find.byTooltip('Opções de caverna'));
+    await passar(t);
+    await t.tap(find.text('O jogo começa aqui'));
+    await passar(t, 12);
+    expect(m.cenas.singleWhere((c) => c.primeira).nome, 'caverna');
+    await t.tap(find.byTooltip('Opções de principal'));
+    await passar(t);
+    await t.tap(find.text('Duplicar'));
+    await passar(t, 12);
+    expect([for (final c in m.cenas) c.nome], ['caverna', 'principal', 'principal 2']);
+    await t.tap(find.byTooltip('Opções de principal 2'));
+    await passar(t);
+    await t.tap(find.text('Mudar o nome'));
+    await passar(t);
+    await t.enterText(find.byType(TextField), 'fim');
+    await t.tap(find.text('Guardar'));
+    await passar(t, 12);
+    expect([for (final c in m.cenas) c.nome], ['caverna', 'fim', 'principal']);
+    await t.tap(find.byTooltip('Opções de fim'));
+    await passar(t);
+    await t.tap(find.text('Apagar'));
+    await passar(t);
+    await t.tap(find.text('Apagar').last);
+    await passar(t, 12);
+    expect(m.cenas, hasLength(2));
+    // O que se juntou a caverna ficou guardado ao trocar de cena.
+    await t.tap(find.byWidgetPredicate((w) => w is Toque && w.nome == 'Abrir a cena principal'));
+    await passar(t, 14);
+    expect(m.cena, 'principal');
+    expect(m.ed.cenas(), hasLength(2));
+    m.ed.cenaAbrir('caverna');
+    m.ler();
+    expect(m.nomes, ['chão']);
+    expect(erros, isEmpty);
+    expect(t.takeException(), isNull);
+    await t.pump(const Duration(seconds: 1));
+    await t.pumpWidget(const SizedBox());
+    m.dispose();
+  }, skip: nucleo == null);
+
+  testWidgets('projeto antigo: os comandos passam para os cantos', (t) async {
+    final p = (await t.runAsync(() => Projetos.i.criar('Velho', modelo('vazio'), vertical: false)))!;
+    final f = File('${p.raiz}/cenas/principal.json'), j = jsonDecode(f.readAsStringSync()) as Map;
+    (j['estado'] as Map)['interface'] = [
+      {'id': 'joystick', 'tipo': 'joystick', 'x': 30, 'y': 300, 'w': 120, 'h': 120, 'so_em': 'celular'},
+      {'id': 'pular', 'tipo': 'botao', 'texto': 'Pular', 'x': 686, 'y': 360, 'w': 84, 'h': 60, 'so_em': 'celular'},
+    ];
+    f.writeAsStringSync(jsonEncode(j));
+    final m = Mesa(p), ui = m.estado['interface'] as List;
+    expect((ui[0]['ancora'], ui[0]['x'], ui[0]['y']), ('base_esq', 30, -30));
+    expect((ui[1]['ancora'], ui[1]['x'], ui[1]['y']), ('base_dir', -30, -30));
+    await t.pump(const Duration(seconds: 1));
+    m.dispose();
   }, skip: nucleo == null);
 
   test('ha nucleo no CI', () => expect(nucleo, isNotNull), skip: Platform.environment['CI'] == null ? salta : null);

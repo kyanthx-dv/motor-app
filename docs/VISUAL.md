@@ -109,3 +109,10 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - Um jogador novo traz o joystick (e o botão Pular, numa cena de lado).
 - Só no Android (`Projetos.ha`): no PC há o editor completo.
 - A seguir: passo 2, blocos e Momentos (prévia no quadro "Veyra, visual novo"); passo 3, publicar daqui.
+
+## 0.9.1: cenas e mapa
+- `editor_cenas.dart`: gerenciador (tocar no nome da cena, no topo). Miniaturas em `projetos/<id>/miniaturas/`. A primeira cena e a aberta não se apagam.
+- O tamanho do mapa é `estado.camera.limites`, a partir de 0,0; máximo no celular `Mesa.mapaMax` (8000 × 4500), mas um maior do PC mantém-se. Mapa maior que a tela liga a câmera. Sem nada escolhido, as bordas puxam-se com o dedo.
+- A cor do fundo é um retângulo que tapa tudo numa camada (a mesma regra do PC, em `camadas.dart`).
+- Comandos do celular têm sempre `ancora` num canto; ao abrir um projeto antigo, `_prenderComandos` acerta-os.
+- `folha()` já conta o teclado: não somar `viewInsets` lá dentro.

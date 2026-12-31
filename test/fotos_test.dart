@@ -18,6 +18,7 @@ import 'package:veyra/conversas.dart';
 import 'package:veyra/moderar.dart';
 import 'package:veyra/editar_perfil.dart';
 import 'package:veyra/editor.dart';
+import 'package:veyra/editor_cenas.dart';
 import 'package:veyra/mesa.dart';
 import 'package:veyra/novo_projeto.dart';
 import 'package:veyra/nucleo/modelos_projeto.dart';
@@ -200,6 +201,16 @@ void main() {
       await doEditor('ed_juntar', tocar: 'Juntar');
       await doEditor('ed_cena', tocar: 'Cena', antes: (m) => m.verFundo = true);
       await doEditor('ed_objetos', tocar: 'Objetos', antes: (m) => m.verFundo = false);
+      await doEditor('ed_borda', antes: (m) => m.escolher(null));
+      await t.runAsync(() async {
+        await m.criarCena('caverna');
+        m.porCorDoFundo([22, 33, 63]);
+        m.juntar('chao', const Offset(300, 420));
+        m.juntar('inimigo', const Offset(300, 380));
+        await m.criarCena('fim');
+        await m.abrirCena('principal');
+      });
+      await foto(t, 'ed_cenas', GerenteCenas(m));
       await t.runAsync(m.fotografar);
       m.dispose();
       Prefs.i.forcarTema(null);
