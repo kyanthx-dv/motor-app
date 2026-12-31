@@ -156,7 +156,7 @@ class _CriarState extends State<Criar> {
         final modelos = Jogos.i.modelos.isNotEmpty;
         return RefreshIndicator(
           onRefresh: _ler,
-          child: ListView(padding: EdgeInsets.fromLTRB(m, largo ? 24 : 0, m, 40), children: [
+          child: ListView(padding: EdgeInsets.fromLTRB(m, largo ? 24 : 0, m, 40 + MediaQuery.paddingOf(context).bottom), children: [
             if (!largo) Transform.translate(offset: const Offset(10, 0), child: Topo(tr('Criar'), margem: 0)) else Row(children: [
               Expanded(child: Semantics(header: true, child: Text(tr('Criar'), style: titulo(32)))),
               ...[

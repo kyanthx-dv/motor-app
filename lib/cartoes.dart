@@ -288,7 +288,7 @@ class CartaoPost extends StatelessWidget {
     final linha = Row(children: [
       Foto(p.autor, Posts.i.fotoDe(p.autor), tamanho: 20),
       const SizedBox(width: 7),
-      Expanded(child: Text('@${p.autor}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2))),
+      Expanded(child: AutorLinha(p.autor)),
       Curtir(p),
     ]);
     return Toque(
@@ -373,7 +373,7 @@ class LinhaPost extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(p.titulo, maxLines: 2, overflow: TextOverflow.ellipsis, style: forte.copyWith(height: 1.3)),
-                Text('@${p.autor}, ${haQuanto(p.quando)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
+                AutorLinha(p.autor, resto: haQuanto(p.quando)),
               ]),
             ),
           ]),
@@ -400,7 +400,7 @@ class LinhaPessoa extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('@$usuario', overflow: TextOverflow.ellipsis, style: forte),
+                    NomeDe(usuario, estilo: forte),
                     if (nome != null && nome!.isNotEmpty) Text(nome!, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
                   ]),
                 ),

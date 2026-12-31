@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:veyra/config.dart';
 import 'package:veyra/abertura.dart';
+import 'package:veyra/barra.dart';
 import 'package:veyra/casca.dart';
 import 'package:veyra/entrar.dart';
 import 'package:veyra/main.dart';
@@ -60,6 +61,9 @@ void main() {
     }
   }
 
+  // A barra do celular so tem icones: acha-se pelo nome que o leitor de tela diz.
+  Finder daBarra(String nome) => find.descendant(of: find.byType(BarraFlutuante), matching: find.byWidgetPredicate((w) => w is Toque && w.nome == nome));
+
   Future<void> passar(WidgetTester t) async {
     for (var i = 0; i < 10; i++) {
       await t.pump(const Duration(milliseconds: 100));
@@ -94,7 +98,7 @@ void main() {
       await tela(t, const Casca(), tam);
       expect(find.text('Boa noite, kyan').evaluate().length + find.text('Bom dia, kyan').evaluate().length + find.text('Boa tarde, kyan').evaluate().length, 1);
       expect(find.text('Os gatos agora miam'), findsNothing); // no Inicio so ha jogos
-      await t.tap(find.text('Comunidade').first);
+      await t.tap(tam == pc ? find.text('Comunidade').first : daBarra('Comunidade'));
       await passar(t);
       expect(find.bySemanticsLabel('Publicar').hitTestable(), findsOneWidget);
       final p = Posts.i.lista.first;
@@ -337,6 +341,82 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('deslizar a tela e puxar pela barra mudam de secao; um puxao curto volta', (t) async {
+    s.posts = exemplos();
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    await tela(t, const Casca(), cel);
+    int aqui() => t.widget<BarraFlutuante>(find.byType(BarraFlutuante)).atual;
+    Future<void> assenta() async {
+      for (var i = 0; i < 12; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    // No topo da tela, fora das filas que ja rolam para o lado.
+    await t.dragFrom(const Offset(200, 30), const Offset(-40, 0));
+    await assenta();
+    expect(aqui(), 0);
+    await t.dragFrom(const Offset(300, 30), const Offset(-240, 0));
+    await assenta();
+    expect(aqui(), 1);
+    expect(find.text('Os gatos agora miam').hitTestable(), findsWidgets);
+    // Na primeira nao ha nada antes.
+    await t.dragFrom(const Offset(100, 30), const Offset(240, 0));
+    await assenta();
+    expect(aqui(), 0);
+    await t.dragFrom(const Offset(100, 30), const Offset(240, 0));
+    await assenta();
+    expect(aqui(), 0);
+    // Segurar na barra: o nome aparece, segue o dedo e abre onde se larga.
+    final g = await t.startGesture(t.getCenter(daBarra('Início')));
+    await t.pump(const Duration(milliseconds: 700));
+    await t.pump(const Duration(milliseconds: 200));
+    expect(find.text('Início'), findsOneWidget);
+    await g.moveTo(t.getCenter(daBarra('Comunidade')));
+    await t.pump(const Duration(milliseconds: 60));
+    await g.moveTo(t.getCenter(daBarra('Conversas')));
+    await t.pump(const Duration(milliseconds: 60));
+    expect(find.descendant(of: find.byType(BarraFlutuante), matching: find.text('Conversas')), findsOneWidget);
+    expect(aqui(), 0);
+    await g.up();
+    await assenta();
+    expect(aqui(), 3);
+    await t.tap(daBarra('Perfil'));
+    await assenta();
+    expect(aqui(), 4);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a barra encolhe ao rolar, e tocar na secao aberta volta ao topo', (t) async {
+    s.posts = [for (var i = 0; i < 8; i++) for (final p in exemplos()) {...p, 'id': '${p['id']}$i'}];
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    await tela(t, const Casca(aba: 1), cel);
+    final barra = t.widget<BarraFlutuante>(find.byType(BarraFlutuante));
+    await t.drag(find.byType(ListView).hitTestable().first, const Offset(0, -500));
+    await passar(t);
+    expect(barra.encolhida.value, isTrue);
+    await t.tap(daBarra('Comunidade'));
+    for (var i = 0; i < 8; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(barra.encolhida.value, isFalse);
+    expect(Scrollable.of(t.element(find.byType(Mural))).position.pixels, 0);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('os amigos no Inicio: quem joga vem primeiro', (t) async {
+    s.conversas = [
+      {'id': Servidor.nia, 'usuario': 'nia', 'texto': 'Oi', 'em': DateTime.now().toIso8601String(), 'na_app': false, 'novas': 0},
+      {'id': Servidor.zed, 'usuario': 'zed', 'texto': null, 'na_app': true, 'novas': 0, 'jogando': {'id': 'x', 'titulo': 'Vila dos gatos'}},
+    ];
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    await tela(t, const Casca(), cel);
+    expect(find.text('Jogar também'), findsOneWidget);
+    expect(find.text('Conversar'), findsOneWidget);
+    expect(t.getTopLeft(find.text('Jogar também')).dx, lessThan(t.getTopLeft(find.text('Conversar')).dx));
+    expect(t.takeException(), isNull);
+  });
 
   testWidgets('o menu do perfil no celular leva a tudo, e as configuracoes tem tela propria', (t) async {
     Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');

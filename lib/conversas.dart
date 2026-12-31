@@ -33,9 +33,14 @@ class ResumoConversa {
         amigos = j['amigos'] != false,
         cargo = j['cargo'] as String?,
         novas = (j['novas'] as num?)?.toInt() ?? 0,
+        jogando = (j['jogando'] as Map?)?['titulo'] as String?,
+        jogandoId = (j['jogando'] as Map?)?['id'] as String?,
         em = DateTime.tryParse('${j['em']}');
   final String id, usuario, texto;
   final String? avatar, cargo;
+
+  /// O jogo publico em que esta agora. Nulo tambem para quem esconde a presenca.
+  final String? jogando, jogandoId;
   final bool jogo, minha, naApp, silenciada, amigos;
   final int novas;
   final DateTime? em;
@@ -186,7 +191,7 @@ class _ConversasTelaState extends State<ConversasTela> {
     final todas = _l;
     if (todas == null) return const Align(alignment: Alignment.topCenter, child: Carregando());
     if (todas.isEmpty) {
-      return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+      return ListView(padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom), children: [
         const LinhasOficiais(),
         Nuvem.i.oficial
             ? Vazio(titulo_: tr('A conta Veyra não conversa'), texto: tr('Para falar com alguém, use a sua conta da equipe. Para falar com todos, mande um aviso no Painel da equipe.'))
@@ -194,7 +199,7 @@ class _ConversasTelaState extends State<ConversasTela> {
       ]);
     }
     final l = [for (final c in todas) if (c.usuario.contains(_filtro)) c];
-    return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+    return ListView(padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom), children: [
       const LinhasOficiais(),
       if (todas.length > 5)
         Padding(

@@ -267,7 +267,7 @@ void main() {
     s.nivel = 3;
     s.conversas = [
       for (final (id, u, x, h, n, minha, on) in const [(Servidor.nia, 'nia', 'Consegui passar da fase 3!', 0, 2, false, true), (Servidor.zed, 'zed', 'já corrigi, atualiza aí', 1, 0, true, true), ('l', 'luma', '', 26, 0, false, false), ('d', 'davi', null, 0, 0, false, false)])
-        {'id': id, 'usuario': u, 'avatar': null, 'texto': x, 'jogo': x == '', 'em': x == null ? null : DateTime.now().subtract(Duration(hours: h, minutes: 2)).toIso8601String(), 'minha': minha, 'na_app': on, 'novas': n},
+        {'id': id, 'usuario': u, 'avatar': null, 'texto': x, 'jogo': x == '', 'em': x == null ? null : DateTime.now().subtract(Duration(hours: h, minutes: 2)).toIso8601String(), 'minha': minha, 'na_app': on, 'novas': n, if (u == 'zed') 'jogando': {'id': 'bbbbbbbb-0000-0000-0000-000000000002', 'titulo': 'Trilha da montanha'}},
     ];
     s.abertas = {
       'd': {'mensagens': const <Object>[], 'amigos': true, 'sao_amigos': true, 'na_app': true, 'vista': null},

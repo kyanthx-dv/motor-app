@@ -1,9 +1,15 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import 'avisos.dart';
+import 'barra.dart';
 import 'bemvindo.dart';
 import 'comunidade.dart';
 import 'config.dart';
@@ -23,6 +29,14 @@ import 'perfil.dart';
 import 'plumas.dart';
 import 'posts.dart';
 import 'tema.dart';
+import 'visual.dart';
+
+/// Um valor que outra animacao empurra: nunca anda sozinho.
+class _SemRelogio implements TickerProvider {
+  const _SemRelogio();
+  @override
+  Ticker createTicker(TickerCallback f) => Ticker(f);
+}
 
 /// A moldura da app: barra lateral no PC, barra de baixo no celular.
 /// So entram aqui secoes que ja funcionam; os jogos chegam a Criar com o editor de jogos.
@@ -38,12 +52,99 @@ class Casca extends StatefulWidget {
   State<Casca> createState() => _CascaState();
 }
 
-class _CascaState extends State<Casca> with WidgetsBindingObserver {
+class _CascaState extends State<Casca> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   late int _aba = widget.aba;
   late final Set<int> _abertas = {_aba};
 
   static const _secoes = <(int, String, String)>[(0, 'Início', Ic.inicio), (1, 'Comunidade', Ic.comunidade), (6, 'Criar', Ic.criar), (2, 'Conversas', Ic.conversa), (3, 'Perfil', Ic.pessoa)];
-  static const _doPc = <(int, String, String)>[(0, 'Início', Ic.inicio), (1, 'Comunidade', Ic.comunidade), (6, 'Criar', Ic.criar)];
+  static const _doPc = <(int, String, String)>[(0, 'Início', Ic.inicio), (1, 'Comunidade', Ic.comunidade), (2, 'Conversas', Ic.conversa)];
+
+  // ------------------------------------------------------------ passar de uma seccao a outra (celular)
+  /// O lugar na barra; -1 para as que nao estao nela.
+  static int _lugar(int aba) => _secoes.indexWhere((x) => x.$1 == aba);
+
+  /// 0 = ainda na seccao aberta, 1 = ja na [_para].
+  late final _passo = AnimationController.unbounded(vsync: this, value: 0)
+    ..addListener(_moverMarca)
+    ..addStatusListener((s) {
+      if (s == AnimationStatus.completed) _assentar();
+    });
+  int? _para;
+  double _puxei = 0;
+  late final _marca = AnimationController.unbounded(vsync: const _SemRelogio(), value: _lugar(widget.aba).toDouble());
+  final _encolhida = ValueNotifier(false);
+  final _rolos = {for (var i = 0; i < 7; i++) i: ScrollController()};
+
+  void _moverMarca() {
+    final a = _lugar(_aba), b = _para == null ? a : _lugar(_para!);
+    _marca.value = a + (b - a) * _passo.value.clamp(0.0, 1.0);
+  }
+
+  /// A passagem acabou: fica na seccao nova, ou volta a de antes.
+  void _assentar() {
+    final p = _para;
+    if (p == null) return;
+    final fica = _passo.value > 0.5;
+    setState(() {
+      if (fica) _aba = p;
+      _para = null;
+      _passo.value = 0;
+    });
+    _moverMarca();
+    if (fica) {
+      _encolhida.value = false;
+      _renovar(10);
+    }
+  }
+
+  void _soltar(double fim, [double velocidade = 0]) => _passo.animateWith(SpringSimulation(const SpringDescription(mass: 1, stiffness: 420, damping: 41), _passo.value, fim, velocidade, tolerance: const Tolerance(distance: 0.002, velocity: 0.02)));
+
+  void _comecarAPuxar(DragStartDetails d) {
+    if (_para != null) {
+      _passo.stop();
+      _assentar();
+    }
+    _puxei = 0;
+  }
+
+  void _puxar(DragUpdateDetails d, double largura) {
+    final aqui = _lugar(_aba);
+    if (aqui < 0) return;
+    _puxei += d.delta.dx;
+    final alvo = aqui + (_puxei < 0 ? 1 : -1);
+    final para = _puxei == 0 || alvo < 0 || alvo >= _secoes.length ? null : _secoes[alvo].$1;
+    if (para != _para) {
+      setState(() {
+        _para = para;
+        if (para != null) _abertas.add(para);
+      });
+    }
+    _passo.value = para == null ? 0 : (_puxei.abs() / largura).clamp(0.0, 1.0);
+  }
+
+  void _largar(double velocidade, double largura) {
+    if (_para == null) return;
+    // Para a frente e no sentido em que se puxou.
+    final v = velocidade * (_puxei < 0 ? -1 : 1) / largura;
+    final vai = v > 0.9 || (_passo.value > 0.38 && v > -0.6);
+    if (vai) HapticFeedback.selectionClick();
+    _soltar(vai ? 1 : 0, v.clamp(-6, 6));
+  }
+
+  void _aoTopo() {
+    _encolhida.value = false;
+    for (final p in _rolos[_aba]!.positions) {
+      if (p.axis == Axis.vertical && p.pixels > 0) semMovimento(context) ? p.jumpTo(0) : p.animateTo(0, duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic);
+    }
+  }
+
+  void _verRolar(ScrollNotification r) {
+    if (r is UserScrollNotification && r.metrics.maxScrollExtent > 140) {
+      if (r.direction == ScrollDirection.reverse) _encolhida.value = true;
+      if (r.direction == ScrollDirection.forward) _encolhida.value = false;
+    }
+    if (r.metrics.pixels <= 30) _encolhida.value = false;
+  }
 
   @override
   void initState() {
@@ -61,6 +162,8 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     _relogio = Timer.periodic(const Duration(seconds: 45), (_) {
       if (_aVista && _noTopo.contains(_aba)) _renovar(40);
       _verAvisos();
+      // No PC os amigos ficam sempre a vista, seja qual for a seccao.
+      if (_aVista && _aba != Casca.inicio && Nuvem.i.logado && mounted && telaLarga(context)) unawaited(Nuvem.i.conversas().then((_) {}, onError: (Object _) {}));
     });
   }
 
@@ -94,6 +197,12 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
   @override
   void dispose() {
     _relogio.cancel();
+    _passo.dispose();
+    _marca.dispose();
+    _encolhida.dispose();
+    for (final r in _rolos.values) {
+      r.dispose();
+    }
     Nuvem.i.avisosNovos.removeListener(_verAvisos);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -138,11 +247,27 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
       }
       nav.popUntil((r) => r.isFirst);
     }
+    if (!telaLarga(context) && _lugar(n) >= 0 && _lugar(_aba) >= 0 && !semMovimento(context)) {
+      if (_para != null) {
+        _passo.stop();
+        if (_para == n) return _soltar(1);
+        _passo.value = 1;
+        _assentar();
+      }
+      if (n == _aba) return _aoTopo();
+      setState(() {
+        _para = n;
+        _abertas.add(n);
+      });
+      return _soltar(1);
+    }
+    if (n == _aba) _aoTopo();
     setState(() {
       if (n == Casca.avisos) _abertas.remove(n); // abre sempre com a lista nova
       _aba = n;
       _abertas.add(n);
     });
+    _moverMarca();
     _renovar(10);
   }
 
@@ -152,18 +277,54 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final largo = telaLarga(context);
     // Cada secao so e montada quando se abre, e depois guarda o lugar onde estava.
-    final secoes = IndexedStack(index: _aba, sizing: StackFit.expand, children: [
-      for (var i = 0; i < 7; i++) _abertas.contains(i) ? TickerMode(
-              enabled: i == _aba,
-              child: NotificationListener<ScrollNotification>(
-                onNotification: (r) {
-                  if (r.metrics.axis == Axis.vertical && r.depth == 0) r.metrics.pixels < 160 ? _noTopo.add(i) : _noTopo.remove(i);
-                  return false;
-                },
-                child: _tela(i),
-              ),
-            ) : const SizedBox.shrink(),
-    ]);
+    final secoes = LayoutBuilder(builder: (context, c) {
+      final l = c.maxWidth, aqui = _lugar(_aba), ali = _para == null ? aqui : _lugar(_para!);
+      final pilha = Stack(fit: StackFit.expand, children: [
+        for (var i = 0; i < 7; i++)
+          _abertas.contains(i)
+              ? Offstage(
+                  offstage: i != _aba && i != _para,
+                  child: TickerMode(
+                    enabled: i == _aba || i == _para,
+                    child: ExcludeFocus(
+                      excluding: i != _aba,
+                      child: AnimatedBuilder(
+                        animation: _passo,
+                        builder: (_, filho) {
+                          final t = _para == null ? 0.0 : _passo.value.clamp(0.0, 1.0), lado = ali > aqui ? 1.0 : -1.0;
+                          return Transform.translate(offset: Offset(i == _para ? lado * (1 - t) * l : (i == _aba ? -lado * t * l : 0), 0), child: filho);
+                        },
+                        child: RepaintBoundary(
+                          child: PrimaryScrollController(
+                            controller: _rolos[i]!,
+                            child: NotificationListener<ScrollNotification>(
+                              onNotification: (r) {
+                                if (r.metrics.axis == Axis.vertical && r.depth == 0) {
+                                  r.metrics.pixels < 160 ? _noTopo.add(i) : _noTopo.remove(i);
+                                  if (i == _aba) _verRolar(r);
+                                }
+                                return false;
+                              },
+                              child: _tela(i),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              : const SizedBox.shrink(),
+      ]);
+      // Uma fila que ja rola para o lado ganha: so se passa de seccao puxando fora dela. O mesmo ninho no PC, para as telas nao recomecarem ao mudar de tamanho.
+      return GestureDetector(
+        supportedDevices: const {PointerDeviceKind.touch},
+        onHorizontalDragStart: largo || aqui < 0 ? null : _comecarAPuxar,
+        onHorizontalDragUpdate: largo || aqui < 0 ? null : (d) => _puxar(d, l),
+        onHorizontalDragEnd: largo || aqui < 0 ? null : (d) => _largar(d.primaryVelocity ?? 0, l),
+        onHorizontalDragCancel: largo || aqui < 0 ? null : () => _largar(0, l),
+        child: pilha,
+      );
+    });
     final corpo = NavigatorPopHandler(
       onPopWithResult: (_) => _dentro.currentState?.maybePop(),
       child: Navigator(key: _dentro, onDidRemovePage: (_) {}, pages: [MaterialPage<void>(key: const ValueKey('secoes'), child: Material(color: Cores.fundo, child: secoes))]),
@@ -171,57 +332,15 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     // Por cima da capa do perfil, as horas do celular ficam brancas em todos os temas.
     final claras = !Cores.claro || (_aba == 3 && Nuvem.i.logado);
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: (claras ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Cores.cartao, systemNavigationBarIconBrightness: Cores.claro ? Brightness.dark : Brightness.light),
+      value: (claras ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Cores.fundo, systemNavigationBarIconBrightness: Cores.claro ? Brightness.dark : Brightness.light),
       child: largo
           ? Scaffold(body: Row(children: [_Lateral(aba: _aba, secoes: _doPc, ir: _ir, dentro: _dentro), Expanded(child: corpo)]))
           : Scaffold(
               body: corpo,
-              bottomNavigationBar: DecoratedBox(
-                decoration: BoxDecoration(color: Cores.cartao, border: Border(top: BorderSide(color: Cores.linha))),
-                child: SafeArea(
-                  top: false,
-                  child: SizedBox(
-                    height: 64,
-                    child: Row(children: [for (final (i, nome, icone) in _secoes) Expanded(child: _Aba(tr(nome), icone, ligada: i == _aba, foto: i == 3, aoTocar: () => _ir(i)))]),
-                  ),
-                ),
-              ),
+              // A barra flutua: as telas passam por tras dela e contam com ela no espaco de baixo.
+              extendBody: true,
+              bottomNavigationBar: BarraFlutuante(secoes: [for (final (_, nome, icone) in _secoes) (tr(nome), icone)], atual: _lugar(_aba), marca: _marca, encolhida: _encolhida, aoIr: (i) => _ir(_secoes[i].$1)),
             ),
-    );
-  }
-}
-
-class _Aba extends StatelessWidget {
-  const _Aba(this.nome, this.icone, {required this.ligada, required this.foto, required this.aoTocar});
-  final String nome, icone;
-  final bool ligada, foto;
-  final VoidCallback aoTocar;
-
-  @override
-  Widget build(BuildContext context) {
-    final cor = ligada ? Cores.menta : Cores.texto2;
-    return Toque(
-      aoTocar: aoTocar,
-      nome: nome,
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        foto
-            ? ListenableBuilder(
-                listenable: Listenable.merge([Nuvem.i, Posts.i]),
-                builder: (_, __) {
-                  final u = Nuvem.i.usuario;
-                  return u == null ? Icone(icone, cor: cor) : Foto(u, Posts.i.fotoDe(u), tamanho: 24);
-                },
-              )
-            : icone == Ic.conversa
-                ? ListenableBuilder(
-                    listenable: Nuvem.i.conversasNovas,
-                    builder: (_, __) => Stack(clipBehavior: Clip.none, children: [Icone(icone, cor: cor), if (Nuvem.i.porVer > 0) Positioned(left: 13, top: -7, child: Conta(Nuvem.i.porVer))]),
-                  )
-                : Icone(icone, cor: cor, cheio: ligada && icone == Ic.inicio),
-        const SizedBox(height: 4),
-        // A barra tem altura fixa: aqui a letra grande nao pode crescer sem limite.
-        ExcludeSemantics(child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.15, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: FittedBox(fit: BoxFit.scaleDown, child: Text(nome, maxLines: 1, softWrap: false, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: cor)))))),
-      ]),
     );
   }
 }
@@ -249,10 +368,36 @@ class _Lateral extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 22),
-          for (final (n, (i, nome, icone)) in secoes.indexed)
-            Padding(padding: const EdgeInsets.only(bottom: 4), child: Entra(deLado: true, ordem: n + 1, child: _Item(nome: tr(nome), icone: icone, ligado: i == aba, aoTocar: () => ir(i)))),
-          ListenableBuilder(listenable: Nuvem.i.conversasNovas, builder: (_, __) => Entra(deLado: true, ordem: 5, child: _Item(nome: tr('Conversas'), icone: Ic.conversa, conta: Nuvem.i.porVer, ligado: aba == Casca.conversas, aoTocar: () => ir(Casca.conversas)))),
-          const Spacer(),
+          Entra(deLado: true, ordem: 1, child: Botao(tr('Criar'), icone: Ic.mais, principal: aba != Casca.criar, altura: 46, aoTocar: () => ir(Casca.criar))),
+          const SizedBox(height: 16),
+          Entra(
+            deLado: true,
+            ordem: 2,
+            child: Stack(children: [
+              // A mesma marca do celular: desliza de um item para o outro.
+              AnimatedPositioned(
+                duration: Duration(milliseconds: semMovimento(context) ? 0 : 280),
+                curve: Curves.easeOutBack,
+                left: 0,
+                right: 0,
+                height: 46,
+                top: 50.0 * math.max(0, secoes.indexWhere((x) => x.$1 == aba)),
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 160),
+                  opacity: secoes.any((x) => x.$1 == aba) ? 1 : 0,
+                  child: DecoratedBox(decoration: BoxDecoration(color: Cores.mentaFundo, borderRadius: BorderRadius.circular(12))),
+                ),
+              ),
+              Column(children: [
+                for (final (i, nome, icone) in secoes)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: ListenableBuilder(listenable: Nuvem.i.conversasNovas, builder: (_, __) => _Item(nome: tr(nome), icone: icone, conta: i == Casca.conversas ? Nuvem.i.porVer : 0, ligado: i == aba, semFundo: true, aoTocar: () => ir(i))),
+                  ),
+              ]),
+            ]),
+          ),
+          Expanded(child: _AmigosNaApp(dentro: dentro)),
           ValueListenableBuilder<int?>(valueListenable: Nuvem.i.moderador, builder: (context, n, _) => n == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(bottom: 4), child: _Item(nome: tr('Equipe'), icone: Ic.escudo, conta: n, ligado: false, aoTocar: () => abrirPainel(dentro.currentContext!)))),
           ListenableBuilder(listenable: Nuvem.i, builder: (context, _) => Nuvem.i.logado ? Padding(padding: const EdgeInsets.only(bottom: 4), child: _Item(nome: tr('Carteira'), icone: Ic.pluma, ligado: false, aoTocar: () => abrirCarteira(dentro.currentContext!))) : const SizedBox.shrink()),
           ValueListenableBuilder<int>(
@@ -296,8 +441,47 @@ class _Lateral extends StatelessWidget {
       );
 }
 
+/// Quem esta na app agora, sempre a vista no PC. Um toque abre a conversa.
+class _AmigosNaApp extends StatelessWidget {
+  const _AmigosNaApp({required this.dentro});
+  final GlobalKey<NavigatorState> dentro;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<List<ResumoConversa>>(
+        valueListenable: Nuvem.i.amigos,
+        builder: (context, todos, _) {
+          final l = [for (final c in todos) if (c.naApp || c.jogando != null) c];
+          if (l.isEmpty) return const SizedBox.shrink();
+          return ListView(primary: false, padding: const EdgeInsets.only(top: 10, bottom: 10), children: [
+            Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 6), child: Text(tr('Amigos na app'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Cores.texto2))),
+            for (final c in l)
+              Toque(
+                aoTocar: () => abrir<void>(dentro.currentContext!, ConversaTela(c.id, c.usuario)),
+                nome: tr('Conversa com @{0}', [c.usuario]),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  child: Row(children: [
+                    Stack(clipBehavior: Clip.none, children: [Foto(c.usuario, c.avatar, tamanho: 32), const Positioned(right: -1, bottom: -1, child: Bolinha())]),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        NomeDe(c.usuario, texto: c.usuario, estilo: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
+                        if (c.jogando != null) Text(c.jogando!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: Cores.menta)),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ),
+          ]);
+        },
+      );
+}
+
 class _Item extends StatefulWidget {
-  const _Item({required this.nome, required this.icone, required this.ligado, required this.aoTocar, this.conta = 0});
+  const _Item({required this.nome, required this.icone, required this.ligado, required this.aoTocar, this.conta = 0, this.semFundo = false});
+
+  /// A marca que desliza ja lhe da o fundo.
+  final bool semFundo;
   final String nome, icone;
   final int conta;
   final bool ligado;
@@ -323,7 +507,7 @@ class _ItemState extends State<_Item> {
           duration: const Duration(milliseconds: 150),
           height: 46,
           padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(color: widget.ligado ? Cores.mentaFundo : (_sobre ? Cores.cartao : Colors.transparent), borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: widget.ligado ? (widget.semFundo ? Colors.transparent : Cores.mentaFundo) : (_sobre ? Cores.cartao : Colors.transparent), borderRadius: BorderRadius.circular(12)),
           child: Row(children: [
             AnimatedScale(scale: _sobre && !semMovimento(context) ? 1.12 : 1, duration: const Duration(milliseconds: 200), curve: Curves.easeOutBack, child: Icone(widget.icone, cor: cor, cheio: widget.ligado && widget.icone == Ic.inicio)),
             const SizedBox(width: 14),

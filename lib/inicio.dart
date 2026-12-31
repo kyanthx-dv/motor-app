@@ -13,7 +13,6 @@ import 'lingua.dart';
 import 'nuvem.dart';
 import 'paisagem.dart';
 import 'pecas.dart';
-import 'posts.dart';
 import 'prefs.dart';
 import 'publicar.dart';
 import 'tema.dart';
@@ -111,7 +110,7 @@ class Inicio extends StatelessWidget {
             );
         final lista = RefreshIndicator(
           onRefresh: g.carregar,
-          child: ListView(padding: EdgeInsets.only(bottom: largo ? 0 : 24), children: [
+          child: ListView(padding: EdgeInsets.only(bottom: largo ? 0 : 24 + MediaQuery.paddingOf(context).bottom), children: [
             if (largo)
               _topo(context, largo, destaque)
             else
@@ -125,7 +124,7 @@ class Inicio extends StatelessWidget {
                 decoration: BoxDecoration(color: Cores.fundo, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
                 padding: const EdgeInsets.only(top: 16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  FilaAmigos(margem: m),
+                  FilaAmigos(margem: m, titulo_: (t) => tit(t)),
                   // Fica mesmo sem internet: sao os que ja estao no aparelho.
                   if (g.continuar.isNotEmpty) ...[
                     tit(tr('Continuar jogando')),
@@ -153,7 +152,6 @@ class Inicio extends StatelessWidget {
                       ),
                       const SizedBox(height: 26),
                     ],
-                    DaComunidade(margem: m, titulo_: (f) => tit(tr('Da Comunidade'), tudo: f)),
                     if (g.novos.length <= 4)
                       Padding(
                         padding: EdgeInsets.fromLTRB(m, 0, m, 26),
@@ -198,53 +196,10 @@ class Inicio extends StatelessWidget {
   static double _peso(Jogo j) => (j.curtidas * 3 + j.jogadas + 4) / (1 + DateTime.now().difference(j.atualizado).inHours / 72);
 }
 
-/// Os ultimos posts com imagem, numa fila. Some enquanto nao ha nenhum.
-class DaComunidade extends StatelessWidget {
-  const DaComunidade({super.key, required this.margem, required this.titulo_});
-  final double margem;
-  final Widget Function(VoidCallback) titulo_;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Posts.i,
-        builder: (context, _) {
-          final l = Posts.i.lista.where((p) => p.midia != null && !p.video).take(10).toList();
-          if (l.isEmpty) return const SizedBox.shrink();
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            titulo_(() => Casca.irPara(context, Casca.comunidade)),
-            SizedBox(
-              height: 160 + 52 * MediaQuery.textScalerOf(context).scale(1),
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.symmetric(horizontal: margem),
-                itemCount: l.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 14),
-                itemBuilder: (_, i) => SizedBox(
-                  width: 160,
-                  child: Toque(
-                    aoTocar: () => abrirPost(context, l[i]),
-                    sobe: true,
-                    raio: 14,
-                    nome: tr('{0}, de @{1}', [l[i].titulo, l[i].autor]),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Moldada(child: SizedBox.square(dimension: 160, child: CapaPost(l[i], largura: 400))),
-                      const SizedBox(height: 7),
-                      Text(l[i].titulo, maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
-                      Text('@${l[i].autor}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
-                    ]),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-          ]);
-        },
-      );
-}
-
 /// Os amigos, numa fila: um toque abre a conversa. Primeiro quem escreveu, depois quem esta na app.
 class FilaAmigos extends StatefulWidget {
-  const FilaAmigos({super.key, required this.margem});
+  const FilaAmigos({super.key, required this.margem, required this.titulo_});
+  final Widget Function(String) titulo_;
   final double margem;
 
   @override
@@ -280,65 +235,97 @@ class _FilaAmigosState extends State<FilaAmigos> {
     }
   }
 
+  Widget _cartao({required String nome, required VoidCallback f, required Widget foto, required Widget titulo_, required String estado, bool vivo = false, required String acao, bool forte_ = false}) => SizedBox(
+        width: 142,
+        child: Toque(
+          aoTocar: f,
+          raio: 16,
+          sobe: true,
+          nome: nome,
+          child: ExcludeSemantics(
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(12, 13, 12, 12),
+              decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)),
+              child: Column(children: [
+                SizedBox(height: 54, child: foto),
+                const SizedBox(height: 8),
+                titulo_,
+                const SizedBox(height: 1),
+                Text(estado, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: vivo ? FontWeight.w700 : FontWeight.w400, color: vivo ? Cores.menta : Cores.texto2)),
+                const Spacer(),
+                Container(
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: forte_ ? Cores.menta : Cores.cartao2, borderRadius: BorderRadius.circular(10)),
+                  child: FittedBox(fit: BoxFit.scaleDown, child: Text(acao, maxLines: 1, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: forte_ ? Cores.sobreMenta : Cores.texto))),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+
+  Future<void> _jogarTambem(String id) => tentar(context, () async {
+        final j = await Jogos.i.porId(id);
+        if (!mounted) return;
+        j == null ? aviso(context, tr('Este jogo já não está na Veyra.')) : abrirJogo(context, j);
+      });
+
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<List<ResumoConversa>>(
         valueListenable: Nuvem.i.amigos,
-        builder: (context, l, _) => l.isEmpty
-            ? const SizedBox.shrink()
-            : Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: SizedBox(
-                  height: 78 + 20 * MediaQuery.textScalerOf(context).scale(1),
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    padding: EdgeInsets.symmetric(horizontal: widget.margem - 5),
-                    itemCount: l.length + 1,
-                    itemBuilder: (_, i) {
-                      if (i == l.length) {
-                        return Toque(
-                          aoTocar: () => abrir<void>(context, const Busca()),
-                          raio: 14,
-                          nome: tr('Encontrar pessoas'),
-                          child: ExcludeSemantics(
-                            child: SizedBox(
-                              width: 74,
-                              child: Column(children: [
-                                const SizedBox(height: 6),
-                                Container(width: 58, height: 58, alignment: Alignment.center, decoration: BoxDecoration(color: Cores.cartao, shape: BoxShape.circle, border: Border.all(color: Cores.linha)), child: Icone(Ic.mais, cor: Cores.texto2)),
-                                const SizedBox(height: 6),
-                                Text(tr('Achar'), maxLines: 1, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Cores.texto2)),
-                              ]),
-                            ),
-                          ),
-                        );
-                      }
-                      final c = l[i], n = c.silenciada ? 0 : c.novas;
-                      return Toque(
-                        aoTocar: () async {
-                          await abrir<void>(context, ConversaTela(c.id, c.usuario));
-                          await _ler();
-                        },
-                        raio: 14,
-                        nome: [n > 0 ? tr('Conversa com @{0}, {1} por ler', [c.usuario, n]) : tr('Conversa com @{0}', [c.usuario]), if (c.naApp) tr('Na app agora')].join(', '),
-                        child: ExcludeSemantics(
-                          child: SizedBox(
-                            width: 74,
-                            child: Column(children: [
-                              const SizedBox(height: 6),
-                              Stack(clipBehavior: Clip.none, children: [
-                                Foto(c.usuario, c.avatar, tamanho: 58),
-                                if (c.naApp) const Positioned(right: 0, bottom: 0, child: Bolinha()),
-                                if (n > 0) Positioned(right: -5, top: -4, child: Conta(n)),
-                              ]),
-                              const SizedBox(height: 6),
-                              NomeDe(c.usuario, texto: c.usuario, estilo: TextStyle(fontSize: 13.5, fontWeight: n > 0 ? FontWeight.w800 : FontWeight.w600)),
-                            ]),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
+        builder: (context, todos, _) {
+          if (todos.isEmpty) return const SizedBox.shrink();
+          int peso(ResumoConversa c) => c.jogando != null ? 0 : (c.novas > 0 && !c.silenciada ? 1 : (c.naApp ? 2 : 3));
+          // Quem joga vem primeiro. A ordem de antes desempata.
+          final l = [for (final (i, c) in todos.indexed) (i, c)]..sort((a, b) => peso(a.$2) != peso(b.$2) ? peso(a.$2).compareTo(peso(b.$2)) : a.$1.compareTo(b.$1));
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            widget.titulo_(tr('Amigos')),
+            SizedBox(
+              height: 122 + 46 * MediaQuery.textScalerOf(context).scale(1),
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.symmetric(horizontal: widget.margem),
+                itemCount: l.length + 1,
+                separatorBuilder: (_, __) => const SizedBox(width: 11),
+                itemBuilder: (_, i) {
+                  if (i == l.length) {
+                    return _cartao(
+                      nome: tr('Encontrar pessoas'),
+                      f: () => abrir<void>(context, const Busca()),
+                      foto: Container(width: 54, alignment: Alignment.center, decoration: BoxDecoration(color: Cores.cartao2, shape: BoxShape.circle), child: Icone(Ic.mais, cor: Cores.texto2)),
+                      titulo_: Text(tr('Mais amigos'), maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
+                      estado: tr('Pelo nome ou ID'),
+                      acao: tr('Achar'),
+                    );
+                  }
+                  final c = l[i].$2, n = c.silenciada ? 0 : c.novas, joga = c.jogando != null && c.jogandoId != null;
+                  Future<void> conversar() async {
+                    await abrir<void>(context, ConversaTela(c.id, c.usuario));
+                    await _ler();
+                  }
+
+                  return _cartao(
+                    nome: joga
+                        ? tr('Jogar {0} com @{1}', [c.jogando, c.usuario])
+                        : [n > 0 ? tr('Conversa com @{0}, {1} por ler', [c.usuario, n]) : tr('Conversa com @{0}', [c.usuario]), if (c.naApp) tr('Na app agora')].join(', '),
+                    f: joga ? () => _jogarTambem(c.jogandoId!) : conversar,
+                    foto: Stack(clipBehavior: Clip.none, children: [
+                      Foto(c.usuario, c.avatar, tamanho: 54),
+                      if (c.naApp || joga) const Positioned(right: 0, bottom: 0, child: Bolinha()),
+                      if (n > 0) Positioned(right: -6, top: -4, child: Conta(n)),
+                    ]),
+                    titulo_: NomeDe(c.usuario, texto: c.usuario, estilo: forte),
+                    estado: joga ? c.jogando! : (n > 0 ? (n == 1 ? tr('1 mensagem nova') : tr('{0} mensagens novas', [n])) : (c.naApp ? tr('Na app agora') : tr('Fora da app'))),
+                    vivo: joga || c.naApp || n > 0,
+                    acao: joga ? tr('Jogar também') : tr('Conversar'),
+                    forte_: joga,
+                  );
+                },
               ),
+            ),
+            const SizedBox(height: 20),
+          ]);
+        },
       );
 }

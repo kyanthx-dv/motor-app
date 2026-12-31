@@ -449,7 +449,7 @@ class CartaoDestaque extends StatelessWidget {
     final textos = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text(j.titulo, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(largo ? 26 : 19).copyWith(height: 1.2)),
       const SizedBox(height: 2),
-      Text(autor ? '@${j.autor}, $conta' : conta, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
+      autor ? AutorLinha(j.autor, resto: conta) : Text(conta, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
       if (largo && j.texto.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(j.texto, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(height: 1.45))),
     ]);
     final jogar = BotaoJogar(j, key: ValueKey('jogar ${j.id}'), altura: largo ? 50 : 46);
@@ -496,7 +496,7 @@ class CartaoJogo extends StatelessWidget {
           Moldada(child: AspectRatio(aspectRatio: 16 / 9.4, child: CapaPost(j))),
           const SizedBox(height: 9),
           Text(j.titulo, maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
-          Text(linha ?? '@${j.autor}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
+          linha == null ? AutorLinha(j.autor) : Text(linha!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
         ]),
       );
 }
@@ -536,7 +536,7 @@ class LinhaJogo extends StatelessWidget {
                 if (j.texto.isNotEmpty) Text(j.texto.replaceAll('\n', ' '), maxLines: 1, overflow: TextOverflow.ellipsis),
                 if (agora > 0)
                   Row(children: [Container(width: 9, height: 9, decoration: BoxDecoration(color: Cores.menta, shape: BoxShape.circle)), const SizedBox(width: 8), Expanded(child: Text(agora == 1 ? tr('1 pessoa jogando agora') : tr('{0} jogando agora', [curto(agora)]), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Cores.menta)))])
-                else Text('@${j.autor}, ${usos ? (j.usos == 1 ? tr('1 uso') : tr('{0} usos', [curto(j.usos)])) : (j.jogadas == 1 ? tr('1 pessoa jogou') : tr('{0} jogaram', [curto(j.jogadas)]))}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
+                else AutorLinha(j.autor, resto: usos ? (j.usos == 1 ? tr('1 uso') : tr('{0} usos', [curto(j.usos)])) : (j.jogadas == 1 ? tr('1 pessoa jogou') : tr('{0} jogaram', [curto(j.jogadas)]))),
               ]),
             ),
           ]),

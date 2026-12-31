@@ -833,6 +833,22 @@ class _PintaAsas extends CustomPainter {
 
 // ------------------------------------------------------------------ nome
 /// O nome de alguem, com o efeito que a pessoa usa. [mexe]: so onde ha um nome grande; nas listas a cor fica parada.
+/// O nome de quem fez, com o selo e os efeitos, e o que vier a seguir: "@ana, 12 jogaram".
+class AutorLinha extends StatelessWidget {
+  const AutorLinha(this.usuario, {super.key, this.resto = '', this.tamanho = 14});
+  final String usuario, resto;
+  final double tamanho;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = TextStyle(fontSize: tamanho, color: Cores.texto2);
+    return Row(children: [
+      Flexible(child: NomeDe(usuario, estilo: e)),
+      if (resto.isNotEmpty) Flexible(child: Text(', $resto', maxLines: 1, overflow: TextOverflow.ellipsis, style: e)),
+    ]);
+  }
+}
+
 class NomeDe extends StatelessWidget {
   const NomeDe(this.usuario, {super.key, this.texto, required this.estilo, this.mexe = false, this.linhas = 1, this.efeito, this.fonte, this.prova = false});
   final String usuario;

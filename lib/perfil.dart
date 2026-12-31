@@ -394,7 +394,7 @@ class _CorpoState extends State<_Corpo> {
     final efeito = EfeitoPerfil.de(_visual.efeito);
     final corpo = CenarioPerfil(visual: _visual, child: RefreshIndicator(
       onRefresh: _carregar,
-      child: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+      child: ListView(padding: EdgeInsets.only(bottom: 40 + MediaQuery.paddingOf(context).bottom), children: [
         Stack(children: [
           SizedBox(
             height: capa,

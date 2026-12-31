@@ -64,11 +64,11 @@ class _ComunidadeState extends State<Comunidade> {
         Expanded(
           child: ListenableBuilder(
             listenable: Posts.i,
-            builder: (_, __) => RefreshIndicator(onRefresh: Posts.i.carregar, child: ListView(key: PageStorageKey(_filtro), padding: EdgeInsets.fromLTRB(m, largo ? 24 : 16, m, 104), children: [_lista()])),
+            builder: (_, __) => RefreshIndicator(onRefresh: Posts.i.carregar, child: ListView(key: PageStorageKey(_filtro), padding: EdgeInsets.fromLTRB(m, largo ? 24 : 16, m, 96 + MediaQuery.paddingOf(context).bottom), children: [_lista()])),
           ),
         ),
       ]),
-      if (!largo) Positioned(right: 16, bottom: 16, child: Toque(aoTocar: () => novoPost(context), nome: tr('Publicar'), raio: 18, child: Container(width: 58, height: 58, alignment: Alignment.center, decoration: BoxDecoration(color: Cores.menta, borderRadius: BorderRadius.circular(18), boxShadow: [BoxShadow(color: Cores.mentaEscura, offset: const Offset(0, 3))]), child: Icone(Ic.mais, tamanho: 28, cor: Cores.sobreMenta)))),
+      if (!largo) Positioned(right: 16, bottom: 10 + MediaQuery.paddingOf(context).bottom, child: Toque(aoTocar: () => novoPost(context), nome: tr('Publicar'), raio: 18, child: Container(width: 58, height: 58, alignment: Alignment.center, decoration: BoxDecoration(color: Cores.menta, borderRadius: BorderRadius.circular(18), boxShadow: [BoxShadow(color: Cores.mentaEscura, offset: const Offset(0, 3))]), child: Icone(Ic.mais, tamanho: 28, cor: Cores.sobreMenta)))),
     ]);
   }
 }
