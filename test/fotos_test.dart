@@ -196,7 +196,7 @@ void main() {
         await foto(t, nome, EditorJogo(m), tocar: tocar);
       }
 
-      await doEditor('ed_mapa', antes: (m) => m.tocar(const Offset(90, 380)));
+      await doEditor('ed_mapa', antes: (m) => m.tocar(const Offset(190, 380)));
       await doEditor('ed_ajustes', tocar: 'Ajustes do objeto');
       await doEditor('ed_juntar', tocar: 'Juntar');
       await doEditor('ed_cena', tocar: 'Cena', antes: (m) => m.verFundo = true);
