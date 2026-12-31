@@ -61,7 +61,7 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
   Size _area = Size.zero;
   bool _painel = false;
   var _gesto = _Gesto.nada;
-  Offset _inicio = Offset.zero;
+  Offset _inicio = Offset.zero, _desvio = Offset.zero;
   double _escala = 1;
   bool _direita = false, _baixo = false;
 
@@ -102,6 +102,19 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
       });
 
   // ------------------------------------------------------------ mapa
+  /// Ao abrir ve-se de perto, a volta do jogador: um jogo deitado inteiro num celular em pe fica pequeno para o dedo.
+  void _abrirVista(Size t) {
+    _vista.enquadrar(t, m.telaW, m.telaH, margem: 18);
+    final z = min(1.0, t.height * 0.72 / m.telaH);
+    if (z <= _vista.zoom * 1.15) return;
+    final j = m.nomes.indexOf('jogador');
+    final c = j < 0 || j >= m.quadro.n ? Offset(m.telaW / 2, m.telaH / 2) : Offset(m.quadro.x(j), m.quadro.y(j));
+    final meio = t.width / 2 / z;
+    _vista
+      ..zoom = z
+      ..pan = Offset(t.width / 2 - c.dx.clamp(meio - 20, max(meio - 20, m.telaW - meio + 20)) * z, (t.height - m.telaH * z) / 2);
+  }
+
   void _enquadrar() => setState(() => _vista.enquadrar(_area, m.telaW, m.telaH, margem: 18));
 
   /// O meio do que se ve, dentro da tela do jogo: e ali que nasce um objeto.
@@ -122,22 +135,25 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
     if (r == null || d.pointerCount > 1) return;
     _inicio = _vista.mundo(p);
     // Os cantos ficam por fora do desenho; num objeto pequeno, o meio continua a servir para mover.
-    var perto = 30.0;
+    final mol = _moldura(r);
+    var perto = 25.0;
     for (final (dir, bai) in const [(false, false), (true, false), (false, true), (true, true)]) {
-      final c = _canto(r, dir, bai);
-      final longe = (p - c).distance;
-      if (longe < perto && (r.shortestSide > 40 || !r.contains(p))) {
+      final c = _canto(mol, dir, bai), longe = (p - c).distance;
+      if (longe < perto) {
         perto = longe;
         _gesto = _Gesto.puxar;
         _direita = dir;
         _baixo = bai;
+        _desvio = c - _canto(r, dir, bai);
       }
     }
-    if (_gesto == _Gesto.mapa && r.inflate(r.shortestSide < 40 ? 16 : 8).contains(p)) _gesto = _Gesto.mover;
+    if (_gesto == _Gesto.mapa && mol.inflate(4).contains(p)) _gesto = _Gesto.mover;
     if (_gesto != _Gesto.mapa) m.comecarGesto();
   }
 
-  static Offset _canto(Rect r, bool dir, bool bai) => Offset(dir ? r.right + 6 : r.left - 6, bai ? r.bottom + 6 : r.top - 6);
+  /// A moldura do escolhido, em volta do desenho e nunca mais pequena do que um dedo precisa.
+  static Rect _moldura(Rect r) => Rect.fromCenter(center: r.center, width: max(r.width + 12, 62), height: max(r.height + 12, 62));
+  static Offset _canto(Rect m, bool dir, bool bai) => Offset(dir ? m.right : m.left, bai ? m.bottom : m.top);
 
   void _andar(ScaleUpdateDetails d) {
     if (d.pointerCount > 1 && _gesto != _Gesto.mapa) {
@@ -149,7 +165,7 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
       case _Gesto.mover:
         m.arrastar(_vista.mundo(d.localFocalPoint) - _inicio);
       case _Gesto.puxar:
-        m.puxar(_direita, _baixo, _vista.mundo(d.localFocalPoint - Offset(_direita ? 6 : -6, _baixo ? 6 : -6)));
+        m.puxar(_direita, _baixo, _vista.mundo(d.localFocalPoint - _desvio));
       case _Gesto.mapa:
         setState(() {
           _vista.deslocar(d.focalPointDelta);
@@ -223,7 +239,7 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
   Widget _mapa() => LayoutBuilder(builder: (context, c) {
         final t = Size(c.maxWidth, c.maxHeight);
         if (_area.isEmpty) {
-          _vista.enquadrar(t, m.telaW, m.telaH, margem: 18);
+          _abrirVista(t);
         } else if (t != _area) {
           _vista.deslocar(t.center(Offset.zero) - _area.center(Offset.zero));
         }
@@ -276,10 +292,10 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
 
   Widget _acoes(Rect r, Size t) {
     const w = 142.0, h = 50.0;
-    final cima = r.top - h - 20;
+    final mol = _moldura(r), cima = mol.top - h - 14;
     return Positioned(
       left: (r.center.dx - w / 2).clamp(8, max(8, t.width - w - 8)),
-      top: cima > 64 ? cima : (r.bottom + 20).clamp(64, max(64, t.height - h - 8)),
+      top: cima > 64 ? cima : (mol.bottom + 14).clamp(64, max(64, t.height - h - 8)),
       child: Container(
         height: h,
         padding: const EdgeInsets.symmetric(horizontal: 3),
@@ -395,13 +411,13 @@ class _Marca extends CustomPainter {
     if (x == null) return;
     final cor = Cores.menta;
     c.drawRect(
-        x.inflate(6),
+        _EditorJogoState._moldura(x),
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2.5
           ..color = cor);
     for (final (a, b) in const [(false, false), (true, false), (false, true), (true, true)]) {
-      final p = _EditorJogoState._canto(x, a, b);
+      final p = _EditorJogoState._canto(_EditorJogoState._moldura(x), a, b);
       c
         ..drawCircle(p, 9, Paint()..color = cor)
         ..drawCircle(p, 6, Paint()..color = Cores.cartao);

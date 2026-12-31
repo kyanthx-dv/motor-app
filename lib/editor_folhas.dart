@@ -203,7 +203,7 @@ class _Cena extends StatelessWidget {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(tr('Como se joga'), style: forte),
             const SizedBox(height: 10),
-            Row(children: [
+            IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Expanded(child: _Escolha(tr('Visto de cima'), tr('Anda para todos os lados'), !lados, () => m.fazer(() => m.ed
                 ..definirEstado('tipo', '"rpg"')
                 ..definirEstado('gravidade', '')))),
@@ -211,7 +211,7 @@ class _Cena extends StatelessWidget {
               Expanded(child: _Escolha(tr('De lado'), tr('Cai e pula'), lados, () => m.fazer(() => m.ed
                 ..definirEstado('tipo', '"plataforma"')
                 ..definirEstado('gravidade', '{"x": 0, "y": 1000}')))),
-            ]),
+            ])),
             if (lados) ...[const SizedBox(height: 14), CampoNumero(tr('Gravidade'), gy, (v) => m.mudarEstado('gravidade', {'x': 0, 'y': v}), min: 0, max: 5000)],
             const SizedBox(height: 8),
             _Liga(tr('Mostrar o fundo enquanto edito'), m.verFundo, (v) {

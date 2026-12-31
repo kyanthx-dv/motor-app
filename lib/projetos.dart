@@ -20,6 +20,14 @@ class Projeto {
   File get capa => File('$pasta/capa.png');
 }
 
+/// O nucleo so le larguras inteiras: 800.0 num modelo fazia o chao desaparecer do mapa.
+Object? _inteiros(Object? v) => switch (v) {
+      final double d when d == d.roundToDouble() => d.round(),
+      final List l => [for (final x in l) _inteiros(x)],
+      final Map m => {for (final e in m.entries) '${e.key}': _inteiros(e.value)},
+      _ => v,
+    };
+
 class Projetos extends ChangeNotifier {
   Projetos._();
   static final i = Projetos._();
@@ -76,7 +84,7 @@ class Projetos extends ChangeNotifier {
         for (final t in textos.entries) {
           File('$raiz/${t.key}')
             ..parent.createSync(recursive: true)
-            ..writeAsStringSync(t.value);
+            ..writeAsStringSync(t.key.endsWith('.json') ? jsonEncode(_inteiros(jsonDecode(t.value))) : t.value);
         }
         for (final a in m.arquivos.entries) {
           final d = dados[a.key]!;

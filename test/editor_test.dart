@@ -80,6 +80,9 @@ void main() {
         final erros = <String>[];
         m.aoFalhar = erros.add;
         expect(m.telaH > m.telaW, v, reason: id);
+        for (var i = 0; i < m.quadro.n; i++) {
+          expect([m.quadro.w(i), m.quadro.h(i)], everyElement(greaterThan(3)), reason: '$id: ${m.nomes[i]} nao se ve');
+        }
         int joysticks() => (m.estado['interface'] as List? ?? const []).where((x) => (x as Map)['tipo'] == 'joystick').length;
         final antes = m.quadro.n, tinha = joysticks();
         const tipos = ['jogador', 'inimigo', 'chao', 'coletavel', 'texto', 'luz', 'sensor', 'circulo', 'vazio'];
@@ -111,6 +114,8 @@ void main() {
     m.juntar('chao', const Offset(400, 200));
     m.escolher(null);
     await tela(t, EditorJogo(m), cel);
+    await t.tap(find.byTooltip('Ver a tela toda'));
+    await passar(t, 2);
     // Tocar escolhe; so depois e que arrastar move.
     await t.tapAt(em(t, m, const Offset(400, 200)));
     await passar(t, 3);
