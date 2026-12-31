@@ -409,9 +409,9 @@ class _CorpoState extends State<_Corpo> {
     final cargos = EtiquetasCargos.de(p);
     final identidade = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Flexible(child: _visual.nome == null ? Text(nome.isEmpty ? '@${widget.usuario}' : nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(largo ? 34 : 26)) : NomeDe(widget.usuario, texto: nome.isEmpty ? null : nome, linhas: 2, mexe: true, efeito: _visual.nome, estilo: titulo(largo ? 34 : 26))),
+        Flexible(child: _visual.nome == null && _visual.fonte == null ? Text(nome.isEmpty ? '@${widget.usuario}' : nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(largo ? 34 : 26)) : NomeDe(widget.usuario, texto: nome.isEmpty ? null : nome, linhas: 2, mexe: true, prova: true, efeito: _visual.nome, fonte: _visual.fonte, estilo: titulo(largo ? 34 : 26))),
         if (cargos.contains('verificado') && widget.usuario != contaVeyra) const Padding(padding: EdgeInsets.only(left: 8), child: Selo()),
-        if (widget.usuario == contaVeyra) Padding(padding: const EdgeInsets.only(left: 8), child: Tooltip(message: tr('Conta oficial'), child: Icone(Ic.selo, tamanho: 22, cor: Cores.menta))),
+        if (widget.usuario == contaVeyra) Padding(padding: const EdgeInsets.only(left: 8), child: Tooltip(message: tr('Conta oficial'), child: SeloCheio(tamanho: 22, cor: Cores.menta, certo: Cores.sobreMenta))),
       ]),
       Wrap(spacing: 9, crossAxisAlignment: WrapCrossAlignment.center, children: [
         if (nome.isNotEmpty) Text('@${widget.usuario}', maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),

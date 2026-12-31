@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'tema.dart';
@@ -196,6 +198,36 @@ class _PintaIcone extends CustomPainter {
 
   @override
   bool shouldRepaint(_PintaIcone o) => o.d != d || o.cor != cor || o.cheio != cheio;
+}
+
+/// O selo de verificado: cheio, de borda ondulada, com o certo por dentro.
+class SeloCheio extends StatelessWidget {
+  const SeloCheio({super.key, required this.tamanho, required this.cor, required this.certo});
+  final double tamanho;
+  final Color cor, certo;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(tamanho), painter: _PintaSelo(cor, certo));
+}
+
+class _PintaSelo extends CustomPainter {
+  const _PintaSelo(this.cor, this.certo);
+  final Color cor, certo;
+
+  @override
+  void paint(Canvas c, Size s) {
+    c.scale(s.width / 24);
+    final p = Path();
+    for (var i = 0; i <= 80; i++) {
+      final a = i / 80 * 2 * math.pi, r = 10.3 + 0.95 * math.cos(a * 8), x = 12 + r * math.cos(a), y = 12 + r * math.sin(a);
+      i == 0 ? p.moveTo(x, y) : p.lineTo(x, y);
+    }
+    c.drawPath(p..close(), Paint()..color = cor);
+    c.drawPath(Path()..moveTo(7.6, 12.4)..lineTo(10.7, 15.4)..lineTo(16.4, 9.2), Paint()..color = certo..style = PaintingStyle.stroke..strokeWidth = 2.6..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round);
+  }
+
+  @override
+  bool shouldRepaint(_PintaSelo o) => o.cor != cor || o.certo != certo;
 }
 
 /// O passaro da Veyra, foto de quem ainda nao pos a sua.

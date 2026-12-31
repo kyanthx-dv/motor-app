@@ -59,7 +59,7 @@ class RetratoOficial extends StatelessWidget {
 Widget nomeOficial(String nome) => Row(children: [
       Flexible(child: Text(nome, maxLines: 1, overflow: TextOverflow.ellipsis, style: forte.copyWith(fontSize: 16))),
       const SizedBox(width: 6),
-      Icone(Ic.selo, tamanho: 18, cor: Cores.menta),
+      SeloCheio(tamanho: 18, cor: Cores.menta, certo: Cores.sobreMenta),
     ]);
 
 /// O aviso como a pessoa o ve. [tocar] nulo = so para ver antes de mandar.

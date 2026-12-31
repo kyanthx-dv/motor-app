@@ -3,7 +3,7 @@
 
 create table privado.loja (
   id text primary key check (id ~ '^[a-z_]{2,24}$'),
-  tipo text not null check (tipo in ('moldura', 'tema', 'efeito', 'nome', 'pack')),
+  tipo text not null check (tipo in ('moldura', 'tema', 'efeito', 'nome', 'fonte', 'pack')),
   preco integer not null check (preco > 0),
   ordem integer not null,
   a_venda boolean not null default true,
@@ -32,7 +32,8 @@ insert into privado.loja (id, tipo, preco, ordem) values
   ('t_floresta', 'tema', 400, 1), ('t_oceano', 'tema', 400, 2), ('t_doce', 'tema', 500, 3), ('t_brasa', 'tema', 500, 4), ('t_poente', 'tema', 600, 5), ('t_galaxia', 'tema', 800, 6),
   ('e_outono', 'efeito', 500, 1), ('e_estrelas', 'efeito', 600, 2), ('e_plumas', 'efeito', 700, 3),
   ('e_bolhas', 'efeito', 500, 4), ('e_fogos', 'efeito', 600, 5), ('e_aurora', 'efeito', 700, 6), ('e_chamas', 'efeito', 800, 7), ('e_asas', 'efeito', 900, 8),
-  ('n_onda', 'nome', 300, 1), ('n_escrito', 'nome', 300, 2), ('n_gelo', 'nome', 400, 3), ('n_ouro', 'nome', 500, 4), ('n_neon', 'nome', 500, 5), ('n_fogo', 'nome', 600, 6), ('n_arcoiris', 'nome', 700, 7);
+  ('n_onda', 'nome', 300, 1), ('n_escrito', 'nome', 300, 2), ('n_gelo', 'nome', 400, 3), ('n_ouro', 'nome', 500, 4), ('n_neon', 'nome', 500, 5), ('n_fogo', 'nome', 600, 6), ('n_arcoiris', 'nome', 700, 7),
+  ('f_pincel', 'fonte', 300, 1), ('f_quadrinhos', 'fonte', 300, 2), ('f_manuscrita', 'fonte', 300, 3), ('f_pixel', 'fonte', 400, 4), ('f_futuro', 'fonte', 400, 5), ('f_terror', 'fonte', 400, 6);
 -- Um pack tem em `dados` o que traz.
 insert into privado.loja (id, tipo, preco, ordem, dados) values
   ('p_outono', 'pack', 1100, 1, '{"itens": ["m_outono", "t_brasa", "e_outono"]}'),
@@ -124,7 +125,7 @@ create function privado.usar_item(tipo_ text, item_ text) returns jsonb language
 declare eu uuid := auth.uid(); v jsonb; x jsonb;
 begin
   if eu is null then raise exception 'Entre na sua conta.' using errcode = 'P0001'; end if;
-  if tipo_ is null or tipo_ not in ('moldura', 'tema', 'efeito', 'nome') then raise exception 'Este pedido não serve.' using errcode = 'P0001'; end if;
+  if tipo_ is null or tipo_ not in ('moldura', 'tema', 'efeito', 'nome', 'fonte') then raise exception 'Este pedido não serve.' using errcode = 'P0001'; end if;
   if item_ is not null and not exists (select 1 from privado.itens i join privado.loja l on l.id = i.item where i.usuario = eu and i.item = item_ and l.tipo = tipo_) then
     raise exception 'Isto ainda não é seu.' using errcode = 'P0001';
   end if;

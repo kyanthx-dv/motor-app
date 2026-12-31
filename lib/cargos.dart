@@ -66,7 +66,7 @@ class Selo extends StatelessWidget {
   final double tamanho;
 
   @override
-  Widget build(BuildContext context) => Toque(aoTocar: () => explicarCargos(context), raio: tamanho / 2, nome: tr('Verificado'), child: Icone(Ic.selo, tamanho: tamanho, cor: Cores.menta));
+  Widget build(BuildContext context) => Toque(aoTocar: () => explicarCargos(context), raio: tamanho / 2, nome: tr('Verificado'), child: SeloCheio(tamanho: tamanho, cor: Cores.menta, certo: Cores.sobreMenta));
 }
 
 /// O quadrado com o simbolo do cargo, para as listas.

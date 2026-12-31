@@ -44,6 +44,7 @@ class Servidor {
     for (final (i, p) in const [('t_floresta', 400), ('t_oceano', 400), ('t_doce', 500), ('t_brasa', 500), ('t_poente', 600), ('t_galaxia', 800)]) item(i, 'tema', p),
     for (final (i, p) in const [('e_outono', 500), ('e_estrelas', 600), ('e_plumas', 700), ('e_bolhas', 500), ('e_fogos', 600), ('e_aurora', 700), ('e_chamas', 800), ('e_asas', 900)]) item(i, 'efeito', p),
     for (final (i, p) in const [('n_onda', 300), ('n_escrito', 300), ('n_gelo', 400), ('n_ouro', 500), ('n_neon', 500), ('n_fogo', 600), ('n_arcoiris', 700)]) item(i, 'nome', p),
+    for (final (i, p) in const [('f_pincel', 300), ('f_quadrinhos', 300), ('f_manuscrita', 300), ('f_pixel', 400), ('f_futuro', 400), ('f_terror', 400)]) item(i, 'fonte', p),
     item('x_abcdefghijkl', 'efeito', 50, nome: 'Neve', dados: {'modo': 'cai', 'forma': 'floco', 'cores': ['#FFFFFF']}, limite: 20, restam: 12),
   ];
   Map<String, Object?> visual = {};

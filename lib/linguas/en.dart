@@ -2070,4 +2070,13 @@ const en = <String, String>{
   'A Veyra confirmou que é mesmo esta pessoa': 'Veyra confirmed this is really that person',
   'O que mostrar no perfil': 'What to show on your profile',
   'Nas conversas o cargo da equipe aparece sempre': 'In chats, team roles always show',
+  'Molduras, temas, efeitos e letras': 'Frames, themes, effects and fonts',
+  'Letras': 'Fonts',
+  'Letra': 'Font',
+  'Quadrinhos': 'Comic',
+  'Manuscrita': 'Handwritten',
+  'Pixel': 'Pixel',
+  'Futuro': 'Future',
+  'Terror': 'Horror',
+  'A letra do seu nome. Junta-se com um efeito': 'The font of your name. Works together with an effect',
 };

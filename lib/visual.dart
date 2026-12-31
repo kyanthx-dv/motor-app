@@ -12,24 +12,25 @@ import 'tema.dart';
 
 // ------------------------------------------------------------------ o que cada pessoa usa
 class Visual {
-  const Visual({this.moldura, this.tema, this.efeito, this.nome, this.selo = false});
+  const Visual({this.moldura, this.tema, this.efeito, this.nome, this.fonte, this.selo = false});
   Visual.de(Object? j)
       : moldura = j is Map ? j['moldura'] : null,
         tema = j is Map ? j['tema'] : null,
         efeito = j is Map ? j['efeito'] : null,
         nome = j is Map ? j['nome'] : null,
+        fonte = j is Map ? j['fonte'] : null,
         selo = j is Map && j['selo'] == true;
 
   /// O id de um da casa, ou a receita (um mapa com `id`).
-  final Object? moldura, tema, efeito, nome;
+  final Object? moldura, tema, efeito, nome, fonte;
 
   /// Verificado pela Veyra (e quis mostrar).
   final bool selo;
-  static const tipos = ['moldura', 'tema', 'efeito', 'nome'];
+  static const tipos = ['moldura', 'tema', 'efeito', 'nome', 'fonte'];
   static const nenhum = Visual();
   static String? id(Object? x) => x is String ? x : (x is Map ? x['id'] as String? : null);
-  Visual com(String tipo, Object? x) => Visual(moldura: tipo == 'moldura' ? x : moldura, tema: tipo == 'tema' ? x : tema, efeito: tipo == 'efeito' ? x : efeito, nome: tipo == 'nome' ? x : nome, selo: selo);
-  Object? operator [](String tipo) => switch (tipo) { 'moldura' => moldura, 'tema' => tema, 'nome' => nome, _ => efeito };
+  Visual com(String tipo, Object? x) => Visual(moldura: tipo == 'moldura' ? x : moldura, tema: tipo == 'tema' ? x : tema, efeito: tipo == 'efeito' ? x : efeito, nome: tipo == 'nome' ? x : nome, fonte: tipo == 'fonte' ? x : fonte, selo: selo);
+  Object? operator [](String tipo) => switch (tipo) { 'moldura' => moldura, 'tema' => tema, 'nome' => nome, 'fonte' => fonte, _ => efeito };
 }
 
 /// As molduras de quem aparece na app. Cada foto pede a sua; os pedidos do mesmo quadro vao juntos.
@@ -64,7 +65,7 @@ class Visuais extends ChangeNotifier {
       for (final u in l) {
         _de[u] = (Visual.de(r[u]), agora);
       }
-      if (l.any((u) => _de[u]!.$1.moldura != null || _de[u]!.$1.nome != null || _de[u]!.$1.selo)) notifyListeners();
+      if (l.any((u) => _de[u]!.$1.moldura != null || _de[u]!.$1.nome != null || _de[u]!.$1.fonte != null || _de[u]!.$1.selo)) notifyListeners();
     } on ErroNuvem {
       _parado = DateTime.now();
     }
@@ -73,7 +74,7 @@ class Visuais extends ChangeNotifier {
 
   void mudou(String usuario, Visual v) {
     final selo = v.selo || (_de[usuario]?.$1.selo ?? false);
-    _de[usuario] = (Visual(moldura: v.moldura, tema: v.tema, efeito: v.efeito, nome: v.nome, selo: selo), DateTime.now());
+    _de[usuario] = (Visual(moldura: v.moldura, tema: v.tema, efeito: v.efeito, nome: v.nome, fonte: v.fonte, selo: selo), DateTime.now());
     notifyListeners();
   }
 
@@ -194,6 +195,18 @@ Color corDaMoldura(Object? m) => switch (m) {
       Map() => MolduraFeita.de(m)!.anel,
       _ => const Color(0xFFFFC857),
     };
+
+/// As letras do nome: a familia, e quanto se ajusta o tamanho para todas parecerem do mesmo.
+const fontesDoNome = {
+  'f_pincel': ('NomePincel', 0.92),
+  'f_quadrinhos': ('NomeQuadrinhos', 1.1),
+  'f_manuscrita': ('NomeManuscrita', 1.26),
+  'f_pixel': ('NomePixel', 0.68),
+  'f_futuro': ('NomeFuturo', 0.88),
+  'f_terror': ('NomeTerror', 1.08),
+};
+
+TextStyle _comFonte(TextStyle e, Object? fonte) => switch (fontesDoNome[fonte]) { (final f, final k) => e.copyWith(fontFamily: f, fontSize: (e.fontSize ?? 15) * k, height: 1.3), _ => e };
 
 /// [modo]: brilho (a cor corre), neon (pulsa), escrito (letra a letra) ou onda (as letras balancam).
 class NomeEnfeitado {
@@ -821,7 +834,7 @@ class _PintaAsas extends CustomPainter {
 // ------------------------------------------------------------------ nome
 /// O nome de alguem, com o efeito que a pessoa usa. [mexe]: so onde ha um nome grande; nas listas a cor fica parada.
 class NomeDe extends StatelessWidget {
-  const NomeDe(this.usuario, {super.key, this.texto, required this.estilo, this.mexe = false, this.linhas = 1, this.efeito});
+  const NomeDe(this.usuario, {super.key, this.texto, required this.estilo, this.mexe = false, this.linhas = 1, this.efeito, this.fonte, this.prova = false});
   final String usuario;
 
   /// Em vez do @.
@@ -830,22 +843,23 @@ class NomeDe extends StatelessWidget {
   final bool mexe;
   final int linhas;
 
-  /// Um efeito para experimentar.
-  final Object? efeito;
+  /// [prova]: mostra este efeito e esta fonte, e nao os que a pessoa usa.
+  final Object? efeito, fonte;
+  final bool prova;
 
-  static Widget _comSelo(Widget nome, bool selo, double tamanho) => !selo ? nome : Row(mainAxisSize: MainAxisSize.min, children: [Flexible(child: nome), const SizedBox(width: 5), Icone(Ic.selo, tamanho: tamanho * 1.12, cor: Cores.menta)]);
+  static Widget _comSelo(Widget nome, bool selo, double tamanho) => !selo ? nome : Row(mainAxisSize: MainAxisSize.min, children: [Flexible(child: nome), const SizedBox(width: 5), SeloCheio(tamanho: tamanho * 1.12, cor: Cores.menta, certo: Cores.sobreMenta)]);
 
   @override
   Widget build(BuildContext context) {
     final t = texto ?? '@$usuario';
-    if (efeito != null) return _com(NomeEnfeitado.de(efeito), t);
+    if (prova) return _com(NomeEnfeitado.de(efeito), t, _comFonte(estilo, fonte));
     return ListenableBuilder(listenable: Visuais.i, builder: (_, __) {
       final v = Visuais.i.de(usuario);
-      return _comSelo(_com(NomeEnfeitado.de(v?.nome), t), v?.selo ?? false, estilo.fontSize ?? 15);
+      return _comSelo(_com(NomeEnfeitado.de(v?.nome), t, _comFonte(estilo, v?.fonte)), v?.selo ?? false, estilo.fontSize ?? 15);
     });
   }
 
-  Widget _com(NomeEnfeitado? n, String t) => n == null ? Text(t, maxLines: linhas, overflow: TextOverflow.ellipsis, style: estilo) : _NomeVivo(n, t, estilo, linhas, mexe);
+  Widget _com(NomeEnfeitado? n, String t, TextStyle estilo) => n == null ? Text(t, maxLines: linhas, overflow: TextOverflow.ellipsis, style: estilo) : _NomeVivo(n, t, estilo, linhas, mexe);
 }
 
 class _NomeVivo extends StatefulWidget {

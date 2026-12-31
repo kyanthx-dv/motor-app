@@ -57,7 +57,7 @@ class _CuidarNinhoState extends State<CuidarNinho> {
   }
 
   String _estado(Item i) => [
-        tr(const {'pack': 'Pack', 'moldura': 'Moldura', 'tema': 'Tema', 'efeito': 'Efeito', 'nome': 'Nome'}[i.tipo] ?? ''),
+        tr(const {'pack': 'Pack', 'moldura': 'Moldura', 'tema': 'Tema', 'efeito': 'Efeito', 'nome': 'Nome', 'fonte': 'Letra'}[i.tipo] ?? ''),
         i.vende ? tr('{0} plumas', [pontosBonitos(i.preco)]) : (i.aVenda ? tr('O prazo acabou') : tr('Fora da loja')),
         i.limite == null ? (i.tem == 1 ? tr('1 pessoa tem') : tr('{0} têm', [i.tem])) : tr('{0} de {1} vendidos', [i.tem, i.limite]),
       ].join(', ');

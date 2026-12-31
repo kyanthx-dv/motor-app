@@ -47,6 +47,25 @@ flutter:
       fonts:
         - asset: assets/fontes/Fredoka_600SemiBold.ttf
           weight: 600
+    # As letras que se compram para o nome (Ninho). Livres, licencas em assets/fontes/nomes/LICENCAS.txt.
+    - family: NomePixel
+      fonts:
+        - asset: assets/fontes/nomes/Pixel.ttf
+    - family: NomePincel
+      fonts:
+        - asset: assets/fontes/nomes/Pincel.ttf
+    - family: NomeQuadrinhos
+      fonts:
+        - asset: assets/fontes/nomes/Quadrinhos.ttf
+    - family: NomeFuturo
+      fonts:
+        - asset: assets/fontes/nomes/Futuro.ttf
+    - family: NomeTerror
+      fonts:
+        - asset: assets/fontes/nomes/Terror.ttf
+    - family: NomeManuscrita
+      fonts:
+        - asset: assets/fontes/nomes/Manuscrita.ttf
     # As letras do jogo, para o mapa do editor as mostrar iguais.
     - family: VeyraTexto
       fonts:

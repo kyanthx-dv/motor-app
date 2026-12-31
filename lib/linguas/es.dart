@@ -2070,4 +2070,13 @@ const es = <String, String>{
   'A Veyra confirmou que é mesmo esta pessoa': 'Veyra confirmó que es realmente esta persona',
   'O que mostrar no perfil': 'Qué mostrar en el perfil',
   'Nas conversas o cargo da equipe aparece sempre': 'En los chats, el cargo del equipo aparece siempre',
+  'Molduras, temas, efeitos e letras': 'Marcos, temas, efectos y letras',
+  'Letras': 'Letras',
+  'Letra': 'Letra',
+  'Quadrinhos': 'Cómic',
+  'Manuscrita': 'Manuscrita',
+  'Pixel': 'Píxel',
+  'Futuro': 'Futuro',
+  'Terror': 'Terror',
+  'A letra do seu nome. Junta-se com um efeito': 'La letra de tu nombre. Se combina con un efecto',
 };

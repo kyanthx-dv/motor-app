@@ -21,10 +21,11 @@ const nomesDosItens = {
   't_floresta': 'Floresta', 't_oceano': 'Oceano', 't_doce': 'Doce', 't_brasa': 'Brasa', 't_poente': 'Pôr do sol', 't_galaxia': 'Galáxia', //
   'e_outono': 'Folhas de outono', 'e_estrelas': 'Estrelas cadentes', 'e_plumas': 'Chuva de plumas', 'e_bolhas': 'Fundo do mar', 'e_fogos': 'Fogos de artifício', 'e_aurora': 'Aurora', 'e_chamas': 'Chamas', 'e_asas': 'Asas abertas', //
   'n_onda': 'Onda', 'n_escrito': 'Escrito', 'n_gelo': 'Gelo', 'n_ouro': 'Ouro', 'n_neon': 'Neon', 'n_fogo': 'Fogo', 'n_arcoiris': 'Arco-íris', //
+  'f_pincel': 'Pincel', 'f_quadrinhos': 'Quadrinhos', 'f_manuscrita': 'Manuscrita', 'f_pixel': 'Pixel', 'f_futuro': 'Futuro', 'f_terror': 'Terror', //
   'p_outono': 'Pack Outono', 'p_veyra': 'Pack Veyra', 'p_noite': 'Pack Noite',
 };
 
-const tiposDeItem = {'pack': 'Packs', 'moldura': 'Molduras', 'tema': 'Temas', 'efeito': 'Efeitos', 'nome': 'Nomes'};
+const tiposDeItem = {'pack': 'Packs', 'moldura': 'Molduras', 'tema': 'Temas', 'efeito': 'Efeitos', 'nome': 'Nomes', 'fonte': 'Letras'};
 
 /// Um item da loja, como o servidor o da.
 class Item {
@@ -101,7 +102,7 @@ class AmostraPerfil extends StatelessWidget {
                       Positioned(left: 0, right: 0, top: 0, height: 116, child: Banner_(capa, largura: 700)),
                       if (e?.modo == 'asas') Positioned(left: -42, top: -2, child: AsasPerfil(e!, tamanho: 216)),
                       Positioned(left: 18, top: 70, child: v.moldura != null ? Foto(u, Posts.i.fotoDe(u), tamanho: 96, moldura: v.moldura) : Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: t?.fundo ?? Cores.fundo, shape: BoxShape.circle), child: Foto(u, Posts.i.fotoDe(u), tamanho: 84, semMoldura: true))),
-                      Positioned(left: 124, top: 126, right: 12, child: NomeDe(u, efeito: v.nome, mexe: true, estilo: titulo(18))),
+                      Positioned(left: 124, top: 126, right: 12, child: NomeDe(u, prova: true, efeito: v.nome, fonte: v.fonte, mexe: true, estilo: titulo(18))),
                       Positioned(
                         left: 18,
                         right: 18,
@@ -145,7 +146,7 @@ class DesenhoItem extends StatelessWidget {
     for (final x in i.traz) {
       // Um item que so se vende no pack pode nao vir na lista: os da casa conhecem-se pelo nome.
       final o = outros.where((o) => o.id == x).firstOrNull;
-      final tipo = o?.tipo ?? const {'m': 'moldura', 't': 'tema', 'e': 'efeito', 'n': 'nome'}[x[0]];
+      final tipo = o?.tipo ?? const {'m': 'moldura', 't': 'tema', 'e': 'efeito', 'n': 'nome', 'f': 'fonte'}[x[0]];
       if (tipo != null && v[tipo] == null) v = v.com(tipo, o?.desenho ?? x);
     }
     return v;
@@ -154,7 +155,7 @@ class DesenhoItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final u = Nuvem.i.usuario ?? 'veyra';
-    if (i.tipo == 'nome') return SizedBox(height: altura, child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Padding(padding: const EdgeInsets.all(8), child: NomeDe(u, efeito: i.desenho, mexe: true, estilo: titulo(altura > 100 ? 25 : 16))))));
+    if (i.tipo == 'nome' || i.tipo == 'fonte') return SizedBox(height: altura, child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Padding(padding: const EdgeInsets.all(8), child: NomeDe(u, prova: true, efeito: i.tipo == 'nome' ? i.desenho : null, fonte: i.tipo == 'fonte' ? i.id : null, mexe: true, estilo: titulo(altura > 100 ? 25 : 16))))));
     return i.tipo == 'moldura'
         ? SizedBox(height: altura, child: Center(child: Foto(u, Posts.i.fotoDe(u), tamanho: altura * .74, moldura: i.desenho)))
         : AmostraPerfil(visualDe(i, outros), altura: altura);
@@ -297,7 +298,7 @@ class _ItemTelaState extends State<ItemTela> {
   /// O perfil como ficaria: o que ja uso, com isto por cima.
   Visual get _prova {
     final v = DesenhoItem.visualDe(_i, _outros);
-    return Visual(moldura: v.moldura ?? _uso.moldura, tema: v.tema ?? _uso.tema, efeito: v.efeito ?? _uso.efeito, nome: v.nome ?? _uso.nome);
+    return Visual(moldura: v.moldura ?? _uso.moldura, tema: v.tema ?? _uso.tema, efeito: v.efeito ?? _uso.efeito, nome: v.nome ?? _uso.nome, fonte: v.fonte ?? _uso.fonte);
   }
 
   Future<void> _comprar() async {
@@ -341,6 +342,7 @@ class _ItemTelaState extends State<ItemTela> {
     final oque = switch (_i.tipo) {
       'moldura' => tr('Moldura da foto. Aparece em toda a app'),
       'tema' => tr('Tema do perfil. Quem visitar também vê'),
+      'fonte' => tr('A letra do seu nome. Junta-se com um efeito'),
       'nome' => tr('Efeito do nome. Aparece no perfil, nas conversas e nos comentários'),
       'efeito' => (e?.segundos ?? 0) > 0 ? tr('Efeito de entrada: toca {0} segundos ao abrir o perfil', [e!.segundos]) : tr('Efeito do perfil, sempre a tocar'),
       _ => tr('Traz {0}', [[for (final x in _i.traz) _outros.where((o) => o.id == x).firstOrNull?.nome ?? tr(nomesDosItens[x] ?? '')].where((x) => x.isNotEmpty).join(', ')]),
@@ -357,14 +359,14 @@ class _ItemTelaState extends State<ItemTela> {
         Text(oque, textAlign: TextAlign.center, style: apagado.copyWith(fontSize: 15.5, height: 1.4)),
         if (!_i.meu && _i.prazo != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_i.prazo!, textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, color: Cores.erro))),
         const SizedBox(height: 18),
-        if (_i.tipo == 'moldura' || _i.tipo == 'nome' || _i.tipo == 'pack')
+        if (_i.tipo == 'moldura' || _i.tipo == 'nome' || _i.tipo == 'fonte' || _i.tipo == 'pack')
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)),
             child: Row(children: [
               Foto(u, Posts.i.fotoDe(u), tamanho: 50, moldura: _prova.moldura),
               const SizedBox(width: 15),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NomeDe(u, efeito: _prova.nome, mexe: true, estilo: forte), Text(tr('Como fica nas conversas e comentários'), style: TextStyle(fontSize: 14, color: Cores.texto2))])),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NomeDe(u, prova: true, efeito: _prova.nome, fonte: _prova.fonte, mexe: true, estilo: forte), Text(tr('Como fica nas conversas e comentários'), style: TextStyle(fontSize: 14, color: Cores.texto2))])),
             ]),
           ),
         const SizedBox(height: 16),

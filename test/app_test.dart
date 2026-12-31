@@ -912,10 +912,14 @@ void main() {
 
   testWidgets('cada efeito de nome cabe, mexe e diz o nome inteiro a quem ouve', (t) async {
     for (final e in <Object>[...NomeEnfeitado.daCasa.keys, {'modo': 'zzz', 'cores': 3}]) {
-      await tela(t, Center(child: SizedBox(width: 120, child: NomeDe('nome_bem_comprido_demais', efeito: e, mexe: true, estilo: const TextStyle(fontSize: 26)))), cel);
+      await tela(t, Center(child: SizedBox(width: 120, child: NomeDe('nome_bem_comprido_demais', prova: true, efeito: e, fonte: 'f_pixel', mexe: true, estilo: const TextStyle(fontSize: 26)))), cel);
       await t.pump(const Duration(seconds: 1));
       expect(find.bySemanticsLabel('@nome_bem_comprido_demais'), findsOneWidget, reason: '$e');
       expect(t.takeException(), isNull, reason: '$e');
+    }
+    for (final f in fontesDoNome.keys) {
+      expect(File('assets/fontes/nomes/${fontesDoNome[f]!.$1.substring(4)}.ttf').existsSync(), isTrue, reason: f);
+      expect(nomesDosItens, contains(f));
     }
     await t.pumpWidget(const SizedBox());
   });

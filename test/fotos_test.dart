@@ -311,13 +311,14 @@ void main() {
     await foto(t, 'ninho_temas', const Ninho(), tocar: 'Temas');
     await foto(t, 'ninho_efeitos', const Ninho(), tocar: 'Efeitos');
     await foto(t, 'ninho_nomes', const Ninho(), tocar: 'Nomes');
+    await foto(t, 'ninho_letras', const Ninho(), tocar: 'Letras');
     await foto(t, 'ninho_item', ItemTela(itens[7], outros: itens, uso: Visual.nenhum));
     await foto(t, 'ninho_efeito', ItemTela(itens.firstWhere((x) => x.id == 'e_aurora'), outros: itens, uso: const Visual(moldura: 'm_plumas')));
     await foto(t, 'privacidade_cargos', const Config(parte: 2));
     await foto(t, 'cuidar_ninho', const CuidarNinho());
     await foto(t, 'criar_efeito', CriarItem('efeito', itens: itens));
     await foto(t, 'criar_moldura', CriarItem('moldura', itens: itens));
-    for (final (n, v) in const [('plumas', {'moldura': 'm_plumas', 'tema': 't_floresta', 'efeito': 'e_plumas'}), ('noite', {'moldura': 'm_lua', 'tema': 't_galaxia', 'efeito': 'e_estrelas'}), ('asas', {'moldura': 'm_cristais', 'tema': 't_oceano', 'efeito': 'e_asas'}), ('chamas', {'moldura': 'm_outono', 'efeito': 'e_chamas', 'nome': 'n_fogo'}), ('aurora', {'moldura': 'm_vagalumes', 'efeito': 'e_aurora', 'nome': 'n_gelo'}), ('mar', {'moldura': 'm_cometa', 'efeito': 'e_bolhas'}), ('fogos', {'moldura': 'm_blocos', 'tema': 't_poente', 'efeito': 'e_fogos'})]) {
+    for (final (n, v) in const [('plumas', {'moldura': 'm_plumas', 'tema': 't_floresta', 'efeito': 'e_plumas'}), ('noite', {'moldura': 'm_lua', 'tema': 't_galaxia', 'efeito': 'e_estrelas'}), ('asas', {'moldura': 'm_cristais', 'tema': 't_oceano', 'efeito': 'e_asas'}), ('chamas', {'moldura': 'm_outono', 'efeito': 'e_chamas', 'nome': 'n_fogo', 'fonte': 'f_terror'}), ('aurora', {'moldura': 'm_vagalumes', 'efeito': 'e_aurora', 'nome': 'n_gelo', 'fonte': 'f_pincel'}), ('mar', {'moldura': 'm_cometa', 'efeito': 'e_bolhas'}), ('fogos', {'moldura': 'm_blocos', 'tema': 't_poente', 'efeito': 'e_fogos'})]) {
       s.visuais = {'nia': v};
       await foto(t, 'visual_$n', PerfilTela('nia', key: UniqueKey()), ms: 2900);
     }
@@ -326,7 +327,7 @@ void main() {
     Cores.tema = Prefs.i.tema = Tema.noite;
     Visuais.i.limpar();
     s.verificados = {'nia'};
-    s.visuais = {'nia': {'moldura': 'm_plumas'}, 'zed': {'moldura': 'm_lua', 'nome': 'n_arcoiris'}, 'luma': {'moldura': 'm_cristais'}, 'davi': {'moldura': 'm_asas'}, 'kyan': {'moldura': 'm_cometa'}};
+    s.visuais = {'nia': {'moldura': 'm_plumas'}, 'zed': {'moldura': 'm_lua', 'nome': 'n_arcoiris', 'fonte': 'f_quadrinhos'}, 'luma': {'moldura': 'm_cristais', 'nome': 'n_ouro', 'fonte': 'f_pixel'}, 'davi': {'moldura': 'm_asas'}, 'kyan': {'moldura': 'm_cometa'}};
     await foto(t, 'menu_equipe', const _Folha());
     await foto(t, 'painel', const PainelEquipe());
     await foto(t, 'pessoa', const PessoasTela(texto: 'zed'));
