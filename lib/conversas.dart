@@ -235,7 +235,8 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
   List<Mensagem> _l = [];
   bool _pronto = false, _amigos = true, _naApp = false, _silenciada = false, _haMais = false, _antigas = false;
   DateTime? _vista;
-  String? _erro;
+  /// [_nota] e o motivo de nao ter ido, por cima do campo: em baixo tapava o Enviar.
+  String? _erro, _nota;
   Timer? _relogio;
 
   @override
@@ -329,7 +330,7 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
   Future<void> _mandar([Jogo? j]) async {
     final t = _campo.text.trim();
     if (j == null && t.isEmpty) return;
-    if (j == null && temLink(t)) return aviso(context, tr('As mensagens não podem ter links.'));
+    if (j == null && temLink(t)) return setState(() => _nota = tr('As mensagens não podem ter links.'));
     final m = Mensagem.nova(j == null ? t : '', j);
     if (j == null) _campo.clear();
     setState(() => _l = [..._l, m]);
@@ -339,7 +340,7 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
   }
 
   Future<void> _enviar(Mensagem m) async {
-    setState(() => m.estado = 1);
+    setState(() => (m.estado = 1, _nota = null));
     try {
       final em = await Nuvem.i.mandar(m.id, widget.id, m.texto, m.jogoId);
       if (!mounted) return;
@@ -351,8 +352,7 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
       widget.aoMudar?.call();
     } on ErroNuvem catch (e) {
       if (!mounted) return;
-      setState(() => m.estado = 2);
-      aviso(context, e.msg);
+      setState(() => (m.estado = 2, _nota = e.msg));
     }
   }
 
@@ -495,6 +495,11 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
           ]),
         ),
         Expanded(child: _mensagens()),
+        if (_nota != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+            child: Semantics(liveRegion: true, child: Align(alignment: Alignment.centerLeft, child: Text(_nota!, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: Cores.erro)))),
+          ),
         Container(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
           decoration: BoxDecoration(border: Border(top: BorderSide(color: Cores.linha))),
@@ -515,6 +520,9 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
                       maxLines: 5,
                       textCapitalization: TextCapitalization.sentences,
                       textInputAction: telaLarga(context) ? TextInputAction.send : TextInputAction.newline,
+                      onChanged: (_) {
+                        if (_nota != null) setState(() => _nota = null);
+                      },
                       onSubmitted: (_) => _mandar(),
                       decoration: InputDecoration(hintText: tr('Mensagem'), counterText: ''),
                     ),

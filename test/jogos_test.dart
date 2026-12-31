@@ -542,14 +542,13 @@ void main() {
       await t.tap(find.bySemanticsLabel('Enviar'));
       await passar(t);
       expect(s.pedidos.where((x) => x.$2.endsWith('rpc/mandar')), isEmpty);
+      expect(find.text('As mensagens não podem ter links.'), findsOneWidget);
       s.naoManda = 'Calma! São muitas mensagens seguidas. Espere um pouco.';
       await t.enterText(campo, 'Boa!');
       await t.tap(find.bySemanticsLabel('Enviar'));
       await passar(t);
       expect(find.text('Não foi. Tentar de novo'), findsOneWidget);
       s.naoManda = null;
-      await t.pump(const Duration(seconds: 5));
-      await passar(t);
       await t.tap(find.text('Não foi. Tentar de novo'));
       await passar(t);
       expect(find.text('Não foi. Tentar de novo'), findsNothing);
