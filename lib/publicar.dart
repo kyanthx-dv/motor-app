@@ -22,8 +22,8 @@ import 'registro.dart';
 import 'regras.dart';
 import 'tema.dart';
 
-void meusJogos(BuildContext c) {
-  if (comConta(c, tr('publicar jogos'))) abrir<void>(c, const MeusJogos());
+Future<void> meusJogos(BuildContext c) async {
+  if (comConta(c, tr('publicar jogos'))) await abrir<void>(c, const MeusJogos());
 }
 
 /// Os jogos que o editor exportou com "Para a Veyra", nesta conta do Windows. O editor grava na mesma pasta.
@@ -100,6 +100,41 @@ class Rascunho {
   }
 }
 
+/// Um jogo meu na lista: capa, nome, uma linha e o estado.
+Widget cartaoDeJogo({required Widget capa, required String nome, required String texto, required String estado, required (Color, Color) cores, required VoidCallback f, Widget? fim}) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Toque(
+          aoTocar: f,
+          raio: 16,
+          child: Container(
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)),
+            child: Row(children: [
+              ClipRRect(borderRadius: BorderRadius.circular(11), child: SizedBox(width: 104, height: 70, child: capa)),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(nome, maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
+                  Text(texto, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
+                  const SizedBox(height: 5),
+                  Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2), decoration: BoxDecoration(color: cores.$1, borderRadius: BorderRadius.circular(7)), child: Text(estado, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: cores.$2))),
+                ]),
+              ),
+              if (fim != null) fim,
+            ]),
+          ),
+        ),
+      );
+
+Widget cartaoDoMeuJogo(BuildContext context, Jogo j, {required void Function() aoVoltar}) => cartaoDeJogo(
+              capa: CapaPost(j, largura: 320),
+              nome: j.titulo,
+              texto: '${j.jogadas == 1 ? tr('1 pessoa jogou') : tr('{0} jogaram', [curto(j.jogadas)])}, ${j.curtidas == 1 ? tr('1 curtida') : tr('{0} curtidas', [curto(j.curtidas)])}',
+              estado: j.retirado ? tr('Retirado') : !j.noAr ? tr('Fora do ar') : (j.publico ? tr('Publicado') : tr('Só com o código')),
+              cores: j.retirado ? (Cores.cartao2, Cores.erro) : !j.noAr ? (Cores.cartao2, Cores.texto2) : (j.publico ? (Cores.mentaFundo, Cores.menta) : (Cores.cartao2, Cores.texto2)),
+              f: () => abrir<void>(context, JogoTela(j)).then((_) => aoVoltar()),
+            );
+
 class MeusJogos extends StatefulWidget {
   const MeusJogos({super.key});
 
@@ -137,31 +172,6 @@ class _MeusJogosState extends State<MeusJogos> {
     if (mounted) unawaited(_ler());
   }
 
-  Widget _cartao({required Widget capa, required String nome, required String texto, required String estado, required (Color, Color) cores, required VoidCallback f, Widget? fim}) => Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: Toque(
-          aoTocar: f,
-          raio: 16,
-          child: Container(
-            padding: const EdgeInsets.all(11),
-            decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)),
-            child: Row(children: [
-              ClipRRect(borderRadius: BorderRadius.circular(11), child: SizedBox(width: 104, height: 70, child: capa)),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(nome, maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
-                  Text(texto, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
-                  const SizedBox(height: 5),
-                  Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2), decoration: BoxDecoration(color: cores.$1, borderRadius: BorderRadius.circular(7)), child: Text(estado, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: cores.$2))),
-                ]),
-              ),
-              if (fim != null) fim,
-            ]),
-          ),
-        ),
-      );
-
   @override
   Widget build(BuildContext context) {
     final l = _l, r = _rascunho;
@@ -172,7 +182,7 @@ class _MeusJogosState extends State<MeusJogos> {
         Botao(tr('Publicar um jogo'), icone: Ic.mais, altura: 56, aoTocar: _publicar),
         const SizedBox(height: 20),
         if (r != null)
-          _cartao(
+          cartaoDeJogo(
             capa: ColoredBox(color: Cores.cartao2, child: Center(child: Icone(Ic.controle, cor: Cores.texto2))),
             nome: '${r['nome']}'.trim().isEmpty ? tr('Jogo sem nome') : '${r['nome']}',
             texto: r['arquivo'] == null ? tr('Falta o arquivo') : (r['capa'] == null ? tr('Falta a capa') : tr('Falta publicar')),
@@ -191,14 +201,7 @@ class _MeusJogosState extends State<MeusJogos> {
           const Carregando()
         else
           for (final j in l)
-            _cartao(
-              capa: CapaPost(j, largura: 320),
-              nome: j.titulo,
-              texto: '${j.jogadas == 1 ? tr('1 pessoa jogou') : tr('{0} jogaram', [curto(j.jogadas)])}, ${j.curtidas == 1 ? tr('1 curtida') : tr('{0} curtidas', [curto(j.curtidas)])}',
-              estado: j.retirado ? tr('Retirado') : !j.noAr ? tr('Fora do ar') : (j.publico ? tr('Publicado') : tr('Só com o código')),
-              cores: j.retirado ? (Cores.cartao2, Cores.erro) : !j.noAr ? (Cores.cartao2, Cores.texto2) : (j.publico ? (Cores.mentaFundo, Cores.menta) : (Cores.cartao2, Cores.texto2)),
-              f: () => abrir<void>(context, JogoTela(j)).then((_) => mounted ? _ler() : null),
-            ),
+            cartaoDoMeuJogo(context, j, aoVoltar: () => mounted ? _ler() : null),
         Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 0), child: Text(tr('O jogo é feito no editor, no PC. Aqui você publica, troca a versão ou tira do ar.'), style: apagado.copyWith(height: 1.4))),
       ]),
     );

@@ -20,9 +20,9 @@ Future<void> trocarDeConta(BuildContext c) async {
     if (!await tentar(c, () => Nuvem.i.trocarPara(x)) || !c.mounted) return;
     Posts.i.limpar();
     unawaited(Jogos.i.carregar());
-    Navigator.of(c).pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const Casca()), (_) => false);
+    Navigator.of(c, rootNavigator: true).pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const Casca()), (_) => false);
   } else {
-    await abrir<void>(c, const Entrar());
+    await abrir<void>(c, const Entrar(), inteira: true);
   }
 }
 

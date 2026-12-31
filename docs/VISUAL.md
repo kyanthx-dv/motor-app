@@ -93,3 +93,10 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - Perfil: ID de 8 dígitos em letra pequena (toca e copia), destaque e até 3 jogos favoritos (`EscolherDestaques`), redes só com o logotipo.
 - `marcas.dart`: logotipos reais das redes e do login, sem mudar cores nem formas. O G do Google fica sempre sobre branco.
 - Servidor: `servidor/0.8.1.sql`.
+
+## 0.8.2: criar, busca, editar perfil e menu fixo no PC
+- `abrir` (pecas): no PC a tela abre no `Navigator` de dentro da `Casca`, ao lado do menu; no celular abre por cima de tudo. `inteira: true` só para o editor de imagens e Entrar. Trocar de seção fecha as telas abertas; se uma tiver algo por guardar (`canPop: false`), é ela que pergunta.
+- `editar_perfil.dart`: nada muda antes de Guardar. Foto: galeria ou um desenho; a do começo não volta (`foto_nao_volta`, no servidor). Sem pássaros prontos, por decisão do usuário.
+- Conta apagada: os comentários e as mensagens que mandou a outros passam para um perfil `apagada` com o nome `user` e 8 números novos. O gatilho está em `auth.users`; `perfis` já não tem chave para lá, e `tem_conta` recusa um perfil sem conta.
+- Busca vazia: recentes (`Prefs.buscas`, só no aparelho), com gente jogando (`com_gente`), mais jogados.
+- Servidor: `servidor/0.8.2.sql`.

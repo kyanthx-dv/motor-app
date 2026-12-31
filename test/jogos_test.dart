@@ -15,6 +15,8 @@ import 'package:veyra/jogos.dart';
 import 'package:veyra/config.dart';
 import 'package:veyra/conversas.dart';
 import 'package:veyra/moderar.dart';
+import 'package:veyra/editar_perfil.dart';
+import 'package:veyra/prefs.dart';
 import 'package:veyra/criar.dart';
 import 'package:veyra/desenho.dart';
 import 'package:veyra/desenho_nucleo.dart';
@@ -34,7 +36,6 @@ import 'package:veyra/novo_post.dart';
 import 'package:veyra/perfil.dart';
 import 'package:veyra/post.dart';
 import 'package:veyra/posts.dart';
-import 'package:veyra/prefs.dart';
 import 'package:veyra/privacidade.dart';
 import 'package:veyra/publicar.dart';
 import 'package:veyra/regras.dart';
@@ -305,7 +306,7 @@ void main() {
           for (var a = 0; a < 8; a++) Casca(aba: a),
           for (var a = 0; a < 5; a++) Config(parte: a),
           const Config(), const Busca(), const Avisos(), const MeusJogos(), const Regras(aceitar: true), const SeusDados(), const Entrar(), const Entrar(criar: true), const NovoDesenho(), const NovoPost(), const PerfilTela('nia'), //
-          const ConversasTela(), const ConversaTela(Servidor.nia, 'nia'), const Moderacao(), const EscolherDestaques(null, []), const CarteiraTela(), const AgradecimentoTela(Agradecimento('', 'ouro', 'plumas')), const DarPlumas(), JogoTela(Jogo(s.jogos[1])), Publicar(jogo: Jogo(s.jogos[2])), const Publicar(), CuidarRankings(Jogo(s.jogos[2])), const ListaJogos(modelos: true), PostTela(Post(s.posts.first)), Textos('x', privacidade), EditorDesenho(Documento('Zzz', 16, 16), 'z'),
+          const ConversasTela(), const ConversaTela(Servidor.nia, 'nia'), const Moderacao(), const EscolherDestaques(null, []), const EditarPerfil({'usuario': 'kyan', 'nome': 'Zzz'}), const Busca(), const CarteiraTela(), const AgradecimentoTela(Agradecimento('', 'ouro', 'plumas')), const DarPlumas(), JogoTela(Jogo(s.jogos[1])), Publicar(jogo: Jogo(s.jogos[2])), const Publicar(), CuidarRankings(Jogo(s.jogos[2])), const ListaJogos(modelos: true), PostTela(Post(s.posts.first)), Textos('x', privacidade), EditorDesenho(Documento('Zzz', 16, 16), 'z'),
         ];
         final restos = <String>{};
         for (final w in telas) {
@@ -634,6 +635,83 @@ void main() {
     await n.sair();
     expect((n.logado, n.contas.length), (false, 0));
     expect(s.pedidos.where((x) => x.$2.contains('/logout')).every((x) => x.$2.endsWith('scope=local')), isTrue);
+  });
+
+  for (final (nome, tam) in [('pc', pc), ('celular', cel)]) {
+    testWidgets('editar perfil: redes, capa e sair sem guardar ($nome)', (t) async {
+      Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+      await tela(t, const Casca(aba: Casca.perfil), tam);
+      await t.tap(find.text('Editar perfil'));
+      await passar(t);
+      // No PC o menu fica ao lado; no celular a tela ocupa tudo.
+      expect(find.text('Comunidade').hitTestable(), tam == pc ? findsOneWidget : findsNothing);
+      expect(find.textContaining('ássaro'), findsNothing);
+      await t.ensureVisible(find.byTooltip('Juntar Twitch'));
+      await passar(t);
+      await t.tap(find.byTooltip('Juntar Twitch'));
+      await passar(t);
+      await t.enterText(find.byType(TextField).last, 'https://www.twitch.tv/kyan');
+      await passar(t);
+      await t.tap(find.byTooltip('Voltar').hitTestable().last);
+      await passar(t);
+      expect(find.text('Sair sem guardar?'), findsOneWidget);
+      await t.tap(find.text('Cancelar'));
+      await passar(t);
+      if (tam == pc) {
+        await t.tap(find.text('Início').hitTestable().first);
+        await passar(t);
+        expect(find.text('Sair sem guardar?'), findsOneWidget);
+        await t.tap(find.text('Cancelar'));
+        await passar(t);
+      }
+      expect(s.pedidos.where((x) => x.$1 == 'PATCH'), isEmpty);
+      await t.tap(find.text('Guardar'));
+      await passar(t);
+      final m = s.pedidos.singleWhere((x) => x.$1 == 'PATCH').$3! as Map;
+      expect((m['redes'] as Map)['twitch'], 'kyan');
+      expect(find.byType(EditarPerfil), findsNothing);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('busca vazia: recentes, com gente e mais jogados ($nome)', (t) async {
+      s.agora = {id1: 3};
+      Prefs.i.buscas = ['lobo'];
+      await tela(t, const Busca(), tam);
+      expect(find.text('3 jogando agora'), findsOneWidget);
+      expect(find.text('Mais jogados'), findsOneWidget);
+      await t.tap(find.text('lobo'));
+      await t.pump(const Duration(milliseconds: 400));
+      await passar(t);
+      expect(t.widget<TextField>(find.byType(TextField)).controller!.text, 'lobo');
+      expect(t.takeException(), isNull);
+      Prefs.i.buscas = [];
+      await t.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('no PC as telas abrem ao lado do menu, e trocar de secao fecha-as', (t) async {
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    await tela(t, const Casca(aba: Casca.criar), pc);
+    await t.tap(find.text('Ver tudo').first);
+    await passar(t);
+    expect(find.text('Publicar um jogo'), findsOneWidget);
+    expect(find.text('Comunidade').hitTestable(), findsOneWidget);
+    await t.tap(find.text('Início').hitTestable().first);
+    await passar(t);
+    expect(find.text('Publicar um jogo'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('conta apagada: nem perfil nem conversa deixam escrever', (t) async {
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    s.abertas = {Servidor.zed: {'mensagens': [Servidor.msg('a', 'Olá')], 'amigos': false, 'apagada': true, 'na_app': false, 'vista': null}};
+    await tela(t, const ConversaTela(Servidor.zed, 'user00112233'), cel);
+    expect(find.text('Esta conta foi apagada.'), findsOneWidget);
+    expect(find.text('Olá'), findsOneWidget);
+    expect(find.text('Seguir'), findsNothing);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
   });
 
   test('nomes que se fazem passar pela Veyra', () async {

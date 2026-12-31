@@ -1,11 +1,7 @@
 import 'dart:async';
-import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'cartoes.dart';
@@ -16,6 +12,7 @@ import 'marcas.dart';
 import 'motor.dart';
 import 'menu_app.dart';
 import 'desenhos.dart';
+import 'editar_perfil.dart';
 import 'icones.dart';
 import 'jogo.dart';
 import 'jogos.dart';
@@ -223,7 +220,7 @@ class _CorpoState extends State<_Corpo> {
   }
 
   Future<void> _escolherDestaques() async {
-    if (await abrir<bool>(context, EscolherDestaques(_p?['destaque'] as String?, _favoritos)) == true) _carregar();
+    if (await abrir<(Jogo?, List<Jogo>)>(context, EscolherDestaques(_p?['destaque'] as String?, _favoritos)) != null) _carregar();
   }
 
   Widget _emDestaque(Jogo j, bool largo) => Toque(
@@ -352,6 +349,12 @@ class _CorpoState extends State<_Corpo> {
     }
     final largo = telaLarga(context);
     final p = _p!;
+    if (p['apagada'] == true) {
+      return Stack(children: [
+        Center(child: Vazio(titulo_: tr('Conta apagada'), texto: tr('Esta pessoa apagou a conta. O que escreveu a outros ficou, sem o nome nem a foto.'))),
+        if (widget.solto) Positioned(left: 12, top: alto + 10, child: BotaoIcone(Ic.voltar, tr('Voltar'), aoTocar: () => Navigator.of(context).maybePop())),
+      ]);
+    }
     final nome = (p['nome'] as String?)?.trim() ?? '', bio = (p['bio'] as String?)?.trim() ?? '';
     final asRedes = redesDe(p);
     final m = largo ? 36.0 : 18.0, foto = largo ? 136.0 : 100.0, capa = largo ? 250.0 : 172.0 + alto;
@@ -371,7 +374,8 @@ class _CorpoState extends State<_Corpo> {
     final botoes = Row(mainAxisSize: largo ? MainAxisSize.min : MainAxisSize.max, children: [
       if (widget.meu) ...[
         ocupa(Botao(tr('Editar perfil'), icone: Ic.lapis, principal: false, altura: 48, aoTocar: () async {
-          if (await abrir<bool>(context, EditarPerfil(p)) == true) _carregar();
+          await abrir<void>(context, EditarPerfil(p, destaque: _destaque, favoritos: _favoritos));
+          if (mounted) _carregar();
         })),
         const SizedBox(width: 10),
         ocupa(Botao(tr('Destaques'), icone: Ic.estrela, principal: false, altura: 48, aoTocar: _escolherDestaques)),
@@ -506,7 +510,7 @@ class _EscolherDestaquesState extends State<EscolherDestaques> {
     final deu = await tentar(context, () => Nuvem.i.mudarDestaques(_jogo?.id, [for (final j in _favoritos) j.id]));
     if (!mounted) return;
     setState(() => _ocupado = false);
-    if (deu) Navigator.of(context).pop(true);
+    if (deu) Navigator.of(context).pop((_jogo, _favoritos));
   }
 
   Widget _linha(Jogo j, VoidCallback tirar) => Padding(
@@ -599,166 +603,4 @@ class _GuardadosState extends State<Guardados> {
                 ? Vazio(titulo_: tr('Nada guardado'), texto: tr('Toque em Guardar num post ou num jogo para o ver aqui. Só você vê esta lista.'))
                 : ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 32), children: [if (_jogos.isNotEmpty) ...[Text(tr('Jogos'), style: titulo(20)), const SizedBox(height: 12), GradeJogos(_jogos), const SizedBox(height: 28), if (_l!.isNotEmpty) ...[Text(tr('Posts'), style: titulo(20)), const SizedBox(height: 12)]], _l == null ? const MuralVazio() : Mural(_l!)]),
       );
-}
-
-class EditarPerfil extends StatefulWidget {
-  const EditarPerfil(this.p, {super.key});
-  final Map<String, dynamic> p;
-
-  @override
-  State<EditarPerfil> createState() => _EditarPerfilState();
-}
-
-class _EditarPerfilState extends State<EditarPerfil> {
-  late final _nome = TextEditingController(text: widget.p['nome'] as String? ?? '');
-  late final _bio = TextEditingController(text: widget.p['bio'] as String? ?? '');
-  late String? _foto = widget.p['avatar'] as String?;
-  late String? _banner = widget.p['banner'] as String?;
-  late final _redes = {for (final k in redes.keys) k: TextEditingController(text: redesDe(widget.p)[k] ?? '')};
-  bool _ocupado = false, _mudou = false;
-
-  @override
-  void dispose() {
-    _nome.dispose();
-    _bio.dispose();
-    for (final c in _redes.values) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  String get _usuario => widget.p['usuario'] as String;
-
-  Future<File?> _escolher(double w, double h) async {
-    try {
-      final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: w, maxHeight: h);
-      return x == null ? null : File(x.path);
-    } on Exception {
-      if (mounted) aviso(context, tr('Não deu para abrir esse arquivo.'));
-      return null;
-    }
-  }
-
-  Future<void> _trocarFoto() async {
-    final f = await _escolher(512, 512);
-    if (f != null) await _guardarFoto(f);
-  }
-
-  /// O passaro na cor escolhida vira uma imagem, como qualquer outra foto.
-  Future<void> _passaro(Color fundo) async {
-    final g = ui.PictureRecorder();
-    Passaro.pintar(Canvas(g), 384, fundo);
-    final img = await g.endRecording().toImage(384, 384);
-    final b = await img.toByteData(format: ui.ImageByteFormat.png);
-    final f = File('${(await getTemporaryDirectory()).path}/passaro.png');
-    await f.writeAsBytes(b!.buffer.asUint8List());
-    await _guardarFoto(f);
-  }
-
-  Future<void> _enviarBanner() async {
-    final f = await _escolher(1600, 1600);
-    if (f == null || !mounted) return;
-    setState(() => _ocupado = true);
-    await tentar(context, () async => _banner = await Nuvem.i.enviarMidia(f));
-    if (mounted) setState(() => _ocupado = false);
-  }
-
-  Future<void> _guardarFoto(File f) async {
-    if (!mounted) return;
-    setState(() => _ocupado = true);
-    await tentar(context, () async {
-      _foto = await Nuvem.i.definirAvatar(f);
-      _mudou = true;
-      Posts.i.trocouFoto(_usuario, _foto);
-    });
-    if (mounted) setState(() => _ocupado = false);
-  }
-
-  Future<void> _guardar() async {
-    final r = <String, String>{};
-    for (final e in _redes.entries) {
-      if (e.value.text.trim().isEmpty) continue;
-      final n = nomeNaRede(e.key, e.value.text);
-      if (n == null) return aviso(context, tr('{0}: escreva só o seu nome, como @kyan.', [redes[e.key]!.$1]));
-      r[e.key] = n;
-    }
-    setState(() => _ocupado = true);
-    final deu = await tentar(context, () => Nuvem.i.atualizarPerfil(_nome.text, _bio.text, _banner, r));
-    if (!mounted) return;
-    setState(() => _ocupado = false);
-    if (deu) Navigator.of(context).pop(true);
-  }
-
-  @override
-  Widget build(BuildContext context) => PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (saiu, _) {
-          if (!saiu && !_ocupado) Navigator.of(context).pop(_mudou);
-        },
-        child: Pagina(
-          nome: tr('Editar perfil'),
-          largura: 620,
-          acao: Botao(tr('Guardar'), aoTocar: _guardar, ocupado: _ocupado, altura: 42),
-          child: ListView(padding: const EdgeInsets.fromLTRB(18, 10, 18, 32), children: [
-            SizedBox(
-              height: 206,
-              child: Stack(children: [
-                Positioned(left: 0, right: 0, top: 0, height: 158, child: ClipRRect(borderRadius: BorderRadius.circular(16), child: Banner_(_banner))),
-                Positioned(right: 10, top: 10, child: TextButton.icon(style: TextButton.styleFrom(backgroundColor: Cores.vidro, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 14)), onPressed: _ocupado ? null : _enviarBanner, icon: const Icone(Ic.imagem, tamanho: 20, cor: Colors.white), label: Text(tr('Trocar banner')))),
-                Positioned(left: 14, bottom: 0, child: Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: Cores.fundo, shape: BoxShape.circle), child: Foto(_usuario, _foto, tamanho: 88))),
-                Positioned(left: 122, bottom: 0, child: TextButton(onPressed: _ocupado ? null : _trocarFoto, child: Text(tr('Trocar foto')))),
-              ]),
-            ),
-            _nomeDe(tr('Banners prontos')),
-            Row(children: [
-              for (final (i, e) in Banner_.prontos.entries.indexed) ...[
-                if (i > 0) const SizedBox(width: 10),
-                Expanded(
-                  child: Semantics(
-                    selected: _banner == e.key,
-                    child: Toque(
-                      aoTocar: _ocupado ? null : () => setState(() => _banner = e.key),
-                      nome: tr(e.value),
-                      child: Container(
-                        height: 58,
-                        clipBehavior: Clip.antiAlias,
-                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
-                        foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(width: 3, color: _banner == e.key ? Cores.menta : Colors.transparent)),
-                        child: Banner_(e.key),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ]),
-            _nomeDe(tr('Ou use o pássaro')),
-            Row(children: [
-              for (final (i, c) in Passaro.fundos.indexed) ...[
-                if (i > 0) const SizedBox(width: 10),
-                Toque(aoTocar: _ocupado ? null : () => _passaro(c), nome: tr('Pássaro, cor {0}', [i + 1]), child: ClipOval(child: CustomPaint(size: const Size.square(46), painter: PintaPassaro(c)))),
-              ],
-            ]),
-            _nomeDe(tr('Nome')),
-            TextField(controller: _nome, maxLength: 40, textCapitalization: TextCapitalization.words),
-            const SizedBox(height: 2),
-            _nomeDe(tr('Sobre você'), topo: 4),
-            TextField(controller: _bio, maxLength: 280, minLines: 3, maxLines: 6, textCapitalization: TextCapitalization.sentences),
-            _nomeDe(tr('Redes sociais'), topo: 4),
-            Text(tr('Só o nome. Quem tocar vai direto para a rede.'), style: apagado),
-            const SizedBox(height: 12),
-            for (final k in redes.keys)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: TextField(
-                  controller: _redes[k],
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  decoration: InputDecoration(hintText: tr('@nome'), prefixIcon: Padding(padding: const EdgeInsets.only(left: 16, right: 8), child: SizedBox(width: 82, child: Align(widthFactor: 1, alignment: Alignment.centerLeft, child: Text(redes[k]!.$1, style: const TextStyle(fontWeight: FontWeight.w700)))))),
-                ),
-              ),
-          ]),
-        ),
-      );
-
-  Widget _nomeDe(String t, {double topo = 22}) => Padding(padding: EdgeInsets.fromLTRB(2, topo, 0, 9), child: Text(t, style: const TextStyle(fontWeight: FontWeight.w700)));
 }

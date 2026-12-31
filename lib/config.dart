@@ -21,7 +21,7 @@ import 'registro.dart';
 import 'regras.dart';
 import 'tema.dart';
 
-const versaoApp = '0.8.1';
+const versaoApp = '0.8.2';
 
 /// As paginas oficiais da Veyra. O convite do Discord nao expira; se for apagado la, muda-se aqui.
 const discordVeyra = 'https://discord.gg/rZAhG6cr5K';
@@ -36,7 +36,7 @@ Future<void> sairDaConta(BuildContext context) async {
   await Nuvem.i.sair();
   Posts.i.limpar();
   unawaited(Jogos.i.carregar());
-  if (context.mounted) Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const Entrar()), (_) => false);
+  if (context.mounted) Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const Entrar()), (_) => false);
 }
 
 Future<void> abrirDiscord(BuildContext c) => _abrirFora(c, discordVeyra);
@@ -123,7 +123,7 @@ class _ConfigState extends State<Config> {
       _temas(),
       const SizedBox(height: 14),
       LinhaMenu(Ic.letra, tr('Letra, animações e paisagem'), margem: 2, aoTocar: () => ver(0)),
-      if (logado) LinhaMenu(Ic.pessoa, tr('E-mail e senha'), margem: 2, aoTocar: () => abrir<void>(context, const _Senha())) else LinhaMenu(Ic.pessoa, tr('Entrar ou criar conta'), margem: 2, aoTocar: () => abrir<void>(context, const Entrar())),
+      if (logado) LinhaMenu(Ic.pessoa, tr('E-mail e senha'), margem: 2, aoTocar: () => abrir<void>(context, const _Senha())) else LinhaMenu(Ic.pessoa, tr('Entrar ou criar conta'), margem: 2, aoTocar: () => abrir<void>(context, const Entrar(), inteira: true)),
       LinhaMenu(Ic.globo, tr('Língua'), valor: _lingua, margem: 2, aoTocar: _trocarLingua),
       LinhaMenu(Ic.escudo, tr('Regras e dados'), margem: 2, aoTocar: () => ver(2)),
       LinhaMenu(Ic.imagem, tr('Guardado no aparelho'), valor: _mb(_bytes == null ? null : _bytes! + (_dosJogos ?? 0)), margem: 2, aoTocar: () => ver(3)),
@@ -200,7 +200,7 @@ class _ConfigState extends State<Config> {
     if (!Nuvem.i.logado || u == null) {
       return [
         _titulo(tr('Conta')),
-        _caixa([LinhaMenu(Ic.pessoa, tr('Entrar ou criar conta'), texto: tr('A mesma conta serve no PC e no celular'), aoTocar: () => abrir<void>(context, const Entrar()))]),
+        _caixa([LinhaMenu(Ic.pessoa, tr('Entrar ou criar conta'), texto: tr('A mesma conta serve no PC e no celular'), aoTocar: () => abrir<void>(context, const Entrar(), inteira: true))]),
       ];
     }
     return [

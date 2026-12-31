@@ -388,6 +388,7 @@ Future<T?> folha<T>(BuildContext c, String nome, Widget Function(BuildContext) c
   if (telaLarga(c)) return showDialog<T>(context: c, builder: (d) => Dialog(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: dentro(d))));
   return showModalBottomSheet<T>(
     context: c,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Cores.cartao,
@@ -426,8 +427,9 @@ String haQuanto(DateTime d) {
 /// 1234 -> 1,2 mil
 String curto(int n) => n < 1000 ? '$n' : (n < 1000000 ? tr('{0} mil', [(n / 1000).toStringAsFixed(n < 10000 ? 1 : 0).decimal.replaceAll(',0', '')]) : tr('{0} mi', [(n / 1000000).toStringAsFixed(1).decimal]));
 
-/// Abre uma tela com um desvanecer curto, igual no PC e no celular.
-Future<T?> abrir<T>(BuildContext c, Widget tela) => Navigator.of(c).push<T>(PageRouteBuilder<T>(
+/// Abre uma tela com um desvanecer curto. No PC abre ao lado do menu, que fica sempre a vista;
+/// no celular, e no PC com [inteira] (editor de imagens, entrar), ocupa a janela toda.
+Future<T?> abrir<T>(BuildContext c, Widget tela, {bool inteira = false}) => Navigator.of(c, rootNavigator: inteira || !telaLarga(c)).push<T>(PageRouteBuilder<T>(
       transitionDuration: const Duration(milliseconds: 220),
       reverseTransitionDuration: const Duration(milliseconds: 160),
       pageBuilder: (_, __, ___) => tela,

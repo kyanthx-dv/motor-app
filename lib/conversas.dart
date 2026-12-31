@@ -233,7 +233,7 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
 
   /// Da mais antiga para a mais nova.
   List<Mensagem> _l = [];
-  bool _pronto = false, _amigos = true, _naApp = false, _silenciada = false, _haMais = false, _antigas = false;
+  bool _pronto = false, _apagada = false, _amigos = true, _naApp = false, _silenciada = false, _haMais = false, _antigas = false;
   DateTime? _vista;
   /// [_nota] e o motivo de nao ter ido, por cima do campo: em baixo tapava o Enviar.
   String? _erro, _nota;
@@ -299,6 +299,7 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
           for (final m in _l) if (m.estado != 0 && !ids.contains(m.id)) m,
         ];
         _amigos = r['amigos'] == true;
+        _apagada = r['apagada'] == true;
         _naApp = r['na_app'] == true;
         _silenciada = r['silenciada'] == true;
         _vista = DateTime.tryParse('${r['vista']}')?.toLocal();
@@ -506,7 +507,7 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
           child: !_amigos && _pronto
               ? Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
-                  child: Row(children: [Expanded(child: Text(tr('Para conversar, vocês têm de se seguir um ao outro.'), style: apagado)), const SizedBox(width: 12), BotaoSeguir(id: widget.id, usuario: widget.usuario, principal: true, aoMudar: (_) => _ler())]),
+                  child: Row(children: [Expanded(child: Text(_apagada ? tr('Esta conta foi apagada.') : tr('Para conversar, vocês têm de se seguir um ao outro.'), style: apagado)), const SizedBox(width: 12), if (!_apagada) BotaoSeguir(id: widget.id, usuario: widget.usuario, principal: true, aoMudar: (_) => _ler())]),
                 )
               : Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   SizedBox(height: 48, child: BotaoIcone(Ic.controle, tr('Enviar um jogo'), aoTocar: _escolherJogo)),

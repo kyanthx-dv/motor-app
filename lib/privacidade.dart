@@ -246,7 +246,7 @@ class _SeusDadosState extends State<SeusDados> {
                   const SizedBox(height: 36),
                   Text(tr('Apagar a conta'), style: titulo(20)),
                   const SizedBox(height: 4),
-                  Text(tr('Apaga o perfil, os posts, os jogos, os comentários e os arquivos que enviou. Não dá para desfazer. Os desenhos ficam no aparelho.'), style: apagado.copyWith(height: 1.4)),
+                  Text(tr('Apaga o perfil, os posts, os jogos e os arquivos que enviou. Os comentários e as mensagens que mandou a outros ficam, com o nome “user” e um número, sem a sua foto. Não dá para desfazer. Os desenhos ficam no aparelho.'), style: apagado.copyWith(height: 1.4)),
                   const SizedBox(height: 14),
                   Align(alignment: Alignment.centerLeft, child: TextButton.icon(style: TextButton.styleFrom(foregroundColor: Cores.erro, backgroundColor: Cores.cartao, padding: const EdgeInsets.symmetric(horizontal: 18)), onPressed: () => folha<void>(context, tr('Apagar a conta'), (_) => const _Apagar()), icon: Icone(Ic.lixo, tamanho: 20, cor: Cores.erro), label: Text(tr('Apagar a minha conta')))),
                 ]),

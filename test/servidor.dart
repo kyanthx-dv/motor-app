@@ -26,6 +26,7 @@ class Servidor {
   List<Map<String, dynamic>> conversas = [], denuncias = [];
   Map<String, Map<String, dynamic>> abertas = {};
   bool oficial = false;
+  Map<String, int> agora = {};
   int porLer = 0;
   String? naoManda;
   static Map<String, dynamic> msg(String id, String texto, {bool minha = false, int min = 5, Map<String, dynamic>? jogo}) => {'id': id, 'minha': minha, 'texto': texto, 'em': DateTime.now().toUtc().subtract(Duration(minutes: min)).toIso8601String(), 'tem_jogo': jogo != null, 'jogo': jogo};
@@ -124,6 +125,7 @@ class Servidor {
     final id = corpo == null || !caminho.startsWith('/rest/v1/rpc/') ? null : (jsonDecode(corpo) as Map)['id_'];
     if (caminho == '/rest/v1/rpc/ao_vivo_do_jogo') return (200, jsonEncode(aoVivo[id]));
     if (caminho == '/rest/v1/rpc/estou_aqui') return (200, jsonEncode({'mensagens': porLer, 'oficial': oficial, 'denuncias': denuncias.length}));
+    if (caminho == '/rest/v1/rpc/com_gente') return (200, jsonEncode([for (final e in agora.entries) {'id': e.key, 'n': e.value}]));
     if (caminho == '/rest/v1/rpc/ver_conversas') return (200, jsonEncode(conversas));
     if (caminho == '/rest/v1/rpc/ver_denuncias') return (200, jsonEncode((jsonDecode(corpo!) as Map)['abertas_'] == true ? denuncias : const <Object>[]));
     if (caminho == '/rest/v1/rpc/ler_conversa') return (200, jsonEncode(abertas[(jsonDecode(corpo!) as Map)['outro_']]));

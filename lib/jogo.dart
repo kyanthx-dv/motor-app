@@ -455,8 +455,11 @@ class GradeJogos extends StatelessWidget {
 
 /// Um jogo numa linha, com a primeira frase do texto.
 class LinhaJogo extends StatelessWidget {
-  const LinhaJogo(this.j, {super.key, this.usos = false});
+  const LinhaJogo(this.j, {super.key, this.usos = false, this.agora = 0});
   final Jogo j;
+
+  /// Quantas pessoas estao a jogar; 0 mostra quantas ja jogaram.
+  final int agora;
   final bool usos;
 
   @override
@@ -472,7 +475,9 @@ class LinhaJogo extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(j.titulo, maxLines: 1, overflow: TextOverflow.ellipsis, style: titulo(17)),
                 if (j.texto.isNotEmpty) Text(j.texto.replaceAll('\n', ' '), maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text('@${j.autor}, ${usos ? (j.usos == 1 ? tr('1 uso') : tr('{0} usos', [curto(j.usos)])) : (j.jogadas == 1 ? tr('1 pessoa jogou') : tr('{0} jogaram', [curto(j.jogadas)]))}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
+                if (agora > 0)
+                  Row(children: [Container(width: 9, height: 9, decoration: BoxDecoration(color: Cores.menta, shape: BoxShape.circle)), const SizedBox(width: 8), Expanded(child: Text(agora == 1 ? tr('1 pessoa jogando agora') : tr('{0} jogando agora', [curto(agora)]), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Cores.menta)))])
+                else Text('@${j.autor}, ${usos ? (j.usos == 1 ? tr('1 uso') : tr('{0} usos', [curto(j.usos)])) : (j.jogadas == 1 ? tr('1 pessoa jogou') : tr('{0} jogaram', [curto(j.jogadas)]))}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
               ]),
             ),
           ]),

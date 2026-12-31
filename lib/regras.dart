@@ -38,7 +38,7 @@ const privacidade = [
   ('As conversas', 'Só quem está na conversa a vê na app. Não são encriptadas de ponta a ponta: ficam no nosso servidor. A equipe só abre as que alguém denuncia, e recebe então as últimas 20 mensagens.'),
   ('Para que serve', 'Para a app funcionar e para manter as pessoas seguras. Não vendemos dados, não há anúncios nem rastreadores nesta versão.'),
   ('Que empresas recebem os dados', 'O Supabase, que guarda a base de dados e os arquivos e faz o login. Como qualquer servidor, registra por algum tempo o endereço de internet e a hora dos pedidos. Se entrar com Google, Discord ou GitHub, essa empresa também sabe que entrou.'),
-  ('Por quanto tempo', 'Até você apagar o conteúdo ou a conta. As denúncias ficam enquanto forem precisas para a segurança, sem o seu nome se apagar a conta, e com uma cópia do que foi denunciado. As cópias de segurança do servidor podem demorar algum tempo a desaparecer.'),
+  ('Por quanto tempo', 'Até você apagar o conteúdo ou a conta. As denúncias ficam enquanto forem precisas para a segurança, sem o seu nome se apagar a conta, e com uma cópia do que foi denunciado. Se apagar a conta, os comentários e as mensagens que mandou a outros ficam, sem o seu nome nem a sua foto. As cópias de segurança do servidor podem demorar algum tempo a desaparecer.'),
   ('Os seus direitos', 'Em Configurações, Os seus dados, pode ver e copiar o que temos sobre você, e apagar a conta. Para corrigir algo ou fazer uma pergunta, use Pedir ajuda.'),
 ];
 

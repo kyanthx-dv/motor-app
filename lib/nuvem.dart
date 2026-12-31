@@ -76,7 +76,7 @@ String novoId() {
 bool temLink(String t) => _reLink.hasMatch(t);
 
 /// A data das regras em vigor. Ao mudar as regras muda-se isto, e todos voltam a aceitar.
-const versaoRegras = '2026-12-31-3';
+const versaoRegras = '2026-12-31-4';
 
 /// Uma conta em que ja se entrou neste aparelho. Guarda a chave da sessao, nunca a senha.
 class ContaGuardada {
@@ -578,7 +578,7 @@ class Nuvem extends ChangeNotifier {
     final t = Uri.encodeQueryComponent('*${_limpo(texto)}*');
     // Oito numeros sao o ID de alguem.
     final id = texto.replaceAll(' ', '');
-    final l = await _req('GET', '/rest/v1/perfis?or=(${RegExp(r'^\d{8}$').hasMatch(id) ? 'numero.eq.$id,' : ''}usuario.ilike.$t,nome.ilike.$t)&select=id,usuario,nome,avatar&limit=20', auth: logado) as List;
+    final l = await _req('GET', '/rest/v1/perfis?or=(${RegExp(r'^\d{8}$').hasMatch(id) ? 'numero.eq.$id,' : ''}usuario.ilike.$t,nome.ilike.$t)&apagada=is.false&select=id,usuario,nome,avatar&limit=20', auth: logado) as List;
     return [for (final e in l) Map<String, dynamic>.from(e as Map)];
   }
 
@@ -589,7 +589,7 @@ class Nuvem extends ChangeNotifier {
 
   Future<List<Map<String, dynamic>>> pessoasNovas() async {
     final fora = {for (final b in await bloqueados()) b['id']};
-    final l = await _req('GET', '/rest/v1/perfis?select=id,usuario,nome,avatar&order=criado_em.desc&limit=12', auth: logado) as List;
+    final l = await _req('GET', '/rest/v1/perfis?apagada=is.false&select=id,usuario,nome,avatar&order=criado_em.desc&limit=12', auth: logado) as List;
     return [for (final e in l.where((e) => !fora.contains((e as Map)['id'])).take(6)) Map<String, dynamic>.from(e as Map)];
   }
 
@@ -605,7 +605,7 @@ class Nuvem extends ChangeNotifier {
   }
 
   Future<Map<String, dynamic>?> perfil(String nome) async {
-    final l = await _req('GET', '/rest/v1/perfis?usuario=eq.${Uri.encodeQueryComponent(nome)}&select=id,usuario,nome,bio,avatar,banner,redes,numero,criado_em,destaque,favoritos', auth: logado) as List;
+    final l = await _req('GET', '/rest/v1/perfis?usuario=eq.${Uri.encodeQueryComponent(nome)}&select=id,usuario,nome,bio,avatar,banner,redes,numero,criado_em,destaque,favoritos,apagada', auth: logado) as List;
     return l.isEmpty ? null : Map<String, dynamic>.from(l.first as Map);
   }
 
@@ -637,6 +637,12 @@ class Nuvem extends ChangeNotifier {
   }
 
   Future<List<Map<String, dynamic>>> procurarJogos(String texto) => jogos(filtro: 'publico=is.true&no_ar=is.true&retirado=is.false&titulo=ilike.${Uri.encodeQueryComponent('*${_limpo(texto)}*')}', limite: 20);
+
+  /// Os jogos com gente a jogar agora: id e quantas pessoas.
+  Future<Map<String, int>> comGente() async {
+    final r = await _req('POST', '/rest/v1/rpc/com_gente', corpo: const <String, Object>{}, auth: logado);
+    return {if (r is List) for (final x in r) '${(x as Map)['id']}': (x['n'] as num).toInt()};
+  }
 
   static final reCodigo = RegExp(r'^[A-HJ-NP-Z2-9]{8}$');
 

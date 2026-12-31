@@ -50,7 +50,7 @@ class _EntrarState extends State<Entrar> {
   void _seguir() {
     Posts.i.limpar();
     Jogos.i.carregar();
-    Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const Casca()), (_) => false);
+    Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const Casca()), (_) => false);
   }
 
   Future<void> _comConta(String conta) async {

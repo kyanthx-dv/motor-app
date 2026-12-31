@@ -286,6 +286,7 @@ class _Folha extends StatelessWidget {
   }
 
   void _comentarios(BuildContext context) => showModalBottomSheet<void>(
+        useRootNavigator: true,
         context: context,
         isScrollControlled: true,
         useSafeArea: true,

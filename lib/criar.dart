@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -10,6 +11,8 @@ import 'desenho.dart';
 import 'desenho_nucleo.dart';
 import 'desenhos.dart';
 import 'icones.dart';
+import 'jogo.dart';
+import 'jogos.dart';
 import 'lingua.dart';
 import 'novo_post.dart';
 import 'publicar.dart';
@@ -28,69 +31,160 @@ class Criar extends StatefulWidget {
 }
 
 class _CriarState extends State<Criar> {
+  List<Jogo> _meus = [];
+  Map<String, dynamic>? _rascunho;
+  String? _de;
+
   @override
   void initState() {
     super.initState();
     Desenhos.i.carregar();
+    Nuvem.i.addListener(_conta);
+    _ler();
   }
 
-  Widget _opcao(BuildContext c, String icone, String nome, String texto, VoidCallback f) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+  @override
+  void dispose() {
+    Nuvem.i.removeListener(_conta);
+    super.dispose();
+  }
+
+  void _conta() {
+    if (_de != Nuvem.i.usuarioId) _ler();
+  }
+
+  Future<void> _ler() async {
+    final eu = _de = Nuvem.i.usuarioId;
+    final r = await Rascunho.ler();
+    if (mounted) setState(() => _rascunho = eu == null ? null : r);
+    if (eu == null) {
+      if (mounted) setState(() => _meus = []);
+      return;
+    }
+    try {
+      final l = await Jogos.i.buscar('autor=eq.$eu');
+      if (mounted && eu == Nuvem.i.usuarioId) setState(() => _meus = l);
+    } on ErroNuvem {
+      // sem internet ficam os que ja la estavam
+    }
+  }
+
+  Future<void> _jogos() async {
+    await meusJogos(context);
+    if (mounted) unawaited(_ler());
+  }
+
+  Widget _tit(String t, {VoidCallback? tudo}) => SizedBox(
+        height: 46,
+        child: Row(children: [
+          Expanded(child: Semantics(header: true, child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: titulo(telaLarga(context) ? 22 : 20)))),
+          if (tudo != null) TextButton(onPressed: tudo, child: Text(tr('Ver tudo'))),
+        ]),
+      );
+
+  Widget _opcao(String icone, String nome, VoidCallback f, {bool principal = false}) => Expanded(
         child: Toque(
           aoTocar: f,
           raio: 16,
           child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)),
-            child: Row(children: [
-              Container(width: 52, height: 52, alignment: Alignment.center, decoration: BoxDecoration(color: Cores.mentaFundo, borderRadius: BorderRadius.circular(12)), child: Icone(icone, cor: Cores.menta)),
-              const SizedBox(width: 14),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(nome, style: titulo(18)), Text(texto, style: apagado)])),
-              Icone(Ic.seta, tamanho: 20),
+            height: 96,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            decoration: BoxDecoration(color: principal ? Cores.mentaFundo : Cores.cartao, borderRadius: BorderRadius.circular(16)),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icone(icone, tamanho: 28, cor: Cores.menta),
+              const SizedBox(height: 9),
+              FittedBox(fit: BoxFit.scaleDown, child: Text(nome, maxLines: 1, style: forte)),
             ]),
           ),
         ),
       );
 
+  Widget _osJogos() {
+    final r = _rascunho;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _tit(tr('Os seus jogos'), tudo: _jogos),
+      const SizedBox(height: 4),
+      if (r != null)
+        cartaoDeJogo(
+          capa: ColoredBox(color: Cores.cartao2, child: Center(child: Icone(Ic.controle, cor: Cores.texto2))),
+          nome: '${r['nome']}'.trim().isEmpty ? tr('Jogo sem nome') : '${r['nome']}',
+          texto: r['arquivo'] == null ? tr('Falta o arquivo') : (r['capa'] == null ? tr('Falta a capa') : tr('Falta publicar')),
+          estado: tr('Por terminar'),
+          cores: (Cores.ambar, const Color(0xFF2B1D00)),
+          f: () => abrir<void>(context, Publicar(rascunho: r)).then((_) => mounted ? _ler() : null),
+        ),
+      for (final j in _meus.take(r == null ? 3 : 2)) cartaoDoMeuJogo(context, j, aoVoltar: () => mounted ? _ler() : null),
+      if (r == null && _meus.isEmpty)
+        Container(
+          padding: const EdgeInsets.all(18),
+          margin: const EdgeInsets.only(bottom: 14),
+          decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)),
+          child: Text(tr('Os jogos são feitos no editor, no PC. Depois é só publicar aqui.'), style: apagado.copyWith(height: 1.4)),
+        ),
+    ]);
+  }
+
+  Widget _osDesenhos(int quantos) {
+    final l = Desenhos.i.lista;
+    void novo() => abrir<void>(context, const NovoDesenho(), inteira: true);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _tit(tr('Seus desenhos'), tudo: l.length > quantos ? () => abrir<void>(context, const MeusDesenhos()) : null),
+      const SizedBox(height: 4),
+      if (Desenhos.i.carregou && l.isEmpty)
+        Vazio(titulo_: tr('Ainda não há desenhos'), texto: tr('Comece por um item pequeno, de 16 × 16.'), acao: telaLarga(context) ? tr('Novo desenho') : null, aoTocar: novo)
+      else
+        GradeDesenhos(l.take(quantos).toList(), aoTocar: (d) => abrirDesenho(context, d)),
+    ]);
+  }
+
+  Widget _osModelos() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _tit(tr('Comece de um modelo'), tudo: () => abrir<void>(context, const ListaJogos(modelos: true))),
+        for (final j in Jogos.i.modelos.take(3)) LinhaJogo(j, usos: true),
+      ]);
+
   @override
   Widget build(BuildContext context) {
     final largo = telaLarga(context), m = largo ? 36.0 : 18.0;
-    void novo() => abrir<void>(context, const NovoDesenho());
+    void novo() => abrir<void>(context, const NovoDesenho(), inteira: true);
     return ListenableBuilder(
-      listenable: Desenhos.i,
+      listenable: Listenable.merge([Desenhos.i, Jogos.i]),
       builder: (context, _) {
-        final l = Desenhos.i.lista;
-        return ListView(padding: EdgeInsets.fromLTRB(m, (largo ? 24 : 8) + MediaQuery.paddingOf(context).top, m, 40), children: [
-          Row(children: [
-            Expanded(child: Semantics(header: true, child: Text(tr('Criar'), style: titulo(largo ? 32 : 25)))),
-            if (largo) ...[
-              Botao(tr('Os seus jogos'), icone: Ic.controle, principal: false, altura: 48, aoTocar: () => meusJogos(context)),
-              const SizedBox(width: 12),
-              Botao(tr('Novo post'), icone: Ic.comentar, principal: false, altura: 48, aoTocar: () => novoPost(context)),
-              const SizedBox(width: 12),
-              Botao(tr('Novo desenho'), icone: Ic.lapis, altura: 48, aoTocar: novo),
-            ],
-          ]),
-          const SizedBox(height: 16),
-          if (!largo) ...[
-            _opcao(context, Ic.controle, tr('Jogos'), tr('Publicar e cuidar dos seus jogos'), () => meusJogos(context)),
-            _opcao(context, Ic.lapis, tr('Desenho'), tr('Personagens, objetos e fundos'), novo),
-            _opcao(context, Ic.comentar, tr('Post'), tr('Mostre o que está fazendo'), () => novoPost(context)),
-            const SizedBox(height: 12),
-          ],
-          SizedBox(
-            height: 44,
-            child: Row(children: [
-              Expanded(child: Text(tr('Seus desenhos'), style: titulo(largo ? 22 : 20))),
-              if (l.length > (largo ? 12 : 6)) TextButton(onPressed: () => abrir<void>(context, const MeusDesenhos()), child: Text(tr('Ver tudo'))),
+        final modelos = Jogos.i.modelos.isNotEmpty;
+        return RefreshIndicator(
+          onRefresh: _ler,
+          child: ListView(padding: EdgeInsets.fromLTRB(m, (largo ? 24 : 8) + MediaQuery.paddingOf(context).top, m, 40), children: [
+            Row(children: [
+              Expanded(child: Semantics(header: true, child: Text(tr('Criar'), style: titulo(largo ? 32 : 25)))),
+              if (largo) ...[
+                Botao(tr('Post'), icone: Ic.comentar, principal: false, altura: 48, aoTocar: () => novoPost(context)),
+                const SizedBox(width: 12),
+                Botao(tr('Desenho'), icone: Ic.lapis, principal: false, altura: 48, aoTocar: novo),
+                const SizedBox(width: 12),
+                Botao(tr('Jogo'), icone: Ic.mais, altura: 48, aoTocar: _jogos),
+              ],
             ]),
-          ),
-          const SizedBox(height: 6),
-          if (Desenhos.i.carregou && l.isEmpty)
-            Vazio(titulo_: tr('Ainda não há desenhos'), texto: tr('Comece por um item pequeno, de 16 × 16.'), acao: largo ? tr('Novo desenho') : null, aoTocar: novo)
-          else
-            GradeDesenhos(l.take(largo ? 12 : 6).toList(), aoTocar: (d) => abrirDesenho(context, d)),
-        ]);
+            const SizedBox(height: 16),
+            if (largo)
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: _osJogos()),
+                if (modelos) ...[const SizedBox(width: 36), Expanded(child: _osModelos())],
+              ])
+            else ...[
+              Row(children: [
+                _opcao(Ic.controle, tr('Jogo'), _jogos, principal: true),
+                const SizedBox(width: 10),
+                _opcao(Ic.lapis, tr('Desenho'), novo),
+                const SizedBox(width: 10),
+                _opcao(Ic.comentar, tr('Post'), () => novoPost(context)),
+              ]),
+              const SizedBox(height: 18),
+              _osJogos(),
+              if (modelos) ...[const SizedBox(height: 10), _osModelos()],
+            ],
+            const SizedBox(height: 14),
+            _osDesenhos(largo ? 12 : 6),
+          ]),
+        );
       },
     );
   }
@@ -99,7 +193,7 @@ class _CriarState extends State<Criar> {
 Future<void> abrirDesenho(BuildContext c, Desenho d) async {
   try {
     final doc = await Desenhos.i.abrir(d.id);
-    if (c.mounted) await abrir<void>(c, EditorDesenho(doc, d.id));
+    if (c.mounted) await abrir<void>(c, EditorDesenho(doc, d.id), inteira: true);
   } catch (e) {
     Registro.erro('Abrir desenho: $e');
     if (c.mounted) aviso(c, tr('Não deu para abrir este desenho.'));
@@ -178,7 +272,7 @@ class _MeusDesenhosState extends State<MeusDesenhos> {
   Widget build(BuildContext context) => Pagina(
         nome: widget.escolher ? tr('Escolher desenho') : tr('Meus desenhos'),
         largura: 1000,
-        acao: widget.escolher ? null : Botao(tr('Novo'), icone: Ic.mais, altura: 42, aoTocar: () => abrir<void>(context, const NovoDesenho())),
+        acao: widget.escolher ? null : Botao(tr('Novo'), icone: Ic.mais, altura: 42, aoTocar: () => abrir<void>(context, const NovoDesenho(), inteira: true)),
         child: Column(children: [
           SizedBox(width: double.infinity, child: Abas([tr('Todos'), ...Desenhos.tipos], _aba, (n) => setState(() => _aba = n))),
           Expanded(
@@ -398,9 +492,11 @@ Future<void> publicarDesenho(BuildContext c, Documento d) async {
   if (c.mounted) novoPost(c, arquivo: f, titulo: d.nome);
 }
 
+/// O desenho, do tamanho de uma foto de perfil.
+Future<File> fotoDoDesenho(Documento d) async => File('${(await getTemporaryDirectory()).path}/foto_${DateTime.now().millisecondsSinceEpoch}.png').writeAsBytes(await pngDe(d, vezes: d.suave ? 1 : d.vezesPara(512)));
+
 Future<void> usarComoFoto(BuildContext c, Documento d) async {
-  final f = File('${(await getTemporaryDirectory()).path}/foto.png');
-  await f.writeAsBytes(await pngDe(d, vezes: d.suave ? 1 : d.vezesPara(512)));
+  final f = await fotoDoDesenho(d);
   if (!c.mounted) return;
   final deu = await tentar(c, () async {
     final url = await Nuvem.i.definirAvatar(f);

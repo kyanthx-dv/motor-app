@@ -72,7 +72,7 @@ class PostTela extends StatelessWidget {
               ]),
             ),
           ),
-          SizedBox(width: 440, child: Comentarios(p, cabeca: cabeca, topo: 22)),
+          SizedBox(width: MediaQuery.sizeOf(context).width < 1240 ? 360 : 440, child: Comentarios(p, cabeca: cabeca, topo: 22)),
         ]),
       );
     }

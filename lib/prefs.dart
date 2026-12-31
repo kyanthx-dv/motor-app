@@ -19,6 +19,7 @@ class Prefs extends ChangeNotifier {
   bool menosAnimacoes = false;
   double letra = 1;
   Hora? hora; // null = a do relogio
+  List<String> buscas = []; // as ultimas, da mais nova para a mais antiga
   String lingua = ''; // vazia = a do aparelho
 
   void _porLingua() => porLingua(lingua, PlatformDispatcher.instance.locale.languageCode);
@@ -40,6 +41,7 @@ class Prefs extends ChangeNotifier {
       final l = (j['letra'] as num?)?.toDouble();
       letra = letras.containsKey(l) ? l! : 1;
       hora = Hora.values.asNameMap()[j['hora']];
+      buscas = [for (final b in j['buscas'] as List? ?? const []) if (b is String) b];
       Cores.tema = tema;
       lingua = linguas.containsKey(j['lingua']) ? j['lingua'] as String : '';
       _porLingua();
@@ -54,7 +56,7 @@ class Prefs extends ChangeNotifier {
     _porLingua();
     notifyListeners();
     try {
-      await (await _arq()).writeAsString(jsonEncode({'tema': tema.name, 'calmo': menosAnimacoes, 'letra': letra, 'hora': hora?.name, 'lingua': lingua}));
+      await (await _arq()).writeAsString(jsonEncode({'tema': tema.name, 'calmo': menosAnimacoes, 'letra': letra, 'hora': hora?.name, 'lingua': lingua, 'buscas': buscas}));
     } catch (e) {
       Registro.erro('Preferências não guardadas: $e');
     }

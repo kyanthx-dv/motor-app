@@ -26,7 +26,7 @@ bool comConta(BuildContext c, String para) {
         TextButton(
           onPressed: () {
             Navigator.pop(d);
-            abrir<void>(c, const Entrar());
+            abrir<void>(c, const Entrar(), inteira: true);
           },
           child: Text(tr('Entrar')),
         ),
@@ -36,7 +36,7 @@ bool comConta(BuildContext c, String para) {
   return false;
 }
 
-void entrarNaConta(BuildContext c) => abrir<void>(c, const Entrar());
+void entrarNaConta(BuildContext c) => abrir<void>(c, const Entrar(), inteira: true);
 
 void abrirPost(BuildContext c, Post p) => abrir<void>(c, PostTela(p));
 void abrirPerfil(BuildContext c, String usuario) => abrir<void>(c, PerfilTela(usuario));

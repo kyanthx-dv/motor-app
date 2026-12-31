@@ -89,7 +89,24 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     if (!Jogos.i.carregando && velha(Jogos.i.lidoEm)) Jogos.i.carregar();
   }
 
+  /// As telas abertas no PC ficam aqui dentro, com o menu ao lado.
+  final _dentro = GlobalKey<NavigatorState>();
+
   void _ir(int n) {
+    final nav = _dentro.currentState;
+    if (nav != null && nav.canPop()) {
+      Route<Object?>? deCima;
+      nav.popUntil((r) {
+        deCima = r;
+        return true;
+      });
+      // Com algo por guardar, e a propria tela que pergunta.
+      if (deCima?.popDisposition == RoutePopDisposition.doNotPop) {
+        nav.maybePop();
+        return;
+      }
+      nav.popUntil((r) => r.isFirst);
+    }
     setState(() {
       if (n == Casca.avisos) _abertas.remove(n); // abre sempre com a lista nova
       _aba = n;
@@ -104,7 +121,7 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final largo = telaLarga(context);
     // Cada secao so e montada quando se abre, e depois guarda o lugar onde estava.
-    final corpo = IndexedStack(index: _aba, sizing: StackFit.expand, children: [
+    final secoes = IndexedStack(index: _aba, sizing: StackFit.expand, children: [
       for (var i = 0; i < 8; i++) _abertas.contains(i) ? TickerMode(
               enabled: i == _aba,
               child: NotificationListener<ScrollNotification>(
@@ -116,12 +133,16 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
               ),
             ) : const SizedBox.shrink(),
     ]);
+    final corpo = NavigatorPopHandler(
+      onPopWithResult: (_) => _dentro.currentState?.maybePop(),
+      child: Navigator(key: _dentro, onDidRemovePage: (_) {}, pages: [MaterialPage<void>(key: const ValueKey('secoes'), child: Material(color: Cores.fundo, child: secoes))]),
+    );
     // Por cima das paisagens e dos videos, as horas do celular ficam brancas em todos os temas.
     final claras = !Cores.claro || _aba == 0 || _aba == 2 || (_aba == 3 && Nuvem.i.logado);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: (claras ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Cores.cartao, systemNavigationBarIconBrightness: Cores.claro ? Brightness.dark : Brightness.light),
       child: largo
-          ? Scaffold(body: Row(children: [_Lateral(aba: _aba, secoes: _doPc, ir: _ir), Expanded(child: corpo)]))
+          ? Scaffold(body: Row(children: [_Lateral(aba: _aba, secoes: _doPc, ir: _ir, dentro: _dentro), Expanded(child: corpo)]))
           : Scaffold(
               body: corpo,
               bottomNavigationBar: DecoratedBox(
@@ -170,7 +191,8 @@ class _Aba extends StatelessWidget {
 }
 
 class _Lateral extends StatelessWidget {
-  const _Lateral({required this.aba, required this.secoes, required this.ir});
+  const _Lateral({required this.aba, required this.secoes, required this.ir, required this.dentro});
+  final GlobalKey<NavigatorState> dentro;
   final int aba;
   final List<(int, String, String)> secoes;
   final void Function(int) ir;
@@ -195,8 +217,8 @@ class _Lateral extends StatelessWidget {
             Padding(padding: const EdgeInsets.only(bottom: 4), child: Entra(deLado: true, ordem: n + 1, child: _Item(nome: tr(nome), icone: icone, ligado: i == aba, aoTocar: () => ir(i)))),
           ValueListenableBuilder<int>(valueListenable: Nuvem.i.mensagens, builder: (_, n, __) => Entra(deLado: true, ordem: 5, child: _Item(nome: tr('Conversas'), icone: Ic.conversa, conta: n, ligado: aba == Casca.conversas, aoTocar: () => ir(Casca.conversas)))),
           const Spacer(),
-          ValueListenableBuilder<int?>(valueListenable: Nuvem.i.moderador, builder: (context, n, _) => n == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(bottom: 4), child: _Item(nome: tr('Moderação'), icone: Ic.escudo, conta: n, ligado: false, aoTocar: () => abrirModeracao(context)))),
-          ListenableBuilder(listenable: Nuvem.i, builder: (context, _) => Nuvem.i.logado ? Padding(padding: const EdgeInsets.only(bottom: 4), child: _Item(nome: tr('Carteira'), icone: Ic.pluma, ligado: false, aoTocar: () => abrirCarteira(context))) : const SizedBox.shrink()),
+          ValueListenableBuilder<int?>(valueListenable: Nuvem.i.moderador, builder: (context, n, _) => n == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(bottom: 4), child: _Item(nome: tr('Moderação'), icone: Ic.escudo, conta: n, ligado: false, aoTocar: () => abrirModeracao(dentro.currentContext!)))),
+          ListenableBuilder(listenable: Nuvem.i, builder: (context, _) => Nuvem.i.logado ? Padding(padding: const EdgeInsets.only(bottom: 4), child: _Item(nome: tr('Carteira'), icone: Ic.pluma, ligado: false, aoTocar: () => abrirCarteira(dentro.currentContext!))) : const SizedBox.shrink()),
           ValueListenableBuilder<int>(
             valueListenable: Nuvem.i.naoLidas,
             builder: (context, n, _) => _Item(
@@ -216,7 +238,7 @@ class _Lateral extends StatelessWidget {
             listenable: Listenable.merge([Nuvem.i, Posts.i]),
             builder: (context, _) {
               final u = Nuvem.i.usuario;
-              if (!Nuvem.i.logado || u == null) return Botao(tr('Entrar'), principal: false, aoTocar: () => abrir<void>(context, const Entrar()));
+              if (!Nuvem.i.logado || u == null) return Botao(tr('Entrar'), principal: false, aoTocar: () => abrir<void>(context, const Entrar(), inteira: true));
               return Container(
                 decoration: BoxDecoration(color: aba == Casca.perfil ? Cores.mentaFundo : null, borderRadius: BorderRadius.circular(12)),
                 child: Row(children: [Expanded(child: Toque(
