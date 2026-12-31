@@ -570,10 +570,12 @@ void main() {
     expect(find.textContaining('Código errado'), findsOneWidget);
     await t.tap(find.text('Não chegou? Mandar outro'));
     await passar(t);
-    expect(find.textContaining('Mandámos outro'), findsOneWidget);
+    expect(find.textContaining('Enviamos outro'), findsOneWidget);
     await t.enterText(find.byType(TextField), '123456');
-    await t.tap(find.text('Confirmar'));
-    await passar(t);
+    await t.runAsync(() async {
+      await t.tap(find.text('Confirmar'));
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    });
     await passar(t);
     expect(find.byType(Casca), findsOneWidget);
     expect(t.takeException(), isNull);

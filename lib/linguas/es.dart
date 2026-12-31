@@ -1640,8 +1640,8 @@ const es = <String, String>{
   'Código errado ou vencido. Confira os números ou peça outro.': 'Código incorrecto o vencido. Revisa los números o pide otro.',
   'Escreva os números do código.': 'Escribe los números del código.',
   'Confirme o seu e-mail': 'Confirma tu correo',
-  'Mandámos um e-mail para {0}. Escreva aqui o código que está nele. Se vier um link, toque no link e depois entre com a senha.': 'Enviamos un correo a {0}. Escribe aquí el código que trae. Si trae un enlace, tócalo y luego entra con tu contraseña.',
-  'Mandámos outro. Veja também a pasta de spam.': 'Enviamos otro. Mira también la carpeta de spam.',
+  'Enviamos um e-mail para {0}. Escreva aqui o código que está nele. Se vier um link, toque no link e depois entre com a senha.': 'Enviamos un correo a {0}. Escribe aquí el código que trae. Si trae un enlace, tócalo y luego entra con tu contraseña.',
+  'Enviamos outro. Veja também a pasta de spam.': 'Enviamos otro. Mira también la carpeta de spam.',
   'Não chegou? Mandar outro': '¿No llegó? Enviar otro',
   'Confirmar': 'Confirmar',
 };

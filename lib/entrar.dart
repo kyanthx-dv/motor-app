@@ -150,7 +150,7 @@ class _EntrarState extends State<Entrar> {
   List<Widget> _pedido(bool largo) => [
         Text(tr('Confirme o seu e-mail'), style: titulo(largo ? 34 : 28)),
         const SizedBox(height: 6),
-        Text(tr('Mandámos um e-mail para {0}. Escreva aqui o código que está nele. Se vier um link, toque no link e depois entre com a senha.', [_confirmar]), style: apagado.copyWith(height: 1.45)),
+        Text(tr('Enviamos um e-mail para {0}. Escreva aqui o código que está nele. Se vier um link, toque no link e depois entre com a senha.', [_confirmar]), style: apagado.copyWith(height: 1.45)),
         const SizedBox(height: 22),
         if (_recado != null) _faixa(_recado!, Cores.menta, Ic.certo),
         TextField(
@@ -174,7 +174,7 @@ class _EntrarState extends State<Entrar> {
                 ? null
                 : () => _comCodigo(() async {
                       await Nuvem.i.outroCodigo(_confirmar!);
-                      if (mounted) setState(() => _recado = tr('Mandámos outro. Veja também a pasta de spam.'));
+                      if (mounted) setState(() => _recado = tr('Enviamos outro. Veja também a pasta de spam.'));
                     }),
             child: Text(tr('Não chegou? Mandar outro'))),
         TextButton(
