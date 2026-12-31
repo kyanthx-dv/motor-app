@@ -492,6 +492,7 @@ void main() {
       await passar(t);
       await t.enterText(find.byType(TextField), 'Muito obrigado!');
       await t.ensureVisible(find.text('Corações'));
+      await passar(t, 3);
       await t.tap(find.text('Corações'));
       await passar(t);
       await t.tap(find.text('Guardar'));
