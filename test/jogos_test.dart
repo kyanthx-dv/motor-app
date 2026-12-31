@@ -260,9 +260,11 @@ void main() {
 
   testWidgets('pagina do jogo: a barra com o nome aparece ao rolar', (t) async {
     Nuvem.i.entrarNoTeste(Servidor.zed, 'zed');
-    await tela(t, JogoTela(Jogo({...s.jogos[2], 'descricao': 'Linha\n' * 60})), cel);
+    s.jogos[2] = {...s.jogos[2], 'descricao': 'Linha\n' * 60};
+    await tela(t, JogoTela(Jogo(s.jogos[2])), cel);
     final nome = s.jogos[2]['titulo'] as String;
     expect(find.text(nome), findsOneWidget);
+    await t.ensureVisible(find.text('Mostrar mais'));
     await t.tap(find.text('Mostrar mais'));
     await passar(t);
     expect(find.text('Mostrar menos'), findsOneWidget);
