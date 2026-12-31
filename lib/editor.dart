@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'carregar_jogo.dart';
+import 'editor_blocos.dart';
 import 'editor_cenas.dart';
 import 'editor_folhas.dart';
 import 'icones.dart';
@@ -44,6 +45,38 @@ Future<void> abrirEditor(BuildContext c, Projeto p) async {
     await Future<void>.delayed(const Duration(milliseconds: 500));
     m.dispose();
   }
+}
+
+const _teste = '00000000-0000-0000-0000-000000000001';
+
+/// Exporta o projeto como esta e joga-o, a comecar na cena aberta.
+Future<void> testarProjeto(BuildContext context, Mesa m) async {
+  FocusScope.of(context).unfocus();
+  m.guardar();
+  final capa = CustomPaint(size: Size.infinite, painter: _Fundo(m));
+  await testarJogo(
+    context,
+    nome: m.projeto.nome,
+    capa: capa,
+    obter: () async {
+      try {
+        final t = await getTemporaryDirectory(), pasta = Directory('${t.path}/projeto_teste');
+        m.exportar(pasta);
+        final f = File('${t.path}/projeto_teste.motor');
+        await f.writeAsBytes(lerJogo(pasta.path).bytes, flush: true);
+        await Motor.apagarProgresso(_teste);
+        return f;
+      } on ErroEditor catch (e) {
+        throw ErroNuvem(e.mensagem);
+      } on ErroPacote catch (e) {
+        throw ErroNuvem('$e');
+      } on FileSystemException catch (e) {
+        Registro.erro('Testar projeto: $e');
+        throw ErroNuvem('Não deu para preparar o jogo. Veja se há espaço no aparelho.');
+      }
+    },
+    abrir: (f, aoVer) async => Motor.abrir(arquivo: f, nome: m.projeto.nome, id: _teste, vertical: m.telaH > m.telaW, convite: tr('Teste de um jogo por publicar'), canal: (await Partida.teste(_teste)).pasta.path, aoVer: aoVer),
+  );
 }
 
 enum _Gesto { nada, mapa, mover, puxar, borda }
@@ -204,36 +237,9 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
   }
 
   // ------------------------------------------------------------ acoes
-  static const _teste = '00000000-0000-0000-0000-000000000001';
+  Future<void> _testar() => testarProjeto(context, m);
 
-  Future<void> _testar() async {
-    FocusScope.of(context).unfocus();
-    m.guardar();
-    final capa = CustomPaint(size: Size.infinite, painter: _Fundo(m));
-    await testarJogo(
-      context,
-      nome: m.projeto.nome,
-      capa: capa,
-      obter: () async {
-        try {
-          final t = await getTemporaryDirectory(), pasta = Directory('${t.path}/projeto_teste');
-          m.exportar(pasta);
-          final f = File('${t.path}/projeto_teste.motor');
-          await f.writeAsBytes(lerJogo(pasta.path).bytes, flush: true);
-          await Motor.apagarProgresso(_teste);
-          return f;
-        } on ErroEditor catch (e) {
-          throw ErroNuvem(e.mensagem);
-        } on ErroPacote catch (e) {
-          throw ErroNuvem('$e');
-        } on FileSystemException catch (e) {
-          Registro.erro('Testar projeto: $e');
-          throw ErroNuvem('Não deu para preparar o jogo. Veja se há espaço no aparelho.');
-        }
-      },
-      abrir: (f, aoVer) async => Motor.abrir(arquivo: f, nome: m.projeto.nome, id: _teste, vertical: m.telaH > m.telaW, convite: tr('Teste de um jogo por publicar'), canal: (await Partida.teste(_teste)).pasta.path, aoVer: aoVer),
-    );
-  }
+  Future<void> _blocos() => abrirBlocos(context, m, m.sel);
 
   Future<void> _juntar() async {
     final feito = await folhaJuntar(context, m, _meio);
@@ -314,7 +320,7 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
       );
 
   Widget _acoes(Rect r, Size t) {
-    const w = 142.0, h = 50.0;
+    const w = 186.0, h = 50.0;
     final mol = _moldura(r), cima = mol.top - h - 14;
     return Positioned(
       left: (r.center.dx - w / 2).clamp(8, max(8, t.width - w - 8)),
@@ -325,6 +331,7 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
         decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(15), border: Border.all(color: Cores.linha)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           BotaoIcone(Ic.ajustes, tr('Ajustes do objeto'), cor: Cores.menta, aoTocar: () => setState(() => _painel = true)),
+          BotaoIcone(Ic.blocos, tr('Blocos do objeto'), cor: Cores.menta, aoTocar: _blocos),
           BotaoIcone(Ic.copiar, tr('Duplicar'), aoTocar: () => m.duplicar(m.sel!)),
           BotaoIcone(Ic.lixo, tr('Apagar'), cor: Cores.erro, aoTocar: _apagar),
         ]),

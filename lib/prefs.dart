@@ -18,6 +18,9 @@ class Prefs extends ChangeNotifier {
   Tema tema = Tema.noite;
   bool menosAnimacoes = false;
   double letra = 1;
+
+  /// Modo avancado dos blocos: todos a vista.
+  bool blocosTodos = false;
   /// O editor de jogos e sempre cinza, para as cores do jogo se verem como sao.
   Tema? _forcado;
   void forcarTema(Tema? t) {
@@ -46,6 +49,7 @@ class Prefs extends ChangeNotifier {
       final j = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
       tema = Tema.values.asNameMap()[j['tema']] ?? Tema.noite;
       menosAnimacoes = j['calmo'] == true;
+      blocosTodos = j['blocos'] == true;
       final l = (j['letra'] as num?)?.toDouble();
       letra = letras.containsKey(l) ? l! : 1;
       hora = Hora.values.asNameMap()[j['hora']];
@@ -64,7 +68,7 @@ class Prefs extends ChangeNotifier {
     _porLingua();
     notifyListeners();
     try {
-      await (await _arq()).writeAsString(jsonEncode({'tema': tema.name, 'calmo': menosAnimacoes, 'letra': letra, 'hora': hora?.name, 'lingua': lingua, 'buscas': buscas}));
+      await (await _arq()).writeAsString(jsonEncode({'tema': tema.name, 'calmo': menosAnimacoes, 'blocos': blocosTodos, 'letra': letra, 'hora': hora?.name, 'lingua': lingua, 'buscas': buscas}));
     } catch (e) {
       Registro.erro('Preferências não guardadas: $e');
     }

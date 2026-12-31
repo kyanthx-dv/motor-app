@@ -5,7 +5,7 @@ set -euo pipefail
 E="${1:?uso: nucleo.sh PASTA_DO_MOTOR_EDITOR}/app"
 N=lib/nucleo; A=assets/editor
 rm -rf "$N" "$A"; mkdir -p "$N" "$A/fontes"
-for f in aparencia blocos camadas contorno cor exemplo ffi fundo hitbox interface luz mapa modelos_projeto nivel prontos tema ui_modelo ui_pintor viewport vista; do cp "$E/lib/$f.dart" "$N/"; done
+for f in aparencia blocos camadas contorno cor exemplo ffi fundo hitbox interface luz mapa modelos_projeto nivel prontos rankings tema ui_modelo ui_pintor viewport vista; do cp "$E/lib/$f.dart" "$N/"; done
 cp -r "$E/exemplo" "$E/motor" "$A/"; cp "$E/fonts/LiberationSans-Bold.ttf" "$E/fonts/LICENCA-LiberationSans.txt" "$A/fontes/"
 # O mapa do celular e cinza medio, para se verem objetos claros e escuros.
 sed -i "0,/viewport: Color(0xFF111112)/s//viewport: Color(0xFF2B2D31)/; 0,/grade: Color(0xFF19191B), gradeForte: Color(0xFF242427)/s//grade: Color(0xFF33353A), gradeForte: Color(0xFF3F4247)/" "$N/tema.dart"

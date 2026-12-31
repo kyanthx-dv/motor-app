@@ -8,13 +8,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Offset, Rect, Size;
 import 'package:flutter/services.dart';
 
-import 'nucleo/ui_modelo.dart' show imagemPronta;
+import 'nucleo/ui_modelo.dart' show ModeloUi, imagemPronta;
+import 'nucleo/blocos.dart' show lerBlocos, particulasProntas, usados;
 import 'nucleo/camadas.dart';
 import 'nucleo/ffi.dart';
 import 'nucleo/hitbox.dart';
 import 'nucleo/mapa.dart';
 import 'nucleo/modelos_projeto.dart';
 import 'nucleo/prontos.dart';
+import 'nucleo/rankings.dart';
 import 'nucleo/viewport.dart';
 import 'nucleo/vista.dart';
 import 'projetos.dart';
@@ -467,6 +469,96 @@ class Mesa extends ChangeNotifier {
       });
 
   void mudarEstado(String chave, Object? v) => fazer(() => ed.definirEstado(chave, v == null ? '' : jsonEncode(v)));
+
+  /// Uma variavel ou lista nova, se ainda nao existe.
+  void garantir(String chave, String nome, Object valor) {
+    final m = estado[chave] is Map ? Json.from(estado[chave] as Map) : <String, dynamic>{};
+    if (!m.containsKey(nome)) mudarEstado(chave, {...m, nome: valor});
+  }
+
+  String? criarRanking(String n) {
+    try {
+      final r = nomeDeRanking(n);
+      if (garantirRanking(projeto.raiz, r)) return r;
+      aoFalhar?.call('São no máximo 10 rankings por jogo.');
+    } on FileSystemException catch (e) {
+      Registro.erro('Ranking: $e');
+    }
+    return null;
+  }
+
+  /// Os nomes que um bloco pode usar: `objeto`, `som`, `botao`, `variavel`...
+  List<String> nomesPara(String fonte) {
+    List<String> chaves(Object? m) => m is Map ? [for (final k in m.keys) '$k'] : const [];
+    try {
+      switch (fonte) {
+        case 'objeto':
+          return [for (final n in nomes) if (n.isNotEmpty) n];
+        case 'copiavel':
+          return {...ed.modelos(), for (final n in nomes) if (n.isNotEmpty) n}.toList();
+        case 'mapa':
+          return [for (var i = 0; i < quadro.n && i < nomes.length; i++) if (mapas.containsKey(quadro.id(i))) nomes[i]];
+        case 'arma':
+          return chaves(estado['armas']);
+        case 'imagem':
+          return ed.assets();
+        case 'ranking':
+          return lerRankings(projeto.raiz).keys.toList();
+        case 'camada':
+          return [for (final c in lerCamadas(estado['camadas'])) '${c['id']}'];
+        case 'script':
+          return [for (final n in ed.scripts()) 'scripts/$n'];
+        case 'botao':
+          return ModeloUi(estado).ids.toList();
+        case 'etiqueta':
+          return {for (final c in comps.values) if (c['Etiquetas'] case final List l) for (final x in l) '$x'}.toList();
+        case 'cena':
+          return [for (final c in ed.cenas()) c.nome];
+        case 'dialogo':
+          final d = estado['dialogos'];
+          return chaves(d is Map ? d['falas'] : null);
+        case 'missao':
+          return [for (final k in chaves(estado['quests'])) if (!k.startsWith('_')) k];
+        case 'recado':
+          final d = estado['dialogos'], achados = <String>{'fim'};
+          for (final falas in d is Map && d['falas'] is Map ? (d['falas'] as Map).values : const []) {
+            for (final f in falas is List ? falas : const []) {
+              if (f is! Map) continue;
+              for (final x in [f, ...(f['escolhas'] as List? ?? const [])]) {
+                if (x is Map && x['emitir'] is String) achados.add(x['emitir'] as String);
+              }
+            }
+          }
+          return achados.toList();
+        case 'lista':
+          final d = estado['dados'];
+          return d is Map ? [for (final e in d.entries) if (e.value is List) '${e.key}'] : const [];
+        case 'particulas':
+          return {...particulasProntas, ...chaves(estado['particulas'])}.toList();
+        case 'animacao':
+          final a = sel == null ? null : comp(sel!, 'Animacao')?['animacoes'];
+          return ['auto', ...chaves(a)];
+      }
+      return chaves(estado[const {'variavel': 'vars', 'interface': 'interfaces', 'som': 'sons'}[fonte]]);
+    } on ErroEditor {
+      return const [];
+    } on FileSystemException {
+      return const [];
+    }
+  }
+
+  /// O que os blocos de todos os scripts usam de um tipo (avisos, por exemplo).
+  Set<String> usadosNoJogo(String tipo) {
+    final r = <String>{};
+    try {
+      for (final s in ed.scripts()) {
+        if (lerBlocos(ed.lerScript(s)) case final l?) r.addAll(usados(l, tipo));
+      }
+    } on ErroEditor {
+      // um script que nao se le nao tira os outros
+    }
+    return r;
+  }
 
   // -- arrastar e puxar
   bool _gesto = false;

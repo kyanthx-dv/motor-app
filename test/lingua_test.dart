@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:veyra/lingua.dart';
 import 'package:veyra/linguas/en.dart';
 import 'package:veyra/linguas/es.dart';
+import 'package:veyra/nucleo/blocos.dart';
 
 void main() {
   test('todos os textos da app estao nas duas linguas, com os mesmos valores', () {
@@ -23,6 +24,30 @@ void main() {
       for (final e in l.entries) {
         expect(valor.allMatches(e.value).map((m) => m[0]).toSet(), valor.allMatches(e.key).map((m) => m[0]).toSet(), reason: e.key);
         expect(e.value.trim(), isNotEmpty, reason: e.key);
+      }
+    }
+  });
+
+  test('os blocos estao nas duas linguas, com os mesmos campos', () {
+    final l = <String>{for (final c in categorias.values) c.$1, for (final p in prontos.values) p.$1, for (final a in atributos.values) a.$1};
+    void campo(Campo c) => l.addAll([if (c.rotulo.isNotEmpty) c.rotulo, ...c.opcoes.values]);
+    for (final d in definicoes.values) {
+      l.add(d.frase);
+      d.campos.values.forEach(campo);
+      for (final x in d.extras.values) {
+        l.add(x.$1);
+        campo(x.$2);
+      }
+    }
+    for (final t in Cabe.values) {
+      l.addAll([for (final p in pilulasFixas(t)) p.$2]);
+    }
+    final buraco = RegExp(r'\{[\w*]*\}');
+    List<String?> buracos(String s) => [for (final m in buraco.allMatches(s)) m[0]]..sort();
+    for (final lingua in [en, es]) {
+      expect(l.difference(lingua.keys.toSet()), isEmpty);
+      for (final k in l) {
+        expect(buracos(lingua[k]!), buracos(k), reason: k);
       }
     }
   });

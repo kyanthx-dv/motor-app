@@ -9,10 +9,13 @@ import 'package:veyra/criar.dart';
 import 'package:veyra/desenho_nucleo.dart';
 import 'package:veyra/desenhos.dart';
 import 'package:veyra/editor.dart';
+import 'package:veyra/editor_blocos.dart';
 import 'package:veyra/editor_cenas.dart';
 import 'package:veyra/main.dart';
 import 'package:veyra/mesa.dart';
+import 'package:veyra/momentos.dart';
 import 'package:veyra/motor.dart';
+import 'package:veyra/nucleo/blocos.dart';
 import 'package:veyra/nucleo/modelos_projeto.dart';
 import 'package:veyra/nuvem.dart';
 import 'package:veyra/pacote.dart';
@@ -270,6 +273,171 @@ void main() {
     expect(find.text('Ilha'), findsNothing);
     expect(Directory('${pasta.path}/projetos').listSync(), isEmpty);
     expect(t.takeException(), isNull);
+  }, skip: nucleo == null);
+
+  /// Segura e leva: e assim que se arrasta um bloco ou uma pilula.
+  Future<void> levar(WidgetTester t, Offset de, Offset para) async {
+    final g = await t.startGesture(de);
+    await t.pump(const Duration(milliseconds: 260));
+    for (var i = 1; i <= 8; i++) {
+      await g.moveTo(Offset.lerp(de, para, i / 8)!);
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    await g.up();
+    await passar(t, 3);
+  }
+
+  for (final (nome, tam) in [('celular', cel), ('deitado', deitado)]) {
+    testWidgets('blocos: marcar momentos, tocar, arrastar blocos e pilulas, apagar e desfazer ($nome)', (t) async {
+      final m = await mesa(t, 'vazio');
+      m.juntar('inimigo', const Offset(400, 225));
+      final id = m.sel!;
+      await tela(t, EditorJogo(m), tam);
+      await t.tap(find.byTooltip('Blocos do objeto'));
+      await passar(t);
+      // Nenhum momento ainda: pergunta primeiro quando.
+      expect(find.text('Quando inimigo…'), findsOneWidget);
+      await t.tap(find.text('for criado'));
+      await passar(t, 3);
+      await t.ensureVisible(find.text('Abrir os blocos'));
+      await passar(t, 2);
+      await t.tap(find.text('Abrir os blocos'));
+      await passar(t, 12);
+      final r = t.widget<EditorBlocos>(find.byType(EditorBlocos)).r;
+      List<Object?> corpo() => [for (final b in r.atual!['corpo'] as List) (b as Map)['t']];
+      Finder gaveta(String x) => find.byKey(ValueKey('gaveta-$x'));
+      Future<void> categoria(String n) async {
+        final f = find.byWidgetPredicate((w) => w is Toque && w.nome == n);
+        await t.ensureVisible(f);
+        await passar(t, 2);
+        await t.tap(f);
+        await passar(t, 2);
+      }
+
+      // Tocar junta no fim.
+      await t.tap(gaveta('controle'));
+      await passar(t, 3);
+      expect(corpo(), ['controle']);
+      // Arrastar: solta-se por cima do primeiro.
+      await categoria('Tempo');
+      final chapeu = t.getRect(find.textContaining('for criado').hitTestable().first);
+      await levar(t, t.getTopLeft(gaveta('esperar')) + const Offset(14, 14), Offset(chapeu.left - 10, chapeu.bottom + 24));
+      expect(corpo(), ['esperar', 'controle']);
+      // Uma pilula vai para o encaixe que a aceita.
+      await categoria('Valores');
+      await t.ensureVisible(find.text('sorteio'));
+      await passar(t, 2);
+      await levar(t, t.getCenter(find.text('sorteio')), t.getCenter(find.text('1').hitTestable().first));
+      final espera = (r.atual!['corpo'] as List).first as Map;
+      expect((espera['s'] as Map)['v'], 'sorteio');
+      // Levar para baixo apaga; Desfazer traz de volta.
+      await levar(t, t.getCenter(find.text('andar com o controle a').hitTestable().first), Offset(tam.width - 40, tam.height - 30));
+      expect(corpo(), ['esperar']);
+      await t.tap(find.byTooltip('Desfazer'));
+      await passar(t, 3);
+      expect(corpo(), ['esperar', 'controle']);
+      expect(t.takeException(), isNull);
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.byTooltip('Voltar ao mapa'));
+      await passar(t, 14);
+      expect(m.comp(id, 'Script')!['arquivo'], 'scripts/inimigo.luau');
+      final guardado = lerBlocos(m.ed.lerScript('inimigo.luau'))!;
+      expect([for (final b in guardado.single['corpo'] as List) (b as Map)['t']], ['esperar', 'controle']);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 1));
+      m.dispose();
+    }, skip: nucleo == null);
+  }
+
+  testWidgets('cada categoria de blocos abre, nos dois modos, e cada bloco entra', (t) async {
+    final m = await mesa(t, 'vazio');
+    m.juntar('inimigo', const Offset(400, 225));
+    for (final id in [m.sel, null]) {
+      final r = Roteiro(m, id)..outro('comecar');
+      Prefs.i.blocosTodos = true;
+      await tela(t, EditorBlocos(r), cel);
+      for (final d in definicoes.entries) {
+        if (d.value.evento) continue;
+        r.mudar(() => (r.atual!['corpo'] as List)
+          ..clear()
+          ..add({...novoBloco(d.key), for (final x in d.value.extras.entries) x.key: copiarJson(x.value.$2.padrao)}));
+        await t.pump();
+        expect(t.takeException(), isNull, reason: '${d.key}, ${id == null ? 'cena' : 'objeto'}');
+      }
+      for (final c in Cabe.values) {
+        for (final p in pilulasFixas(c)) {
+          if (c == Cabe.objeto || c == Cabe.lista) continue;
+          r.mudar(() => (r.atual!['corpo'] as List)
+            ..clear()
+            ..add({...novoBloco('escrever'), 'v': copiarJson(p.$3)}));
+          await t.pump();
+          expect(t.takeException(), isNull, reason: p.$1);
+        }
+      }
+      for (final b in t.widgetList<Toque>(find.byType(Toque)).where((w) => w.raio == 21).toList()) {
+        b.aoTocar!();
+        await t.pump();
+        expect(t.takeException(), isNull, reason: b.nome);
+      }
+      await t.pumpWidget(const SizedBox());
+      r.dispose();
+      await t.pump(const Duration(seconds: 1));
+    }
+    Prefs.i.blocosTodos = false;
+    m.dispose();
+  }, skip: nucleo == null);
+
+  testWidgets('momentos: dormir nao apaga, separar copias, e o jogo corre no motor', (t) async {
+    final m = await mesa(t, 'vazio');
+    Bloco b(String x, [Map<String, dynamic> c = const {}]) => {...novoBloco(x), ...c};
+    m.juntar('coletavel', const Offset(200, 200));
+    final a = m.sel!;
+    final r = Roteiro(m, a);
+    r
+      ..marcar('comecar', true)
+      ..mudar(() => (r.atual!['corpo'] as List).addAll([b('esperar', {'s': 0.2}), b('destruir')]))
+      ..marcar('destruido', true)
+      ..mudar(() => (r.atual!['corpo'] as List).add(b('var_somar', {'n': r.criarVariavel('jogo', 'pontos'), 'v': 7})))
+      ..marcar('quadro', true)
+      ..mudar(() => (r.atual!['corpo'] as List).add(b('controle')))
+      ..marcar('quadro', false)
+      ..gravar();
+    expect(r.acordados.length, 2);
+    expect(m.estado['vars'], containsPair('pontos', 0));
+    final lua = m.ed.lerScript(r.arquivo!);
+    expect(lua, contains('quando("destruido"'));
+    expect(lua, isNot(contains('quando("passo"')));
+    expect(quantos(r.de('quadro').single), 1); // adormecido, com os blocos
+    r.marcar('quadro', true);
+    expect(gerarLua(r.raizes).texto, contains('quando("passo"'));
+    r
+      ..desfazer()
+      ..gravar();
+    expect(dorme(r.de('quadro').single), isTrue);
+    // Uma copia usa os mesmos blocos ate se separar.
+    m.duplicar(a);
+    final copia = m.sel!, r2 = Roteiro(m, copia);
+    expect((r2.arquivo, r2.iguais), (r.arquivo, [a]));
+    r2.separar();
+    expect(r2.iguais, isEmpty);
+    expect(r2.arquivo, isNot(r.arquivo));
+    // A cena tem os seus.
+    final c = Roteiro(m, null);
+    c
+      ..marcar('cena_fim', true)
+      ..mudar(() => (c.atual!['corpo'] as List).add(b('var_somar', {'n': {'v': 'var', 'onde': 'jogo', 'n': 'pontos'}, 'v': 100})))
+      ..gravar();
+    expect(m.estado['scripts'], ['scripts/${c.arquivo}']);
+    expect(c.problemas, isEmpty);
+    final d = Directory('${pasta.path}/saida');
+    m.exportar(d);
+    if (Platform.environment['JOGOS'] case final String s) File('$s/momentos.motor').writeAsBytesSync(lerJogo(d.path).bytes);
+    for (final x in [r, r2, c]) {
+      x.dispose();
+    }
+    await t.pump(const Duration(seconds: 1));
+    m.dispose();
   }, skip: nucleo == null);
 
   testWidgets('mapa: tamanho com maximo, borda com o dedo, fundo e camera', (t) async {

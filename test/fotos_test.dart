@@ -19,7 +19,10 @@ import 'package:veyra/moderar.dart';
 import 'package:veyra/editar_perfil.dart';
 import 'package:veyra/editor.dart';
 import 'package:veyra/editor_cenas.dart';
+import 'package:veyra/editor_blocos.dart';
 import 'package:veyra/mesa.dart';
+import 'package:veyra/momentos.dart';
+import 'package:veyra/nucleo/blocos.dart';
 import 'package:veyra/novo_projeto.dart';
 import 'package:veyra/nucleo/modelos_projeto.dart';
 import 'package:veyra/projetos.dart';
@@ -202,6 +205,26 @@ void main() {
       await doEditor('ed_cena', tocar: 'Cena', antes: (m) => m.verFundo = true);
       await doEditor('ed_objetos', tocar: 'Objetos', antes: (m) => m.verFundo = false);
       await doEditor('ed_borda', antes: (m) => m.escolher(null));
+      final jogador = m.quadro.id(m.nomes.indexOf('jogador'));
+      final r = Roteiro(m, jogador);
+      r
+        ..outro('tocar')
+        ..mudar(() {
+          Bloco b(String t, [Map<String, dynamic> c = const {}, List<Bloco>? k]) => {...novoBloco(t), ...c, if (k != null) 'corpo': <dynamic>[...k]};
+          const pontos = {'v': 'var', 'onde': 'jogo', 'n': 'pontos'};
+          r.atual!['quem'] = 'moeda';
+          (r.atual!['corpo'] as List).addAll([
+            b('var_somar', {'n': {...pontos}, 'v': 1}),
+            b('particulas', {'n': 'brilho'}),
+            b('se', {'c': {'v': 'cmp', 'op': '==', 'a': {...pontos}, 'b': 10}}, [b('tremer'), b('cena', {'n': 'principal'})])..['senao'] = <dynamic>[b('mudar', {'a': 'tamanho', 'v': {'v': 'sorteio', 'a': 1, 'b': 2}})],
+            b('destruir', {'o': {'o': 'outro'}}),
+            b('musica'),
+          ]);
+        });
+      await foto(t, 'ed_blocos', EditorBlocos(r));
+      await foto(t, 'ed_blocos_valor', EditorBlocos(r), tocar: 'Procurar um bloco');
+      await foto(t, 'ed_momentos', EditorBlocos(r), tocar: 'Momentos');
+      r.dispose();
       await t.runAsync(() async {
         await m.criarCena('caverna');
         m.porCorDoFundo([22, 33, 63]);

@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'criar.dart';
 import 'desenhos.dart';
+import 'editor_blocos.dart';
 import 'icones.dart';
 import 'lingua.dart';
 import 'mesa.dart';
@@ -223,6 +224,8 @@ class _Cena extends StatelessWidget {
           final lados = m.plataforma, s = m.mapa, imagem = m.imagemDoFundo;
           final maxW = s.width > Mesa.mapaMax.width ? s.width : Mesa.mapaMax.width, maxH = s.height > Mesa.mapaMax.height ? s.height : Mesa.mapaMax.height;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            LinhaMenuSimples(Ic.blocos, tr('Blocos da cena'), tr('Quando ela começa, acaba e mais'), () => abrirBlocos(context, m, null)),
+            const SizedBox(height: 12),
             Text(tr('Tamanho do mapa'), style: forte.copyWith(fontSize: 16)),
             const SizedBox(height: 10),
             Row(children: [_telas(1), const SizedBox(width: 9), _telas(2), const SizedBox(width: 9), _telas(5)]),
@@ -524,7 +527,8 @@ class _PainelAjustesState extends State<PainelAjustes> {
       _Liga(tr('Persegue o jogador'), ia != null, (v) => ligar('IA', v ? {'modo': 'perseguir', 'alvo': 'jogador', 'velocidade': 60} : null)),
       if (ia != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: CampoNumero(tr('Velocidade'), _n(ia['velocidade'], 60), (v) => m.mudar(id, 'IA', {'velocidade': v}), min: 1, max: 2000)),
       _Liga(tr('Some quando o jogador toca'), col != null, (v) => ligar('Coletavel', v ? {'modo': ['tocar']} : null), texto: tr('Para moedas e itens')),
-      if (script != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('Este objeto tem blocos ({0}). Por agora mudam-se no editor do PC.', ['$script'.split('/').last]), style: apagado.copyWith(fontSize: 14, height: 1.4))),
+      const SizedBox(height: 8),
+      LinhaMenuSimples(Ic.blocos, tr('Blocos do objeto'), tr(script == null ? 'O que ele faz, e quando' : 'Já tem blocos: ver e mudar'), () => abrirBlocos(context, m, id)),
     ];
   }
 

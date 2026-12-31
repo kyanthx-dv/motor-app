@@ -7,9 +7,9 @@ permissions:
   contents: read
 env:
   # O motor que vai dentro da app. Muda aqui quando houver um novo.
-  MOTOR_RUNTIME_REF: 9bd0a60f1b7e1b0ef035b4b93cfef25ac5530f86
+  MOTOR_RUNTIME_REF: ca50ed0aa05b4dcc0b8427979bbdeaba245fee2d
   # O nucleo do editor do celular. Ao mudar, corra tambem ferramentas/nucleo.sh, que traz as partes em Dart.
-  MOTOR_EDITOR_REF: 488b58313a5e0e6b1976406290e386194c7f7320
+  MOTOR_EDITOR_REF: 02ca10b6fea3d156969b1f2c8d1a3ce9fe6ad115
 concurrency:
   group: app-${{ github.ref }}
   cancel-in-progress: true

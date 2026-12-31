@@ -116,3 +116,10 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - A cor do fundo é um retângulo que tapa tudo numa camada (a mesma regra do PC, em `camadas.dart`).
 - Comandos do celular têm sempre `ancora` num canto; ao abrir um projeto antigo, `_prenderComandos` acerta-os.
 - `folha()` já conta o teclado: não somar `viewInsets` lá dentro.
+
+## 0.9.2: blocos e momentos no celular
+- `momentos.dart`: `Roteiro` = os blocos de um objeto ou da cena (o mesmo ficheiro `.luau` do PC). Um "Quando" por momento; desmarcar põe `dorme: true` (fica guardado, não vai para o jogo). Tem o seu próprio desfazer. Cópias de um objeto partilham os blocos até se carregar em Separar.
+- `editor_blocos.dart`: a mesa. Arrastar é segurar 170 ms e levar (rolar continua a funcionar). Não usa `DragTarget`: cada vão (`_Vao`) e cada encaixe (`_Encaixe`) regista-se, e ganha o mais perto do canto do bloco ou do dedo. Levar algo da mesa transforma a gaveta em lixo.
+- `blocos_folhas.dart`: escolher valores, objetos, nomes e momentos. `frases.dart`: os pedaços de cada valor e `CoresDosBlocos` (os temas da entrega seguinte entram aqui).
+- Os textos dos blocos vêm de `nucleo/blocos.dart` e traduzem-se com `tr`: bloco novo no PC pede linhas novas em `linguas/` (`lingua_test` confere).
+- Modo simples e avançado: `Prefs.blocosTodos`. Lua só para ler, no avançado.
