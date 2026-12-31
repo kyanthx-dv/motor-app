@@ -247,7 +247,7 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
     Posts.i.buscarFotos({widget.usuario}).then((_) {
       if (mounted) setState(() {});
     }, onError: (Object _) {});
-    _ler();
+    _ler(true);
     _relogio = Timer.periodic(const Duration(seconds: 12), (_) => _ler());
     _rolo.addListener(() {
       if (_rolo.position.pixels > _rolo.position.maxScrollExtent - 300) _lerAntigas();
@@ -278,8 +278,10 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
   }
 
   /// Ler conta como visto: com a app escondida nao se le.
-  Future<void> _ler() async {
-    if (!_aVista || !mounted || !(ModalRoute.of(context)?.isCurrent ?? true) || !TickerMode.of(context)) return;
+  Future<void> _ler([bool primeira = false]) async {
+    if (!_aVista || !mounted) return;
+    // Ao abrir ainda nao se pode perguntar a rota (e e sempre a da frente).
+    if (!primeira && (!(ModalRoute.of(context)?.isCurrent ?? true) || !TickerMode.of(context))) return;
     try {
       final r = await Nuvem.i.lerConversa(widget.id);
       if (!mounted) return;
