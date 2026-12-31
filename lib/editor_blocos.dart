@@ -79,6 +79,7 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     r.addListener(_mudou);
+    _mostrarFicha();
     _falhava = m.aoFalhar;
     m.aoFalhar = (e) {
       if (mounted) aviso(context, e);
@@ -101,8 +102,21 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
     if (s != AppLifecycleState.resumed) r.gravar();
   }
 
+  Bloco? _visto;
+  final _ficha = GlobalKey();
   void _mudou() {
     if (mounted) setState(() {});
+    _mostrarFicha();
+  }
+
+  /// A tira de cima rola ate ao momento aberto.
+  void _mostrarFicha() {
+    if (identical(_visto, r.atual)) return;
+    _visto = r.atual;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = _ficha.currentContext;
+      if (c != null && c.mounted) Scrollable.ensureVisible(c, alignment: 0.5, duration: const Duration(milliseconds: 200));
+    });
   }
 
   // ------------------------------------------------------------ juntar
@@ -491,7 +505,7 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
             final k = await folhaExtras(context, b, d);
             if (k != null) r.mudar(() => b.containsKey(k) ? b.remove(k) : b[k] = copiarJson(d.extras[k]!.$2.padrao));
           },
-          child: Container(width: 33, height: 33, decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(9)), child: const Icone(Ic.mais, tamanho: 17, cor: Colors.white)),
+          child: Container(width: 33, height: 33, decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(9)), child: const Center(child: Icone(Ic.mais, tamanho: 17, cor: Colors.white))),
         ),
       ));
     }
@@ -803,7 +817,8 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
   Widget _momentos() => Container(
         height: 56,
         color: Cores.cartao,
-        child: ListView(controller: _tira, scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(8, 4, 12, 8), children: [
+        width: double.infinity,
+        child: SingleChildScrollView(controller: _tira, scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(8, 4, 12, 8), child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Tooltip(
             message: tr('Momentos'),
             child: Toque(aoTocar: () => folhaMomentos(context, r), nome: tr('Momentos'), child: Container(width: 44, decoration: BoxDecoration(color: Cores.cartao2, borderRadius: BorderRadius.circular(12)), child: Center(child: Icone(Ic.config, tamanho: 22)))),
@@ -811,6 +826,7 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
           for (final b in r.acordados) ...[
             const SizedBox(width: 8),
             Semantics(
+              key: identical(b, r.atual) ? _ficha : null,
               selected: identical(b, r.atual),
               child: Toque(
                 aoTocar: () => r.ver(b),
@@ -829,7 +845,7 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
               ),
             ),
           ],
-        ]),
+        ])),
       );
 
   @override

@@ -102,6 +102,6 @@ class CoresDosBlocos {
   /// Uma pilula dentro de outra igual fica um pouco mais escura, para se ver onde acaba.
   Color pilula(Cabe t, int nivel) {
     final c = Color(_pil[t]!);
-    return nivel.isEven ? c : Color.lerp(c, Colors.black, 0.13)!;
+    return nivel.isEven ? c : Color.lerp(c, Colors.black, 0.07)!;
   }
 }
