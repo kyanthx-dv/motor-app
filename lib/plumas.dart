@@ -673,7 +673,7 @@ class _AgradecimentoTelaState extends State<AgradecimentoTela> {
 
   @override
   Widget build(BuildContext context) => Pagina(
-        nome: tr('O seu agradecimento'),
+        nome: tr('Agradecimento'),
         largura: 620,
         acao: Botao(tr('Guardar'), altura: 42, ocupado: _ocupado, aoTocar: _guardar),
         child: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 36), children: [
