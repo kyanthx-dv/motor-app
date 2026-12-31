@@ -123,3 +123,10 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - `blocos_folhas.dart`: escolher valores, objetos, nomes e momentos. `frases.dart`: os pedaços de cada valor e `CoresDosBlocos` (os temas da entrega seguinte entram aqui).
 - Os textos dos blocos vêm de `nucleo/blocos.dart` e traduzem-se com `tr`: bloco novo no PC pede linhas novas em `linguas/` (`lingua_test` confere).
 - Modo simples e avançado: `Prefs.blocosTodos`. Lua só para ler, no avançado.
+
+## 0.9.4: desenho calmo, temas dos blocos, sons e painéis que se puxam
+- `caixas.dart`: as peças do editor. Três níveis de cinza (`Cx.fundo`, `Cx.linha`, `Cx.valor`); tudo o que se muda está numa caixa. `Secao` tem a forma de um bloco que abraça. Regra: cor forte só no mapa, nas imagens e nos blocos; menta só em Testar, escolhido, ligado e juntar; a cor do assunto só no ícone.
+- As folhas do editor usam `folhaEd`; as da comunidade continuam com `folha`.
+- `Puxavel`: painel com pega. O tamanho fica em `Prefs.paineis` (parte da tela); dois toques na pega voltam ao normal.
+- `CoresDosBlocos` (`frases.dart`): formato e cores escolhidos em Opções do editor. Quem pinta por cima de um bloco usa `letra(cor)`, nunca branco fixo. Um tema novo entra em `temas` e em `categoria`.
+- `sons.dart` e `assets/sons/` (feitos por `ferramentas/sons.py`): tocam no Android pelo canal `veyra/som` (SoundPool, volume do sistema). No Windows ainda não tocam.

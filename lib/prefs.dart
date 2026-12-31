@@ -21,6 +21,16 @@ class Prefs extends ChangeNotifier {
 
   /// Modo avancado dos blocos: todos a vista.
   bool blocosTodos = false;
+  String formatoBlocos = 'padrao', coresBlocos = 'veyra';
+
+  /// Cores escolhidas uma a uma: categoria -> cor.
+  Map<String, int> corDeCada = {};
+
+  /// Os sons do editor: encaixar, apagar, ligar.
+  bool sonsEditor = true;
+
+  /// A altura (ou largura, deitado) a que a pessoa deixou cada painel, em parte da tela.
+  Map<String, double> paineis = {};
   /// O editor de jogos e sempre cinza, para as cores do jogo se verem como sao.
   Tema? _forcado;
   void forcarTema(Tema? t) {
@@ -50,6 +60,11 @@ class Prefs extends ChangeNotifier {
       tema = Tema.values.asNameMap()[j['tema']] ?? Tema.noite;
       menosAnimacoes = j['calmo'] == true;
       blocosTodos = j['blocos'] == true;
+      formatoBlocos = j['formato_blocos'] as String? ?? 'padrao';
+      coresBlocos = j['cores_blocos'] as String? ?? 'veyra';
+      corDeCada = {for (final e in (j['cor_de_cada'] as Map? ?? const {}).entries) if (e.value is int) '${e.key}': e.value as int};
+      sonsEditor = j['sons_editor'] != false;
+      paineis = {for (final e in (j['paineis'] as Map? ?? const {}).entries) if (e.value is num) '${e.key}': (e.value as num).toDouble()};
       final l = (j['letra'] as num?)?.toDouble();
       letra = letras.containsKey(l) ? l! : 1;
       hora = Hora.values.asNameMap()[j['hora']];
@@ -68,7 +83,7 @@ class Prefs extends ChangeNotifier {
     _porLingua();
     notifyListeners();
     try {
-      await (await _arq()).writeAsString(jsonEncode({'tema': tema.name, 'calmo': menosAnimacoes, 'blocos': blocosTodos, 'letra': letra, 'hora': hora?.name, 'lingua': lingua, 'buscas': buscas}));
+      await (await _arq()).writeAsString(jsonEncode({'tema': tema.name, 'calmo': menosAnimacoes, 'blocos': blocosTodos, 'formato_blocos': formatoBlocos, 'cores_blocos': coresBlocos, 'cor_de_cada': corDeCada, 'sons_editor': sonsEditor, 'paineis': paineis, 'letra': letra, 'hora': hora?.name, 'lingua': lingua, 'buscas': buscas}));
     } catch (e) {
       Registro.erro('Preferências não guardadas: $e');
     }

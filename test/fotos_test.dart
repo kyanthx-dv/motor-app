@@ -24,6 +24,7 @@ import 'package:veyra/mesa.dart';
 import 'package:veyra/momentos.dart';
 import 'package:veyra/nucleo/blocos.dart';
 import 'package:veyra/novo_projeto.dart';
+import 'package:veyra/opcoes_editor.dart';
 import 'package:veyra/nucleo/modelos_projeto.dart';
 import 'package:veyra/projetos.dart';
 import 'package:veyra/criar.dart';
@@ -225,6 +226,17 @@ void main() {
       await foto(t, 'ed_blocos', EditorBlocos(r));
       await foto(t, 'ed_blocos_valor', EditorBlocos(r), tocar: 'Procurar um bloco');
       await foto(t, 'ed_momentos', EditorBlocos(r), tocar: 'Momentos');
+      await foto(t, 'ed_opcoes', OpcoesDoEditor(m, r: r));
+      await foto(t, 'ed_aparencia', const AparenciaDosBlocos());
+      for (final (f, c) in const [('moderno', 'vivo'), ('fino', 'veyra'), ('padrao', 'sol'), ('moderno', 'doce')]) {
+        Prefs.i
+          ..formatoBlocos = f
+          ..coresBlocos = c;
+        await foto(t, 'ed_tema_${f}_$c', EditorBlocos(r));
+      }
+      Prefs.i
+        ..formatoBlocos = 'padrao'
+        ..coresBlocos = 'veyra';
       r.dispose();
       await t.runAsync(() async {
         await m.criarCena('caverna');

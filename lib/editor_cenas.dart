@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
+import 'caixas.dart';
 import 'editor_folhas.dart';
 import 'icones.dart';
 import 'lingua.dart';
 import 'mesa.dart';
 import 'pecas.dart';
-import 'regras.dart' show LinhaMenu;
 import 'tema.dart';
 
 /// Todas as cenas do jogo: abrir, criar, duplicar, dizer qual comeca e configurar sem sair daqui.
@@ -61,7 +61,7 @@ class _GerenteCenasState extends State<GerenteCenas> {
     }
   }
 
-  Future<String?> _nome(String titulo, String antes) => folha<String>(context, titulo, (d) {
+  Future<String?> _nome(String titulo, String antes) => folhaEd<String>(context, titulo, (d) {
         final c = TextEditingController(text: antes);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           TextField(controller: c, autofocus: true, maxLength: 30, onSubmitted: (t) => Navigator.pop(d, t.trim())),
@@ -82,8 +82,8 @@ class _GerenteCenasState extends State<GerenteCenas> {
   }
 
   Future<void> _opcoes(InfoCena c) async {
-    final f = await folha<String>(context, c.nome, (d) {
-      Widget o(String ic, String n, String v, {bool perigo = false}) => LinhaMenu(ic, n, margem: 2, cor: perigo ? Cores.erro : null, fim: const SizedBox.shrink(), aoTocar: () => Navigator.pop(d, v));
+    final f = await folhaEd<String>(context, c.nome, (d) {
+      Widget o(String ic, String n, String v, {bool perigo = false}) => Padding(padding: const EdgeInsets.only(bottom: 3), child: Linha(n, inicio: Icone(ic, tamanho: 21, cor: perigo ? Cores.erro : Cx.fraco), aoTocar: () => Navigator.pop(d, v)));
       return Column(children: [
         o(Ic.config, tr('Configurar'), 'configurar'),
         if (!c.primeira) o(Ic.tocar, tr('O jogo começa aqui'), 'primeira'),

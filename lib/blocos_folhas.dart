@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'caixas.dart';
 import 'editor_folhas.dart';
 import 'frases.dart';
 import 'icones.dart';
@@ -7,12 +8,11 @@ import 'lingua.dart';
 import 'momentos.dart';
 import 'nucleo/blocos.dart';
 import 'pecas.dart';
-import 'prefs.dart';
+import 'sons.dart';
 import 'tema.dart';
 
 Color corDeHex(String h) => Color(0xFF000000 | (int.tryParse(h.replaceFirst('#', ''), radix: 16) ?? 0xFFFFFF));
 
-Widget _titulo(String t) => Padding(padding: const EdgeInsets.only(top: 18, bottom: 9), child: Text(tr(t), style: forte.copyWith(fontSize: 15.5)));
 Widget _nota(String t) => Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(tr(t), style: apagado.copyWith(fontSize: 14, height: 1.4)));
 
 /// Uma pilula para tocar, numa folha.
@@ -30,7 +30,7 @@ class _Ficha extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: 40),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(color: const CoresDosBlocos().pilula(tipo, 0), borderRadius: BorderRadius.circular(tipo == Cabe.logico || tipo == Cabe.lista ? 10 : 20)),
+          decoration: BoxDecoration(color: CoresDosBlocos.atual.pilula(tipo, 0), borderRadius: BorderRadius.circular(tipo == Cabe.logico || tipo == Cabe.lista ? 10 : 20)),
           child: ExcludeSemantics(child: Text(texto, style: forte.copyWith(fontSize: 15, color: const Color(0xFF1B1D22)))),
         ),
       );
@@ -79,7 +79,7 @@ class _EscreverState extends State<_Escrever> {
 // ------------------------------------------------------------ momentos
 /// "Quando o jogador...": as caixas de marcar. Devolve true se ha momentos e se quer ir para os blocos.
 Future<bool> folhaMomentos(BuildContext context, Roteiro r, {bool abrir = false}) async =>
-    await folha<bool>(context, r.daCena ? tr('Quando a cena…') : tr('Quando {0}…', [r.nome]), (d) => _Momentos(r, abrir)) ?? false;
+    await folhaEd<bool>(context, r.daCena ? tr('Quando a cena…') : tr('Quando {0}…', [r.nome]), (d) => _Momentos(r, abrir)) ?? false;
 
 class _Momentos extends StatefulWidget {
   const _Momentos(this.r, this.abrir);
@@ -92,41 +92,68 @@ class _Momentos extends StatefulWidget {
 
 class _MomentosState extends State<_Momentos> {
   Roteiro get r => widget.r;
-  late bool _mais = momentosDeTodos.any((m) => m.raro && r.de(m.t).isNotEmpty);
 
   Widget _linha(Momento m) {
-    final todos = r.de(m.t).toList(), sim = todos.any((b) => !dorme(b));
+    final todos = r.de(m.t).toList(), vivos = [for (final b in todos) if (!dorme(b)) b], sim = vivos.isNotEmpty;
     final n = todos.fold(0, (s, b) => s + quantos(b));
-    final quem = {for (final b in todos) if (m.varios && !dorme(b)) nomeCurto(b, r.daCena)}.join(', ');
     final conta = n == 1 ? tr('1 bloco') : tr('{0} blocos', [n]);
-    final texto = todos.isEmpty ? null : (!sim ? tr('{0}, a dormir', [conta]) : (quem.isEmpty ? conta : '$quem: $conta'));
-    return Row(children: [
-      Expanded(
-        child: Semantics(
+    final cor = sim ? Cx.verde : Cx.fraco;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(2, 0, 0, 0),
+      decoration: BoxDecoration(color: Cx.linha, borderRadius: BorderRadius.circular(7)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(
           checked: sim,
           child: Toque(
-            aoTocar: () => r.marcar(m.t, !sim),
+            aoTocar: () {
+              Sons.tocar(sim ? Som.desligar : Som.ligar);
+              r.marcar(m.t, !sim);
+            },
             nome: tr(m.nome),
+            raio: 7,
             child: Container(
-              constraints: const BoxConstraints(minHeight: 58),
+              constraints: const BoxConstraints(minHeight: 54),
+              padding: const EdgeInsets.fromLTRB(12, 6, 9, 6),
               child: Row(children: [
-                Container(width: 40, height: 40, decoration: BoxDecoration(color: sim ? const CoresDosBlocos().categoria('quando') : Cores.cartao2, borderRadius: BorderRadius.circular(11)), child: Center(child: Icone(m.icone, tamanho: 21, cor: sim ? Colors.white : Cores.texto2))),
+                Icone(m.icone, tamanho: 21, cor: cor),
                 const SizedBox(width: 13),
                 Expanded(
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    ExcludeSemantics(child: Text(tr(m.nome), style: forte.copyWith(fontSize: 16))),
-                    if (texto != null) Text(texto, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: Cores.texto2)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    ExcludeSemantics(child: Text(tr(m.nome), style: forte.copyWith(fontSize: 15.5))),
+                    if (todos.isNotEmpty && !(m.varios && sim)) Text(sim ? conta : tr('{0}, a dormir', [conta]), style: const TextStyle(fontSize: 13, color: Cx.fraco)),
                   ]),
                 ),
-                const SizedBox(width: 8),
-                Container(width: 28, height: 28, decoration: BoxDecoration(color: sim ? Cores.menta : null, borderRadius: BorderRadius.circular(8), border: sim ? null : Border.all(width: 2, color: Cores.texto2)), child: sim ? Icone(Ic.certo, tamanho: 19, cor: Cores.sobreMenta) : null),
+                const SizedBox(width: 9),
+                Container(width: 32, height: 32, decoration: BoxDecoration(color: sim ? Cores.menta : Cx.valor, borderRadius: BorderRadius.circular(7)), child: sim ? Icone(Ic.certo, tamanho: 20, cor: Cores.sobreMenta) : null),
               ]),
             ),
           ),
         ),
-      ),
-      SizedBox(width: 44, child: m.varios && sim ? BotaoIcone(Ic.mais, tr('Mais um: {0}', [tr(m.nome)]), cor: Cores.menta, aoTocar: () => r.outro(m.t)) : null),
-    ]);
+        // Cada um com quem encostou, e outro com o +.
+        if (m.varios && sim)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 9, 9),
+            child: Wrap(spacing: 7, runSpacing: 7, children: [
+              for (final b in vivos)
+                Container(
+                  height: 36,
+                  constraints: const BoxConstraints(maxWidth: 230),
+                  padding: const EdgeInsets.symmetric(horizontal: 13),
+                  decoration: BoxDecoration(color: Cx.valor, borderRadius: BorderRadius.circular(8)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Flexible(child: Text(nomeCurto(b, r.daCena), maxLines: 1, overflow: TextOverflow.ellipsis, style: forte.copyWith(fontSize: 14.5))),
+                    const SizedBox(width: 8),
+                    Text('${quantos(b)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Cx.fraco)),
+                  ]),
+                ),
+              Tooltip(
+                message: tr('Mais um: {0}', [tr(m.nome)]),
+                child: Toque(aoTocar: () => r.outro(m.t), nome: tr('Mais um: {0}', [tr(m.nome)]), raio: 8, child: Container(width: 44, height: 36, decoration: BoxDecoration(color: Cx.valor, borderRadius: BorderRadius.circular(8)), child: Center(child: Icone(Ic.mais, tamanho: 18, cor: Cores.menta)))),
+              ),
+            ]),
+          ),
+      ]),
+    );
   }
 
   @override
@@ -134,24 +161,21 @@ class _MomentosState extends State<_Momentos> {
         listenable: r,
         builder: (context, _) {
           final iguais = r.iguais;
+          final raros = [for (final m in momentosDeTodos) if (m.raro) m];
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(tr('Cada momento marcado ganha os seus blocos. Desmarcar guarda-os, não os apaga.'), style: apagado.copyWith(fontSize: 14)),
-            const SizedBox(height: 6),
-            for (final m in r.daCena ? momentosDaCena : momentosDoObjeto) _linha(m),
-            _titulo('Outros momentos'),
-            for (final m in momentosDeTodos) if (!m.raro || _mais) _linha(m),
-            if (!_mais) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => setState(() => _mais = true), child: Text(tr('Mostrar mais')))),
-            if (iguais.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
-                decoration: BoxDecoration(color: Cores.cartao2, borderRadius: BorderRadius.circular(14)),
-                child: Row(children: [
-                  Expanded(child: Text(iguais.length == 1 ? tr('Outro objeto usa estes mesmos blocos.') : tr('Outros {0} objetos usam estes mesmos blocos.', [iguais.length]), style: const TextStyle(fontSize: 14, height: 1.35))),
-                  TextButton(onPressed: r.separar, child: Text(tr('Separar'))),
-                ]),
-              ),
+            if (r.daCena)
+              Secao(Ch.fundo, Cx.verde, tr('A cena'), fixa: true, [for (final m in momentosDaCena) _linha(m)])
+            else ...[
+              Secao(Ch.estrela, Cx.verde, tr('A vida dele'), fixa: true, [for (final m in momentosDoObjeto.take(2)) _linha(m)]),
+              Secao(Ch.contato, Cx.verde, tr('Contato'), fixa: true, [for (final m in momentosDoObjeto.skip(2)) _linha(m)]),
             ],
+            Secao(Ch.relogio, Cx.verde, tr('Tempo e avisos'), fixa: true, [for (final m in momentosDeTodos) if (!m.raro) _linha(m)]),
+            Secao(Ch.raio, Cx.verde, tr('Outros momentos'), aberta: raros.any((m) => r.de(m.t).isNotEmpty), resumo: '${raros.length}', [for (final m in raros) _linha(m)]),
+            if (iguais.isNotEmpty) ...[
+              Linha(iguais.length == 1 ? tr('Outro objeto usa estes mesmos blocos.') : tr('Outros {0} objetos usam estes mesmos blocos.', [iguais.length]), fim: Valor(tr('Separar'), r.separar)),
+              const SizedBox(height: 12),
+            ],
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text(tr('Desmarcar um momento guarda os blocos dele, não os apaga.'), style: const TextStyle(fontSize: 13.5, height: 1.35, color: Cx.fraco))),
             if (widget.abrir) ...[
               const SizedBox(height: 14),
               Botao(tr('Abrir os blocos'), icone: Ic.blocos, aoTocar: r.acordados.isEmpty ? null : () => Navigator.pop(context, true)),
@@ -163,7 +187,7 @@ class _MomentosState extends State<_Momentos> {
 
 // ------------------------------------------------------------ valores
 /// Escolher o que vai num encaixe. Nulo = nada mudou.
-Future<(Object?,)?> folhaValor(BuildContext context, Roteiro r, Object? agora, Cabe cabe) => folha<(Object?,)>(context, tr(cabe == Cabe.logico ? 'Sim ou não' : 'Valor'), (d) {
+Future<(Object?,)?> folhaValor(BuildContext context, Roteiro r, Object? agora, Cabe cabe) => folhaEd<(Object?,)>(context, tr(cabe == Cabe.logico ? 'Sim ou não' : 'Valor'), (d) {
       void por(Object? v) => Navigator.pop(d, (v,));
       // O que ja la estava vira a primeira parte da conta nova.
       Object? comAntes(Object x) {
@@ -196,27 +220,25 @@ Future<(Object?,)?> folhaValor(BuildContext context, Roteiro r, Object? agora, C
             if (agora['a'] != null && agora['v'] != 'attr' && agora['v'] != 'ui') TextButton(onPressed: () => por(agora['a']), child: Text(tr('Deixar só o primeiro valor'))),
           ]),
         ],
-        if (cabe == Cabe.logico) _fichas(doTipo(Cabe.logico)),
-        _titulo('Variáveis'),
-        _fichas(variaveis),
+        const SizedBox(height: 12),
+        if (cabe == Cabe.logico) Grupo(null, doTipo(Cabe.logico)),
+        Grupo(tr('Variáveis'), variaveis),
         if (cabe != Cabe.logico && cabe != Cabe.variavel) ...[
-          _titulo('Contas e valores do jogo'),
-          _fichas(doTipo(Cabe.numero)),
-          if (cabe != Cabe.numero) ...[_titulo('Textos'), _fichas(doTipo(Cabe.texto))],
-          if (cabe == Cabe.tudo) ...[_titulo('Sim ou não'), _fichas(doTipo(Cabe.logico))],
+          Grupo(tr('Contas e valores do jogo'), doTipo(Cabe.numero)),
+          if (cabe != Cabe.numero) Grupo(tr('Textos'), doTipo(Cabe.texto)),
+          if (cabe == Cabe.tudo) Grupo(tr('Sim ou não'), doTipo(Cabe.logico)),
         ],
       ]);
     });
 
-Future<Object?> folhaObjeto(BuildContext context, Roteiro r, Object? agora) => folha<Object>(context, tr('Qual objeto?'), (d) {
+Future<Object?> folhaObjeto(BuildContext context, Roteiro r, Object? agora) => folhaEd<Object>(context, tr('Qual objeto?'), (d) {
       void por(Object v) => Navigator.pop(d, v);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (!r.daCena) LinhaMenuSimples(Ic.selecionar, r.nome, tr('O dono destes blocos'), () => por({'o': 'eu'}), escolhido: agora is Map && agora['o'] == 'eu'),
         LinhaMenuSimples(Ic.juntar, tr('O outro objeto'), tr('O que encostou, nasceu ou foi tocado'), () => por({'o': 'outro'}), escolhido: agora is Map && agora['o'] == 'outro'),
-        _titulo('Da cena'),
-        _fichas([for (final n in r.nomes('objeto')) _Ficha(Cabe.objeto, n, () => por({'o': 'nome', 'n': n}))]),
-        _titulo('Procurar no mapa'),
-        _fichas([
+        const SizedBox(height: 5),
+        if (r.nomes('objeto').isNotEmpty) Grupo(tr('Da cena'), [for (final n in r.nomes('objeto')) _Ficha(Cabe.objeto, n, () => por({'o': 'nome', 'n': n}))]),
+        Grupo(tr('Procurar no mapa'), [
           for (final (t, o, com) in const [('O mais perto', 'perto', {'d': null}), ('Um ao acaso', 'sorteado', <String, Object?>{})])
             _Ficha(Cabe.objeto, tr(t), () async {
               final f = await folhaNome(d, r, 'quem', tr('Procurar por'), '', vazio: tr('qualquer um'));
@@ -230,7 +252,7 @@ Future<Object?> folhaObjeto(BuildContext context, Roteiro r, Object? agora) => f
     });
 
 /// Uma variavel que ja existe, ou uma nova. [objeto]: das que guardam um objeto.
-Future<Map<String, dynamic>?> folhaVariavel(BuildContext context, Roteiro r, {bool objeto = false}) => folha<Map<String, dynamic>>(context, tr('Variável'), (d) {
+Future<Map<String, dynamic>?> folhaVariavel(BuildContext context, Roteiro r, {bool objeto = false}) => folhaEd<Map<String, dynamic>>(context, tr('Variável'), (d) {
       final l = [
         for (final o in Roteiro.ondeVar.keys)
           for (final n in objeto ? usados(r.raizes, 'guarda:$o') : r.variaveis(o)) (o, n),
@@ -245,7 +267,7 @@ Future<Map<String, dynamic>?> folhaVariavel(BuildContext context, Roteiro r, {bo
       ]);
     });
 
-Future<Map<String, dynamic>?> folhaNovaVariavel(BuildContext context, Roteiro r, {bool objeto = false}) => folha<Map<String, dynamic>>(context, tr('Nova variável'), (d) => _NovaVariavel(r, objeto));
+Future<Map<String, dynamic>?> folhaNovaVariavel(BuildContext context, Roteiro r, {bool objeto = false}) => folhaEd<Map<String, dynamic>>(context, tr('Nova variável'), (d) => _NovaVariavel(r, objeto));
 
 class _NovaVariavel extends StatefulWidget {
   const _NovaVariavel(this.r, this.objeto);
@@ -284,7 +306,7 @@ class _NovaVariavelState extends State<_NovaVariavel> {
 }
 
 /// Um nome dos que existem no jogo, ou escrito. [vazio]: como se chama nao escolher nenhum.
-Future<String?> folhaNome(BuildContext context, Roteiro r, String fonte, String titulo, String agora, {String? vazio}) => folha<String>(context, titulo, (d) {
+Future<String?> folhaNome(BuildContext context, Roteiro r, String fonte, String titulo, String agora, {String? vazio}) => folhaEd<String>(context, titulo, (d) {
       final l = fonte.isEmpty ? const <String>[] : r.nomes(fonte);
       final traduz = fonte == 'particulas' || fonte == 'tecla';
       void por(String t) {
@@ -320,22 +342,22 @@ Future<String?> folhaNome(BuildContext context, Roteiro r, String fonte, String 
       ]);
     });
 
-Future<String?> folhaOpcoes(BuildContext context, String titulo, Map<String, String> l, String agora) => folha<String>(
+Future<String?> folhaOpcoes(BuildContext context, String titulo, Map<String, String> l, String agora) => folhaEd<String>(
       context,
       titulo,
       (d) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final o in l.entries) LinhaMenuSimples(o.key == agora ? Ic.certo : Ic.seta, tr(o.value), null, () => Navigator.pop(d, o.key), escolhido: o.key == agora)]),
     );
 
-Future<String?> folhaTexto(BuildContext context, String titulo, String agora) => folha<String>(context, titulo, (d) => _Escrever(agora, '', (t) => Navigator.pop(d, t), foco: true));
+Future<String?> folhaTexto(BuildContext context, String titulo, String agora) => folhaEd<String>(context, titulo, (d) => _Escrever(agora, '', (t) => Navigator.pop(d, t), foco: true));
 
-Future<String?> folhaCor(BuildContext context, String agora) => folha<String>(context, tr('Cor'), (d) {
+Future<String?> folhaCor(BuildContext context, String agora) => folhaEd<String>(context, tr('Cor'), (d) {
       final c = corDeHex(agora).toARGB32();
       String hex(List<int> l) => '#${[for (final x in l) x.toRadixString(16).padLeft(2, '0')].join().toUpperCase()}';
       return FilaDeCores([c >> 16 & 255, c >> 8 & 255, c & 255], (l) => Navigator.pop(d, hex(l)));
     });
 
 /// As opcoes que um bloco pode ter a mais: tocar poe ou tira.
-Future<String?> folhaExtras(BuildContext context, Bloco b, Definicao def) => folha<String>(
+Future<String?> folhaExtras(BuildContext context, Bloco b, Definicao def) => folhaEd<String>(
       context,
       tr('Mais opções do bloco'),
       (d) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -347,7 +369,7 @@ Future<String?> folhaExtras(BuildContext context, Bloco b, Definicao def) => fol
 // ------------------------------------------------------------ procurar, opcoes e Lua
 String _limpa(String t) => tr(t).replaceAll(RegExp(r'\{\w*\}'), '…');
 
-Future<String?> folhaProcurar(BuildContext context, Roteiro r, String Function(String) categoria) => folha<String>(context, tr('Procurar um bloco'), (d) => _Procurar(r, categoria));
+Future<String?> folhaProcurar(BuildContext context, Roteiro r, String Function(String) categoria) => folhaEd<String>(context, tr('Procurar um bloco'), (d) => _Procurar(r, categoria));
 
 class _Procurar extends StatefulWidget {
   const _Procurar(this.r, this.categoria);
@@ -370,42 +392,25 @@ class _ProcurarState extends State<_Procurar> {
         if (!e.value.evento && t.isNotEmpty && [_limpa(e.value.frase), for (final x in e.value.extras.values) _limpa(x.$1), for (final c in e.value.campos.values) ...c.opcoes.values.map(tr), widget.categoria(e.value.categoria)].join(' ').toLowerCase().contains(t)) e,
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      TextField(autofocus: true, onChanged: (x) => setState(() => _t = x), decoration: InputDecoration(hintText: tr('Pular, som, câmera…'))),
+      Procura(tr('Pular, som, câmera…'), (x) => setState(() => _t = x), foco: true),
       const SizedBox(height: 10),
       if (t.isNotEmpty && l.isEmpty) _nota('Nenhum bloco com esse nome.'),
       for (final e in l.take(30))
-        Toque(
-          aoTocar: () => Navigator.pop(context, e.key),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
-            child: Row(children: [
-              Container(width: 15, height: 15, decoration: BoxDecoration(color: const CoresDosBlocos().categoria(e.value.categoria), borderRadius: BorderRadius.circular(5))),
-              const SizedBox(width: 12),
-              Expanded(child: Text(_limpa(e.value.frase), style: forte.copyWith(fontSize: 15.5))),
-              const SizedBox(width: 8),
-              Text(widget.categoria(e.value.categoria), style: apagado.copyWith(fontSize: 13)),
-            ]),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 3),
+          child: Linha(
+            _limpa(e.value.frase),
+            texto: widget.categoria(e.value.categoria),
+            inicio: Container(width: 15, height: 26, decoration: BoxDecoration(color: CoresDosBlocos.atual.categoria(e.value.categoria), borderRadius: BorderRadius.circular(5))),
+            aoTocar: () => Navigator.pop(context, e.key),
           ),
         ),
     ]);
   }
 }
 
-Future<void> folhaOpcoesDosBlocos(BuildContext context, Roteiro r) => folha<void>(
-      context,
-      tr('Opções dos blocos'),
-      (d) => ListenableBuilder(
-        listenable: Prefs.i,
-        builder: (_, __) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (final (v, i, n, t) in const [(false, Ic.estrela, 'Modo simples', 'Só os blocos que mais se usam'), (true, Ic.camadas, 'Modo avançado', 'Todos os blocos, com listas, tiles e blocos seus')])
-            LinhaMenuSimples(i, tr(n), tr(t), () => Prefs.i.mudar(() => Prefs.i.blocosTodos = v), escolhido: Prefs.i.blocosTodos == v),
-          if (Prefs.i.blocosTodos) LinhaMenuSimples(Ic.documento, tr('Ver em Lua'), tr('O código que estes blocos fazem'), () => folhaLua(d, gerarLua(r.raizes).texto)),
-        ]),
-      ),
-    );
-
 /// O codigo, so para ler.
-Future<void> folhaLua(BuildContext context, String codigo, {bool aviso = false}) => folha<void>(
+Future<void> folhaLua(BuildContext context, String codigo, {bool aviso = false}) => folhaEd<void>(
       context,
       tr('Código Lua'),
       (_) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

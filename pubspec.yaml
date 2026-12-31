@@ -1,7 +1,7 @@
 name: veyra
 description: Veyra, a plataforma para criar, jogar e partilhar jogos 2D. Celular e Windows.
 publish_to: "none"
-version: 0.9.3+18
+version: 0.9.4+19
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -32,6 +32,7 @@ flutter:
     - assets/voo.png
     - assets/paisagem.json
     - assets/banners/
+    - assets/sons/
     - assets/editor/exemplo/
     - assets/editor/motor/
   fonts:

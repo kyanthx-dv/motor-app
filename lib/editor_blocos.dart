@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'blocos_folhas.dart';
+import 'caixas.dart';
 import 'editor.dart';
 import 'frases.dart';
 import 'icones.dart';
@@ -12,8 +13,10 @@ import 'lingua.dart';
 import 'mesa.dart';
 import 'momentos.dart';
 import 'nucleo/blocos.dart';
+import 'opcoes_editor.dart';
 import 'pecas.dart';
 import 'prefs.dart';
+import 'sons.dart';
 import 'tema.dart';
 
 /// Abre os blocos de um objeto ou da cena (sem [id]). Sem nenhum momento marcado, comeca por perguntar qual.
@@ -55,7 +58,7 @@ class EditorBlocos extends StatefulWidget {
 class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver {
   Roteiro get r => widget.r;
   Mesa get m => r.m;
-  static const cores = CoresDosBlocos();
+  CoresDosBlocos get cores => CoresDosBlocos.atual;
 
   final _rolagem = ScrollController(), _tira = ScrollController();
   final _mesa = GlobalKey(), _gaveta = GlobalKey();
@@ -135,6 +138,7 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
   void _juntar(Bloco b) {
     final a = r.atual;
     if (a == null) return;
+    Sons.tocar(Som.encaixar);
     r.mudar(() {
       final s = r.escolhido, onde = s == null ? null : achar(r.raizes, s);
       if (s != null && s['corpo'] is List) {
@@ -153,19 +157,25 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
     });
   }
 
-  void _duplicar(Bloco b) => r.mudar(() {
+  void _duplicar(Bloco b) {
+    Sons.tocar(Som.encaixar);
+    r.mudar(() {
         final c = copiarJson(b) as Bloco, onde = achar(r.raizes, b);
         if (onde == null) return;
         onde.$1.insert(onde.$2 + 1, c);
         if (definicoes[b['t']]!.evento) r.atual = c;
         r.escolhido = c;
       });
+  }
 
-  void _apagar(Bloco b) => r.mudar(() {
-        final onde = achar(r.raizes, b);
-        if (onde != null) onde.$1.removeAt(onde.$2);
-        r.escolhido = null;
-      });
+  void _apagar(Bloco b) {
+    r.mudar(() {
+      final onde = achar(r.raizes, b);
+      if (onde != null) onde.$1.removeAt(onde.$2);
+      r.escolhido = null;
+    });
+    Sons.tocar(Som.apagar);
+  }
 
   // ------------------------------------------------------------ arrastar
   Widget _levavel(_Carga c, Widget filho, {Widget? sombra}) => LongPressDraggable<_Carga>(
@@ -175,6 +185,7 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
         onDragStarted: () {
           FocusScope.of(context).unfocus();
           _carga.value = c;
+          Sons.tocar(Som.pegar);
         },
         onDragUpdate: (d) => _andar(d.globalPosition),
         onDragEnd: (_) => _largar(),
@@ -259,7 +270,12 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
     _noLixo.value = false;
     if (c == null || !mounted) return;
     if (lixo) {
-      c.bloco != null ? _apagar(c.bloco!) : r.mudar(c.sair!);
+      if (c.bloco != null) {
+        _apagar(c.bloco!);
+      } else {
+        r.mudar(c.sair!);
+        Sons.tocar(Som.apagar);
+      }
       return;
     }
     if (c.bloco case final b?) {
@@ -269,12 +285,16 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
         c.novo ? l.insert(i, copiarJson(b)) : mover(r.raizes, b, l, i);
         r.escolhido = null;
       });
+      Sons.tocar(Som.encaixar);
+      HapticFeedback.lightImpact();
     } else if (encaixe != null) {
       final v = copiarJson(c.valor), por = encaixe.widget.por;
       r.mudar(() {
         c.sair?.call();
         por(v);
       });
+      Sons.tocar(Som.pilula);
+      HapticFeedback.lightImpact();
     }
   }
 
@@ -323,7 +343,9 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
   }
 
   // ------------------------------------------------------------ pilulas
-  static const _tinta = Color(0xFF1B1D22);
+  static const _tinta = CoresDosBlocos.tinta;
+
+  Color _corDe(Bloco b) => cores.categoria(definicoes[b['t']]!.categoria);
   static const _letra = TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _tinta, height: 1.15);
 
   Widget _pilula(Cabe tipo, int nivel, List<Widget> partes, VoidCallback? aoTocar) {
@@ -346,15 +368,15 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
   }
 
   /// Uma escolha de lista: escura, dentro do bloco ou da pilula, com a seta para baixo.
-  Widget _escolha(String texto, VoidCallback f, {bool naPilula = false}) {
-    final cor = naPilula ? _tinta : Colors.white;
+  Widget _escolha(String texto, VoidCallback f, {Color? noBloco}) {
+    final naPilula = noBloco == null, cor = naPilula ? _tinta : cores.letra(noBloco);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: f,
       child: Container(
         constraints: BoxConstraints(minHeight: naPilula ? 27 : 33),
         padding: const EdgeInsets.fromLTRB(10, 3, 6, 3),
-        decoration: BoxDecoration(color: Colors.black.withValues(alpha: naPilula ? 0.12 : 0.24), borderRadius: BorderRadius.circular(9)),
+        decoration: BoxDecoration(color: naPilula ? const Color(0x1F000000) : cores.buraco(noBloco), borderRadius: BorderRadius.circular(9)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Flexible(child: Text(texto, maxLines: 2, overflow: TextOverflow.ellipsis, style: _letra.copyWith(color: cor))),
           const SizedBox(width: 3),
@@ -384,9 +406,9 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
         switch (p) {
           PTexto(t: final x) => Text(v['v'] == 'var' ? x : tr(x)),
           PValor(:final k, cabe: final c) => _slot(v[k], nivel + 1, c, (x) => parte(k, x), v),
-          POpcao(:final k, :final opcoes, :final curtas) => _escolha(tr(curtas['${v[k]}'] ?? opcoes['${v[k]}'] ?? '${v[k]}'), () => _opcao(v[k], opcoes, (x) => parte(k, x)), naPilula: true),
+          POpcao(:final k, :final opcoes, :final curtas) => _escolha(tr(curtas['${v[k]}'] ?? opcoes['${v[k]}'] ?? '${v[k]}'), () => _opcao(v[k], opcoes, (x) => parte(k, x))),
           PObjeto() => _slotObjeto(v['o'], nivel + 1, (x) => parte('o', x), v),
-          PNome(:final k, :final fonte, :final vazio) => _escolha('${v[k]}'.isEmpty ? tr(vazio) : _bonito(fonte, v[k]), () => _nome(null, v[k], fonte, tr('Escolher'), (x) => parte(k, x)), naPilula: true),
+          PNome(:final k, :final fonte, :final vazio) => _escolha('${v[k]}'.isEmpty ? tr(vazio) : _bonito(fonte, v[k]), () => _nome(null, v[k], fonte, tr('Escolher'), (x) => parte(k, x))),
           PLista(:final k) => _slotLista(v[k], nivel + 1, (x) => parte(k, x), v),
         },
     ], tocar);
@@ -426,13 +448,13 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
 
   // ------------------------------------------------------------ blocos
   Widget _campo(Bloco b, String k, Campo c) {
-    final v = b[k];
+    final v = b[k], cor = _corDe(b), sobre = cores.letra(cor);
     void por(Object? x) => b[k] = x;
     switch (c.tipo) {
       case Tipo.valor || Tipo.cond:
         return _slot(v, 0, cabeEm(c)!, por, b);
       case Tipo.opcao:
-        return _escolha(tr(c.opcoes['$v'] ?? '$v'), () => _opcao(v, c.opcoes, por));
+        return _escolha(tr(c.opcoes['$v'] ?? '$v'), () => _opcao(v, c.opcoes, por), noBloco: cor);
       case Tipo.objeto:
         return _slotObjeto(v, 0, por, b);
       case Tipo.variavel || Tipo.guarda:
@@ -451,7 +473,7 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
           'tocar' || 'criado' || 'sumiu' => tr('qualquer um'),
           _ => c.fonte == 'quem' ? tr('qualquer um') : '${tr(c.rotulo)}?',
         };
-        return _escolha('$v'.isEmpty ? falta : _bonito(c.fonte, v), () => _nome(b, v, c.fonte, tr(c.rotulo.isEmpty ? 'Escolher' : c.rotulo), por));
+        return _escolha('$v'.isEmpty ? falta : _bonito(c.fonte, v), () => _nome(b, v, c.fonte, tr(c.rotulo.isEmpty ? 'Escolher' : c.rotulo), por), noBloco: cor);
       case Tipo.cor:
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -465,13 +487,16 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
         return _escolha('$v'.isEmpty ? '…' : '$v', () async {
           final x = await folhaTexto(context, tr(c.rotulo.isEmpty ? 'Nota' : c.rotulo), '$v');
           if (x != null) r.mudar(() => por(x));
-        });
+        }, noBloco: cor);
       case Tipo.marca:
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => r.mudar(() => por(v != true)),
+          onTap: () {
+            Sons.tocar(v == true ? Som.desligar : Som.ligar);
+            r.mudar(() => por(v != true));
+          },
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 24, height: 24, decoration: BoxDecoration(color: v == true ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(7), border: Border.all(color: Colors.white, width: 2)), child: v == true ? const Icone(Ic.certo, tamanho: 16, cor: _tinta) : null),
+            Container(width: 24, height: 24, decoration: BoxDecoration(color: v == true ? sobre : Colors.transparent, borderRadius: BorderRadius.circular(7), border: Border.all(color: sobre, width: 2)), child: v == true ? Icone(Ic.certo, tamanho: 16, cor: sobre == _tinta ? Colors.white : _tinta) : null),
             const SizedBox(width: 7),
             Text(tr(c.rotulo)),
           ]),
@@ -481,16 +506,16 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
 
   /// A frase do bloco com os campos no lugar. Na [gaveta] nada se toca por dentro.
   Widget _frase(Bloco b, {bool gaveta = false}) {
-    final d = definicoes[b['t']]!, l = <Widget>[];
+    final d = definicoes[b['t']]!, l = <Widget>[], cor = _corDe(b), sobre = cores.letra(cor);
     void por(String frase, Campo? Function(String) campo) => frase.splitMapJoin(RegExp(r'\{(\w+|\*)\}'), onMatch: (x) {
           final k = x[1]!;
-          l.add(k == '*' ? Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(9)), child: Text(r.nome)) : _campo(b, k, campo(k)!));
+          l.add(k == '*' ? Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: cores.buraco(cor), borderRadius: BorderRadius.circular(9)), child: Text(r.nome)) : _campo(b, k, campo(k)!));
           return '';
         }, onNonMatch: (t) {
           if (t.trim().isNotEmpty) l.add(Text(t.trim()));
           return '';
         });
-    if (d.evento) l.add(Icone(iconeDoMomento(b['t']), tamanho: 18, cor: Colors.white));
+    if (d.evento) l.add(Icone(iconeDoMomento(b['t']), tamanho: 18, cor: sobre));
     por(d.evento ? fraseDoMomento(b, r.daCena) : tr(d.frase), (k) => d.campos[k]);
     for (final x in d.extras.entries) {
       if (!b.containsKey(x.key)) continue;
@@ -505,18 +530,18 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
             final k = await folhaExtras(context, b, d);
             if (k != null) r.mudar(() => b.containsKey(k) ? b.remove(k) : b[k] = copiarJson(d.extras[k]!.$2.padrao));
           },
-          child: Container(width: 33, height: 33, decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(9)), child: const Center(child: Icone(Ic.mais, tamanho: 17, cor: Colors.white))),
+          child: Container(width: 33, height: 33, decoration: BoxDecoration(color: cores.buraco(cor), borderRadius: BorderRadius.circular(9)), child: Center(child: Icone(Ic.mais, tamanho: 17, cor: sobre))),
         ),
       ));
     }
     final w = Wrap(spacing: 7, runSpacing: 5, crossAxisAlignment: WrapCrossAlignment.center, children: l);
-    return DefaultTextStyle.merge(style: _letra.copyWith(color: Colors.white, fontSize: 15.5), child: gaveta ? IgnorePointer(child: w) : w);
+    return DefaultTextStyle.merge(style: _letra.copyWith(color: sobre, fontSize: 15.5), child: gaveta ? IgnorePointer(child: w) : w);
   }
 
   Widget _cabeca(Bloco b, {bool gaveta = false, Color? deCima, double largura = 330}) {
     final d = definicoes[b['t']]!;
     return CustomPaint(
-      painter: _PintaBloco(cores.categoria(d.categoria), deCima: deCima, chapeu: d.evento, abraco: b['corpo'] is List && !d.evento, solto: gaveta, marca: identical(b, r.escolhido) ? Colors.white : (!gaveta && r.problemas.containsKey(b) ? Cores.erro : null)),
+      painter: PintaBloco(cores, cores.categoria(d.categoria), deCima: deCima, chapeu: d.evento, abraco: b['corpo'] is List && !d.evento, marca: identical(b, r.escolhido) ? cores.marca : (!gaveta && r.problemas.containsKey(b) ? Cores.erro : null)),
       child: Container(
         constraints: BoxConstraints(minHeight: d.evento ? 52 : 46, maxWidth: max(230, largura)),
         padding: EdgeInsets.fromLTRB(13, d.evento ? 9 : 7, 13, 7),
@@ -526,7 +551,7 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
   }
 
   Widget _faixa(Color cor, Widget filho, {bool ultima = false, bool dentro = false}) => CustomPaint(
-        painter: _PintaBloco(cor, abraco: dentro, pe: true),
+        painter: PintaBloco(cores, cor, abraco: dentro, pe: true),
         child: Container(constraints: BoxConstraints(minHeight: ultima ? 18 : 34, minWidth: 130), padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 3), child: filho),
       );
 
@@ -539,7 +564,9 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
     );
     Widget lado(List<dynamic> l) => Container(
           constraints: const BoxConstraints(minHeight: 38),
-          decoration: BoxDecoration(border: Border(left: BorderSide(color: cor, width: 15))),
+          // Nas bordas finas o braco e so um risco.
+          decoration: BoxDecoration(border: Border(left: BorderSide(color: cor, width: cores.fino ? 2 : 15))),
+          padding: EdgeInsets.only(left: cores.fino ? 13 : 0),
           child: _lista(l, cor, largura - 15),
         );
     final tudo = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -547,7 +574,7 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
       if (erro != null && !identical(erro, '')) _erro(erro, largura),
       if (d.corpo) ...[
         lado(b['corpo'] as List),
-        if (senao is List) ...[_faixa(cor, Align(alignment: Alignment.centerLeft, widthFactor: 1, heightFactor: 1, child: Text(tr('senão'), style: _letra.copyWith(color: Colors.white))), dentro: true), lado(senao)],
+        if (senao is List) ...[_faixa(cor, Align(alignment: Alignment.centerLeft, widthFactor: 1, heightFactor: 1, child: Text(tr('senão'), style: _letra.copyWith(color: cores.letra(cor)))), dentro: true), lado(senao)],
         _faixa(cor, const SizedBox(), ultima: true),
       ],
     ]);
@@ -581,9 +608,9 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
         behavior: HitTestBehavior.opaque,
         onTap: () => r.escolher(null),
         child: CustomPaint(
-          painter: const _Pontos(),
+          painter: Pontos(cores),
           child: a == null
-              ? Center(child: Padding(padding: const EdgeInsets.all(30), child: Text(tr('Toque na roda para escolher quando os blocos correm.'), textAlign: TextAlign.center, style: apagado)))
+              ? Center(child: Padding(padding: const EdgeInsets.all(30), child: Text(tr('Toque na roda para escolher quando os blocos correm.'), textAlign: TextAlign.center, style: apagado.copyWith(color: cores.naMesa))))
               : LayoutBuilder(
                   builder: (_, c) => SingleChildScrollView(
                     controller: _rolagem,
@@ -597,7 +624,7 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
                           if (r.problemas[a] case final e?) _erro(e, c.maxWidth - 24),
                           _lista(a['corpo'] as List, cores.categoria('quando'), c.maxWidth - 24),
                           if ((a['corpo'] as List).isEmpty)
-                            Padding(padding: const EdgeInsets.only(left: 4), child: Text(tr('Arraste um bloco para cá, ou toque nele.'), style: apagado.copyWith(fontSize: 14))),
+                            Padding(padding: const EdgeInsets.only(left: 4), child: Text(tr('Arraste um bloco para cá, ou toque nele.'), style: apagado.copyWith(fontSize: 14, color: cores.naMesa))),
                         ]),
                       ),
                     ),
@@ -639,7 +666,33 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
           if ((_todos || !categoriasRaras.contains(c) && c != 'app') && !(r.daCena && c == 'mover')) c,
       ];
   String _nomeDaCategoria(String c) => tr(_curtos[c] ?? categorias[c]!.$1);
-  Color _corDaCategoria(String c) => c == 'valores' ? const Color(0xFFFFD9A0) : (c == 'prontos' ? Cores.menta : cores.categoria(c));
+  static const _icones = {
+    'mover': Ch.lugar, 'objeto': Ch.cubo, 'controle': Ch.ramo, 'variaveis': Ch.etiqueta, 'valores': Ch.pilula, 'tempo': Ch.relogio, 'conversa': Ch.balao, 'camera': Ch.camera, //
+    'interface': Ch.tela, 'jogo': Ch.comando, 'app': Ch.estrela, 'listas': Ch.lista, 'mapa': Ch.tiles, 'meus': Ch.blocos, 'ajuda': Ch.nota, 'prontos': Ch.raio,
+  };
+
+  /// So o icone leva a cor do assunto, clareada para se ver no escuro.
+  Color _corDaCategoria(String c) => c == 'valores' ? const Color(0xFFD9C08E) : (c == 'prontos' ? Cx.verde : Color.lerp(cores.categoria(c), Colors.white, cores.categoria(c).computeLuminance() > 0.4 ? 0 : 0.3)!);
+
+  /// Os blocos parecidos ficam na mesma caixa. O que nao esta aqui vai para uma caixa sem nome.
+  static const _grupos = {
+    'objeto': {
+      'Mudar': ['mudar', 'somar', 'aos_poucos', 'cor', 'escrever', 'camada', 'ligar', 'luz', 'neon', 'ritmo'],
+      'Criar e destruir': ['copia', 'copia_de', 'criar', 'destruir', 'atirar'],
+      'Animar e virar': ['animar', 'piscar', 'virar', 'virar_para'],
+      'Achar': ['guardar', 'para_objeto'],
+    },
+    'jogo': {
+      'Sons': ['som', 'musica', 'sem_musica'],
+      'Cenas': ['cena', 'recomecar', 'pausar', 'fim'],
+      'Jogo salvo': ['jogo_salvar', 'jogo_carregar', 'jogo_novo'],
+      'Avisos': ['avisar'],
+    },
+    'camera': {
+      'Câmera': ['cam_seguir', 'cam_parar', 'cam_zoom', 'tremer'],
+      'Efeitos': ['particulas', 'particulas_em', 'escurecer', 'clarao'],
+    },
+  };
 
   Iterable<String> _blocosDe(String cat) => [
         for (final e in definicoes.entries)
@@ -663,53 +716,53 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
       );
 
   List<Widget> _doLado(String cat) {
-    Widget tit(String t) => SizedBox(width: double.infinity, child: Text(tr(t), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Cores.texto2)));
     if (cat == 'prontos') {
       return [
-        tit('Entram inteiros, com os momentos deles. Depois é só mudar.'),
+        Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 9), child: Text(tr('Entram inteiros, com os momentos deles. Depois é só mudar.'), style: const TextStyle(fontSize: 13.5, color: Cx.fraco))),
         for (final p in prontos.entries)
-          SizedBox(
-            width: double.infinity,
-            child: Toque(
-              aoTocar: () {
-                r.juntarProntos(p.value.$2());
-                aviso(context, tr('Entrou. Veja os momentos novos em cima.'));
-              },
-              child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Row(children: [Icone(Ic.mais, tamanho: 20, cor: Cores.menta), const SizedBox(width: 11), Expanded(child: Text(tr(p.value.$1), style: forte.copyWith(fontSize: 15.5)))])),
-            ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Linha(tr(p.value.$1), fim: Icone(Ic.mais, tamanho: 20, cor: Cores.menta), aoTocar: () {
+              r.juntarProntos(p.value.$2());
+              Sons.tocar(Som.encaixar);
+              aviso(context, tr('Entrou. Veja os momentos novos em cima.'));
+            }),
           ),
       ];
     }
     if (cat == 'valores') {
       return [
-        for (final (t, n) in const [(Cabe.numero, 'Números'), (Cabe.logico, 'Sim ou não'), (Cabe.texto, 'Textos'), (Cabe.objeto, 'Objetos')]) ...[
-          tit(n),
-          for (final p in pilulasFixas(t))
-            if (_todos || !const {'ruido', 'tile-em', 'mira', 'angulo-ate', 'ligado', 'internet', 'na-app', 'lingua', 'traduzir', 'tem', 'tamanho', 'cada'}.contains(p.$1) && !p.$1.startsWith('do-tile') && p.$1 != 'ui')
-              if (!(r.daCena && p.$1 == 'eu')) _pilulaNova(t, p),
-          if (t == Cabe.objeto)
-            for (final n in r.nomes('objeto').toSet().take(14)) _pilulaNova(t, (n, n, {'o': 'nome', 'n': n}), traduzir: false),
-        ],
+        for (final (t, n) in const [(Cabe.numero, 'Números'), (Cabe.logico, 'Sim ou não'), (Cabe.texto, 'Textos'), (Cabe.objeto, 'Objetos')])
+          Grupo(tr(n), [
+            for (final p in pilulasFixas(t))
+              if (_todos || !const {'ruido', 'tile-em', 'mira', 'angulo-ate', 'ligado', 'internet', 'na-app', 'lingua', 'traduzir', 'tem', 'tamanho', 'cada'}.contains(p.$1) && !p.$1.startsWith('do-tile') && p.$1 != 'ui')
+                if (!(r.daCena && p.$1 == 'eu')) _pilulaNova(t, p),
+            if (t == Cabe.objeto)
+              for (final n in r.nomes('objeto').toSet().take(14)) _pilulaNova(t, (n, n, {'o': 'nome', 'n': n}), traduzir: false),
+          ]),
       ];
     }
+    final todos = _blocosDe(cat).toList(), grupos = _grupos[cat] ?? const <String, List<String>>{}, soltos = [for (final t in todos) if (!grupos.values.any((g) => g.contains(t))) t];
     return [
-      if (cat == 'variaveis') ...[
-        for (final o in Roteiro.ondeVar.keys)
-          for (final n in r.variaveis(o)) _pilulaNova(Cabe.variavel, (n, n, {'v': 'var', 'onde': o, 'n': n}), traduzir: false),
-        Toque(
-          aoTocar: () => folhaNovaVariavel(context, r),
-          raio: 17,
-          child: Container(height: 33, padding: const EdgeInsets.fromLTRB(9, 0, 13, 0), decoration: BoxDecoration(borderRadius: BorderRadius.circular(17), border: Border.all(color: Cores.menta, width: 1.5)), child: Row(mainAxisSize: MainAxisSize.min, children: [Icone(Ic.mais, tamanho: 17, cor: Cores.menta), const SizedBox(width: 5), Text(tr('Nova'), style: forte.copyWith(color: Cores.menta, fontSize: 15))])),
-        ),
-        const SizedBox(width: double.infinity),
-      ],
-      if (cat == 'listas') ...[
-        for (final n in r.nomes('lista')) _pilulaNova(Cabe.lista, (n, n, {'v': 'lista', 'n': n}), traduzir: false),
-        for (final p in pilulasDoItem) _pilulaNova(Cabe.variavel, p),
-        const SizedBox(width: double.infinity),
-      ],
-      if (cat == 'meus') ...[_pilulaNova(Cabe.variavel, pilulaRecebida), const SizedBox(width: double.infinity)],
-      for (final t in _blocosDe(cat)) _daGaveta(t),
+      if (cat == 'variaveis')
+        Grupo(tr('As suas'), [
+          for (final o in Roteiro.ondeVar.keys)
+            for (final n in r.variaveis(o)) _pilulaNova(Cabe.variavel, (n, n, {'v': 'var', 'onde': o, 'n': n}), traduzir: false),
+          Toque(
+            aoTocar: () => folhaNovaVariavel(context, r),
+            raio: 17,
+            child: Container(height: 33, padding: const EdgeInsets.fromLTRB(9, 0, 13, 0), decoration: BoxDecoration(color: Cx.valor, borderRadius: BorderRadius.circular(17)), child: Row(mainAxisSize: MainAxisSize.min, children: [Icone(Ic.mais, tamanho: 17, cor: Cores.menta), const SizedBox(width: 5), Text(tr('Nova'), style: forte.copyWith(fontSize: 15))])),
+          ),
+        ]),
+      if (cat == 'listas')
+        Grupo(tr('As suas'), [
+          for (final n in r.nomes('lista')) _pilulaNova(Cabe.lista, (n, n, {'v': 'lista', 'n': n}), traduzir: false),
+          for (final p in pilulasDoItem) _pilulaNova(Cabe.variavel, p),
+        ]),
+      if (cat == 'meus') Grupo(null, [_pilulaNova(Cabe.variavel, pilulaRecebida)]),
+      for (final g in grupos.entries)
+        if (g.value.any(todos.contains)) Grupo(tr(g.key), linha: 12, [for (final t in g.value) if (todos.contains(t)) _daGaveta(t)]),
+      if (soltos.isNotEmpty) Grupo(null, linha: 12, [for (final t in soltos) _daGaveta(t)]),
     ];
   }
 
@@ -718,11 +771,11 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
     if (!cats.contains(_cat)) _cat = cats.first;
     return Container(
       key: _gaveta,
-      color: Cores.cartao,
+      color: Cx.fundo,
       child: Stack(children: [
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SizedBox(
-            height: 54,
+            height: 60,
             child: Row(children: [
               const SizedBox(width: 4),
               BotaoIcone(Ic.buscar, tr('Procurar um bloco'), aoTocar: () async {
@@ -730,30 +783,34 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
                 if (t != null) _juntar(_novo(t));
               }),
               Expanded(
-                child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: SizedBox(height: 42, child: Row(children: [
-                  for (final c in cats)
-                    Semantics(
-                      selected: c == _cat,
-                      child: Toque(
-                        aoTocar: () => setState(() => _cat = c),
-                        nome: _nomeDaCategoria(c),
-                        raio: 21,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 13),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(color: c == _cat ? _corDaCategoria(c) : null, borderRadius: BorderRadius.circular(21)),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            Container(width: 13, height: 13, decoration: BoxDecoration(color: c == _cat ? _sobre(_corDaCategoria(c)) : _corDaCategoria(c), shape: BoxShape.circle)),
-                            const SizedBox(width: 8),
-                            ExcludeSemantics(child: Text(_nomeDaCategoria(c), style: forte.copyWith(fontSize: 15, color: c == _cat ? _sobre(_corDaCategoria(c)) : null))),
-                          ]),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(children: [
+                    for (final c in cats)
+                      Semantics(
+                        selected: c == _cat,
+                        child: Toque(
+                          aoTocar: () => setState(() => _cat = c),
+                          nome: _nomeDaCategoria(c),
+                          raio: 7,
+                          child: Container(
+                            height: 54,
+                            constraints: const BoxConstraints(minWidth: 66),
+                            padding: const EdgeInsets.symmetric(horizontal: 9),
+                            decoration: BoxDecoration(color: c == _cat ? Cx.valor : null, borderRadius: BorderRadius.circular(7)),
+                            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                              IconeCheio(_icones[c]!, tamanho: 21, cor: _corDaCategoria(c)),
+                              const SizedBox(height: 4),
+                              ExcludeSemantics(child: Text(_nomeDaCategoria(c), maxLines: 1, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c == _cat ? Cx.texto : Cx.fraco))),
+                            ]),
+                          ),
                         ),
                       ),
-                    ),
-                ]))),
+                  ]),
+                ),
               ),
-              BotaoIcone(Ic.pontos, tr('Opções dos blocos'), aoTocar: () async {
-                await folhaOpcoesDosBlocos(context, r);
+              BotaoIcone(Ic.pontos, tr('Opções do editor'), aoTocar: () async {
+                await abrir<void>(context, OpcoesDoEditor(m, r: r), inteira: true);
                 _mudou();
               }),
               const SizedBox(width: 4),
@@ -762,8 +819,8 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
           Expanded(
             child: SingleChildScrollView(
               key: ValueKey(_cat),
-              padding: EdgeInsets.fromLTRB(12, 6, 12, 14 + MediaQuery.paddingOf(context).bottom),
-              child: Wrap(spacing: 9, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: _doLado(_cat)),
+              padding: EdgeInsets.fromLTRB(12, 7, 12, 14 + MediaQuery.paddingOf(context).bottom),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _doLado(_cat)),
             ),
           ),
         ]),
@@ -790,8 +847,6 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
       ]),
     );
   }
-
-  static Color _sobre(Color c) => c.computeLuminance() > 0.45 ? _tinta : Colors.white;
 
   // ------------------------------------------------------------ cimeira
   Future<void> _testar() async {
@@ -821,7 +876,7 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
         child: SingleChildScrollView(controller: _tira, scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(8, 4, 12, 8), child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Tooltip(
             message: tr('Momentos'),
-            child: Toque(aoTocar: () => folhaMomentos(context, r), nome: tr('Momentos'), child: Container(width: 44, decoration: BoxDecoration(color: Cores.cartao2, borderRadius: BorderRadius.circular(12)), child: Center(child: Icone(Ic.config, tamanho: 22)))),
+            child: Toque(aoTocar: () => folhaMomentos(context, r), nome: tr('Momentos'), child: Container(width: 44, decoration: BoxDecoration(color: Cx.cabeca, borderRadius: BorderRadius.circular(9)), child: Center(child: Icone(Ic.config, tamanho: 22)))),
           ),
           for (final b in r.acordados) ...[
             const SizedBox(width: 8),
@@ -833,11 +888,11 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
                 child: Container(
                   constraints: const BoxConstraints(maxWidth: 190),
                   padding: const EdgeInsets.fromLTRB(12, 0, 9, 0),
-                  decoration: BoxDecoration(color: identical(b, r.atual) ? cores.categoria('quando') : Cores.cartao2, borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(color: identical(b, r.atual) ? cores.corpo(cores.categoria('quando')) : Cx.cabeca, borderRadius: BorderRadius.circular(12)),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icone(iconeDoMomento(b['t']), tamanho: 18, cor: identical(b, r.atual) ? Colors.white : Cores.texto),
+                    Icone(iconeDoMomento(b['t']), tamanho: 18, cor: identical(b, r.atual) ? cores.letra(cores.categoria('quando')) : Cores.texto),
                     const SizedBox(width: 8),
-                    Flexible(child: Text(nomeCurto(b, r.daCena), maxLines: 1, overflow: TextOverflow.ellipsis, style: forte.copyWith(fontSize: 15, color: identical(b, r.atual) ? Colors.white : null))),
+                    Flexible(child: Text(nomeCurto(b, r.daCena), maxLines: 1, overflow: TextOverflow.ellipsis, style: forte.copyWith(fontSize: 15, color: identical(b, r.atual) ? cores.letra(cores.categoria('quando')) : null))),
                     const SizedBox(width: 9),
                     Container(constraints: const BoxConstraints(minWidth: 23), height: 23, alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 6), decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(7)), child: Text('${quantos(b)}', style: forte.copyWith(fontSize: 13, color: Colors.white))),
                   ]),
@@ -870,8 +925,8 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
                 if (!deitado) _momentos(),
                 Expanded(
                   child: deitado
-                      ? Row(children: [Expanded(child: Column(children: [_momentos(), Expanded(child: mesa)])), SizedBox(width: min(380, c.maxWidth * 0.44), child: _aGaveta())])
-                      : Column(children: [Expanded(child: mesa), Container(height: 1, color: Cores.linha), SizedBox(height: (c.maxHeight * 0.3).clamp(190, 300), child: _aGaveta())]),
+                      ? Row(children: [Expanded(child: Column(children: [_momentos(), Expanded(child: mesa)])), Puxavel('gaveta_lado', total: c.maxWidth, inicial: 0.44, min: 0.3, max: 0.6, deLado: true, child: _aGaveta())])
+                      : Column(children: [Expanded(child: mesa), Puxavel('gaveta', total: c.maxHeight, inicial: 0.4, min: 0.2, max: 0.68, child: _aGaveta())]),
                 ),
               ]);
             }),
@@ -916,7 +971,7 @@ class _VaoState extends State<_Vao> {
         builder: (_, c, __) {
           final sim = identical(c, this);
           return Container(
-            height: sim ? 14 : (widget.vazio ? 12 : 2),
+            height: sim ? 14 : (widget.vazio ? 12 : widget.dono.cores.folga),
             width: 210,
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: sim ? DecoratedBox(decoration: BoxDecoration(color: Cores.menta, borderRadius: BorderRadius.circular(6))) : null,
@@ -973,60 +1028,4 @@ class _EncaixeState extends State<_Encaixe> {
         },
         child: widget.filho,
       );
-}
-
-/// O corpo de um bloco: o dente do de cima entra em cima, o dele sai em baixo.
-class _PintaBloco extends CustomPainter {
-  const _PintaBloco(this.cor, {this.deCima, this.chapeu = false, this.abraco = false, this.solto = false, this.pe = false, this.marca});
-  final Color cor;
-  final Color? deCima, marca;
-  final bool chapeu, abraco, solto, pe;
-
-  static const _x = 18.0, _w = 26.0, _h = 6.0;
-  static RRect _dente(double y, double x) => RRect.fromRectAndCorners(Rect.fromLTWH(x, y - 1, _w, _h + 1), bottomLeft: const Radius.circular(6), bottomRight: const Radius.circular(6));
-
-  @override
-  void paint(Canvas c, Size s) {
-    const r6 = Radius.circular(6), r22 = Radius.circular(22);
-    final r = RRect.fromRectAndCorners(Offset.zero & s,
-        topLeft: chapeu ? r22 : (pe ? Radius.zero : r6), topRight: chapeu ? r22 : r6, bottomRight: r6, bottomLeft: abraco ? Radius.zero : r6);
-    c.drawRRect(r, Paint()..color = cor);
-    c.save();
-    c.clipRRect(r);
-    if (!pe) c.drawRect(Rect.fromLTWH(0, 0, s.width, 2), Paint()..color = const Color(0x30FFFFFF));
-    c.drawRect(Rect.fromLTWH(abraco ? 15 : 0, s.height - 2, s.width, 2), Paint()..color = const Color(0x26000000));
-    c.restore();
-    // O dente que sai em baixo; dentro de um abraco sai mais a direita. O bloco seguinte pinta o de cima por cima dele.
-    c.drawRRect(_dente(s.height, abraco ? _x + 15 : _x), Paint()..color = cor);
-    if (deCima != null) c.drawRRect(_dente(-1, _x), Paint()..color = deCima!);
-    if (marca != null) {
-      c.drawRRect(
-          r.deflate(1),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.5
-            ..color = marca!);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PintaBloco o) => o.cor != cor || o.deCima != deCima || o.marca != marca || o.abraco != abraco || o.chapeu != chapeu;
-}
-
-/// A mesa cinza com pontinhos.
-class _Pontos extends CustomPainter {
-  const _Pontos();
-  @override
-  void paint(Canvas c, Size s) {
-    c.drawRect(Offset.zero & s, Paint()..color = const Color(0xFF2B2D31));
-    final p = Paint()..color = const Color(0x1CFFFFFF);
-    for (var y = 11.0; y < s.height; y += 22) {
-      for (var x = 11.0; x < s.width; x += 22) {
-        c.drawCircle(Offset(x, y), 1.3, p);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Pontos o) => false;
 }

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:veyra/caixas.dart';
 import 'package:veyra/casca.dart';
 import 'package:veyra/criar.dart';
 import 'package:veyra/desenho_nucleo.dart';
@@ -11,6 +12,7 @@ import 'package:veyra/desenhos.dart';
 import 'package:veyra/editor.dart';
 import 'package:veyra/editor_blocos.dart';
 import 'package:veyra/editor_cenas.dart';
+import 'package:veyra/frases.dart';
 import 'package:veyra/main.dart';
 import 'package:veyra/mesa.dart';
 import 'package:veyra/momentos.dart';
@@ -22,6 +24,7 @@ import 'package:veyra/pacote.dart';
 import 'package:veyra/pecas.dart';
 import 'package:veyra/prefs.dart';
 import 'package:veyra/projetos.dart';
+import 'package:veyra/sons.dart';
 import 'package:veyra/tema.dart';
 
 import 'servidor.dart';
@@ -185,7 +188,9 @@ void main() {
         await passar(t, 2);
         await t.tap(find.byTooltip('Ajustes do objeto'));
         await passar(t, 3);
-        for (final a in ['Lugar', 'Aparência', 'Corpo', 'Jeito']) {
+        for (final a in ['Aparência', 'O que faz', 'Corpo']) {
+          await t.ensureVisible(find.text(a));
+          await passar(t, 2);
           await t.tap(find.text(a));
           await passar(t, 2);
           expect(t.takeException(), isNull, reason: '$x, $a');
@@ -195,16 +200,24 @@ void main() {
       }
       await t.tap(find.byTooltip('Ajustes do objeto'));
       await passar(t, 2);
-      await t.tap(find.text('Lugar'));
+      await t.ensureVisible(find.widgetWithText(TextField, '400'));
       await passar(t, 2);
       await t.enterText(find.widgetWithText(TextField, '400'), '160');
       await t.testTextInput.receiveAction(TextInputAction.done);
       await passar(t, 3);
       expect(m.caixa(m.sel)!.width, 160);
       expect(m.comp(m.sel!, 'Body')!['w'], 160);
-      await t.tap(find.text('Corpo'));
+      // As caixas lembram-se de como ficaram, de objeto para objeto.
+      final corpo = find.byWidgetPredicate((w) => w is SimNao && w.nome == 'Tem corpo');
+      if (corpo.evaluate().isEmpty) {
+        await t.ensureVisible(find.text('Corpo'));
+        await passar(t, 2);
+        await t.tap(find.text('Corpo'));
+        await passar(t, 2);
+      }
+      await t.ensureVisible(corpo);
       await passar(t, 2);
-      await t.tap(find.byType(Switch).first);
+      await t.tap(corpo);
       await passar(t, 2);
       expect(m.comp(m.sel!, 'Body'), isNull);
       // Voltar fecha primeiro os ajustes.
@@ -217,6 +230,97 @@ void main() {
       m.dispose();
     }, skip: nucleo == null);
   }
+
+  for (final (nome, tam) in [('celular', cel), ('deitado', deitado)]) {
+    testWidgets('puxar um painel muda o tamanho, fica guardado e dois toques desfazem ($nome)', (t) async {
+      final m = await mesa(t, 'plataforma'), lado = tam.width > tam.height, chave = lado ? 'ajustes_lado' : 'ajustes';
+      Prefs.i.paineis = {};
+      m.juntar('chao', const Offset(300, 200));
+      await tela(t, EditorJogo(m), tam);
+      double medida() => lado ? t.getSize(find.byType(Puxavel)).width : t.getSize(find.byType(Puxavel)).height;
+      Future<void> abrir() async {
+        await t.tap(find.byTooltip('Ajustes do objeto'));
+        await passar(t, 2);
+      }
+
+      await abrir();
+      final antes = medida(), pega = find.byKey(ValueKey('pega-$chave'));
+      await t.drag(pega, lado ? const Offset(60, 0) : const Offset(0, 160));
+      await passar(t, 2);
+      final menor = medida();
+      expect(menor, lessThan(antes - 20));
+      // Muito para baixo, para no minimo; o painel continua a caber.
+      await t.drag(pega, lado ? const Offset(700, 0) : const Offset(0, 900));
+      await passar(t, 2);
+      expect(medida(), greaterThan(160));
+      expect(t.takeException(), isNull);
+      final ficou = medida();
+      await t.tap(find.byTooltip('Fechar'));
+      await passar(t, 2);
+      await abrir();
+      expect(medida(), closeTo(ficou, 1));
+      expect(Prefs.i.paineis[chave], isNotNull);
+      await t.tap(pega);
+      await t.pump(const Duration(milliseconds: 80));
+      await t.tap(pega);
+      await passar(t, 3);
+      expect(medida(), closeTo(antes, 1));
+      await t.pump(const Duration(seconds: 1));
+      await t.pumpWidget(const SizedBox());
+      m.dispose();
+    }, skip: nucleo == null);
+  }
+
+  testWidgets('opcoes do editor: formato, cores, cada cor e sons', (t) async {
+    final m = await mesa(t, 'plataforma'), p = Prefs.i;
+    addTearDown(() => p
+      ..formatoBlocos = 'padrao'
+      ..coresBlocos = 'veyra'
+      ..corDeCada = {}
+      ..sonsEditor = true);
+    await tela(t, EditorJogo(m), cel);
+    await t.tap(find.byTooltip('Opções do editor'));
+    await passar(t, 8);
+    await t.tap(find.text('Aparência'));
+    await passar(t, 8);
+    for (final f in CoresDosBlocos.formatos.entries) {
+      for (final c in CoresDosBlocos.temas.entries) {
+        await t.ensureVisible(find.text(f.value).last);
+        await t.tap(find.text(f.value).last);
+        await passar(t, 1);
+        await t.ensureVisible(find.text(c.value.$1).last);
+        await t.tap(find.text(c.value.$1).last);
+        await passar(t, 1);
+        expect((p.formatoBlocos, p.coresBlocos), (f.key, c.key));
+        expect(t.takeException(), isNull);
+      }
+    }
+    await t.ensureVisible(find.text('Escolher cada cor'));
+    await t.tap(find.text('Escolher cada cor'));
+    await passar(t);
+    await t.tap(find.text('Mover').last);
+    await passar(t);
+    await t.tap(find.bySemanticsLabel('Cor 5').last);
+    await passar(t);
+    expect(p.coresBlocos, 'minhas');
+    expect(CoresDosBlocos.atual.categoria('mover'), const Color(0xFFE05C50));
+    await t.pump(const Duration(seconds: 1));
+    await t.pumpWidget(const SizedBox());
+    m.dispose();
+  }, skip: nucleo == null);
+
+  test('a letra le-se em cima dos blocos em todos os temas e formatos', () {
+    for (final f in CoresDosBlocos.formatos.keys) {
+      for (final k in CoresDosBlocos.temas.keys) {
+        final j = CoresDosBlocos(f, k);
+        for (final c in categorias.keys) {
+          final cor = j.categoria(c), a = j.corpo(cor).computeLuminance(), b = j.letra(cor).computeLuminance();
+          final contraste = ((a > b ? a : b) + 0.05) / ((a > b ? b : a) + 0.05);
+          expect(contraste, greaterThan(3), reason: '$f, $k, $c');
+        }
+      }
+    }
+  });
 
   testWidgets('do Criar ao teste: novo jogo, juntar um desenho, testar, sair e continuar', (t) async {
     Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
@@ -314,6 +418,8 @@ void main() {
         await passar(t, 2);
       }
 
+      Sons.ouvidos = [];
+      addTearDown(() => Sons.ouvidos = null);
       // Tocar junta no fim.
       await t.ensureVisible(gaveta('controle'));
       await passar(t, 2);
@@ -335,6 +441,11 @@ void main() {
       // Levar para baixo apaga; Desfazer traz de volta.
       await levar(t, t.getCenter(find.text('andar com o controle a').hitTestable().first), Offset(tam.width - 40, tam.height - 30));
       expect(corpo(), ['esperar']);
+      expect(Sons.ouvidos, [Som.encaixar, Som.pegar, Som.encaixar, Som.pegar, Som.pilula, Som.pegar, Som.apagar]);
+      Prefs.i.sonsEditor = false;
+      Sons.tocar(Som.apagar);
+      expect(Sons.ouvidos, hasLength(7));
+      Prefs.i.sonsEditor = true;
       await t.tap(find.byTooltip('Desfazer'));
       await passar(t, 3);
       expect(corpo(), ['esperar', 'controle']);

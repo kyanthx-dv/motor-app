@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'caixas.dart';
 import 'carregar_jogo.dart';
 import 'editor_blocos.dart';
 import 'editor_cenas.dart';
@@ -18,10 +19,12 @@ import 'nucleo/vista.dart';
 import 'nuvem.dart';
 import 'pacote.dart';
 import 'partida.dart';
+import 'opcoes_editor.dart';
 import 'pecas.dart';
 import 'prefs.dart';
 import 'projetos.dart';
 import 'registro.dart';
+import 'sons.dart';
 import 'tema.dart';
 
 /// Abre um projeto no editor do celular. Enquanto esta aberto, a app fica cinza.
@@ -105,6 +108,7 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    Sons.preparar();
     m
       ..aoFalhar = ((e) {
         if (mounted) aviso(context, e);
@@ -243,7 +247,9 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
 
   Future<void> _juntar() async {
     final feito = await folhaJuntar(context, m, _meio);
-    if (feito && mounted) setState(() => _painel = false);
+    if (!feito) return;
+    Sons.tocar(Som.encaixar);
+    if (mounted) setState(() => _painel = false);
   }
 
   Future<void> _cenas() async {
@@ -265,6 +271,7 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
     final id = m.sel;
     if (id == null) return;
     m.apagar(id);
+    Sons.tocar(Som.apagar);
     aviso(context, tr('Apagado. Toque em Desfazer para o trazer de volta.'));
   }
 
@@ -297,6 +304,8 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
             top: 12,
             child: Row(children: [
               _ficha(Text('${(_vista.zoom * 100).round()}%', style: forte), tr('Ver a tela toda'), _enquadrar),
+              const SizedBox(width: 8),
+              _ficha(const Icone(Ic.pontos, tamanho: 21), tr('Opções do editor'), () => abrir<void>(context, OpcoesDoEditor(m), inteira: true)),
             ]),
           ),
           if (m.quadro.n == 0)
@@ -332,7 +341,10 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           BotaoIcone(Ic.ajustes, tr('Ajustes do objeto'), cor: Cores.menta, aoTocar: () => setState(() => _painel = true)),
           BotaoIcone(Ic.blocos, tr('Blocos do objeto'), cor: Cores.menta, aoTocar: _blocos),
-          BotaoIcone(Ic.copiar, tr('Duplicar'), aoTocar: () => m.duplicar(m.sel!)),
+          BotaoIcone(Ic.copiar, tr('Duplicar'), aoTocar: () {
+            m.duplicar(m.sel!);
+            Sons.tocar(Som.encaixar);
+          }),
           BotaoIcone(Ic.lixo, tr('Apagar'), cor: Cores.erro, aoTocar: _apagar),
         ]),
       ),
@@ -420,13 +432,13 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
                   Expanded(
                     child: Stack(children: [Positioned.fill(child: _mapa()), Positioned(right: 12, top: 12, child: SizedBox(width: 104, child: _botaoTestar()))]),
                   ),
-                  if (_painel) SizedBox(width: min(320, c.maxWidth * 0.42), child: _ajustes()),
+                  if (_painel) Puxavel('ajustes_lado', total: c.maxWidth, inicial: 0.44, min: 0.36, max: 0.6, deLado: true, child: _ajustes()),
                 ]);
               }
               return Column(children: [
                 _cimeira(),
                 Expanded(child: _mapa()),
-                if (_painel) SizedBox(height: min(400, c.maxHeight * 0.56), child: _ajustes()) else _barra(),
+                if (_painel) Puxavel('ajustes', total: c.maxHeight, inicial: 0.54, min: 0.2, max: 0.8, child: _ajustes()) else _barra(),
               ]);
             }),
           ),
