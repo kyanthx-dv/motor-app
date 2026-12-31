@@ -2075,7 +2075,7 @@ const es = <String, String>{
   'Letra': 'Letra',
   'Quadrinhos': 'Cómic',
   'Manuscrita': 'Manuscrita',
-  'Pixel': 'Píxel',
+  'Pixel': 'Pixel',
   'Futuro': 'Futuro',
   'Terror': 'Terror',
   'A letra do seu nome. Junta-se com um efeito': 'La letra de tu nombre. Se combina con un efecto',
