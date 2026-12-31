@@ -385,7 +385,7 @@ class FichaPessoa extends StatelessWidget {
           ),
         ]),
       ),
-      if (cargos.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: EtiquetasCargos(cargos)),
+      if (cargos.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Wrap(spacing: 8, runSpacing: 8, children: [for (final x in cargos) EtiquetaCargo(x)])),
       if (banido || ate != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(banido ? tr('Esta conta está banida.') : tr('Suspensa até {0}.', [dia(ate!)]), style: TextStyle(fontWeight: FontWeight.w800, color: Cores.erro))),
       if (pedido != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(pedido['meu'] == true ? tr('Você pediu para banir. Falta outro ADM confirmar.') : tr('@{0} pediu para banir. Confirme ou tire o pedido.', [pedido['por'] ?? '?']), style: const TextStyle(fontWeight: FontWeight.w800))),
       if (eu || oficial)

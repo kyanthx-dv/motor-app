@@ -2066,4 +2066,8 @@ const es = <String, String>{
   'O nome com fogo, brilho ou a aparecer': 'El nombre con fuego, brillo o apareciendo',
   'Novo efeito de nome': 'Nuevo efecto de nombre',
   'Molduras, temas, efeitos e nomes': 'Marcos, temas, efectos y nombres',
+  'Verificado': 'Verificado',
+  'A Veyra confirmou que é mesmo esta pessoa': 'Veyra confirmó que es realmente esta persona',
+  'O que mostrar no perfil': 'Qué mostrar en el perfil',
+  'Nas conversas o cargo da equipe aparece sempre': 'En los chats, el cargo del equipo aparece siempre',
 };

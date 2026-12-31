@@ -23,6 +23,7 @@ import 'package:veyra/regras.dart';
 import 'package:veyra/tema.dart';
 import 'package:veyra/video.dart';
 import 'package:veyra/ninho.dart';
+import 'package:veyra/cargos.dart';
 import 'package:veyra/cuidar_ninho.dart';
 import 'package:veyra/visual.dart';
 import 'package:veyra/bemvindo.dart';
@@ -917,6 +918,25 @@ void main() {
       expect(t.takeException(), isNull, reason: '$e');
     }
     await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('o selo aparece ao lado do nome, e cada um escolhe o que mostra', (t) async {
+    s
+      ..visuais = {'nia': const {}, 'zed': const {}}
+      ..verificados = {'nia'};
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    await tela(t, const PerfilTela('nia'), cel);
+    expect(find.byType(Selo), findsOneWidget);
+    expect(find.text('Verificado'), findsNothing); // no perfil e so o simbolo
+    await t.pumpWidget(const SizedBox());
+    await tela(t, const Config(parte: 2), cel);
+    expect(find.text('Verificado'), findsOneWidget);
+    expect(find.text('Nas conversas o cargo da equipe aparece sempre'), findsOneWidget);
+    await t.ensureVisible(find.text('Verificado'));
+    await t.tap(find.text('Verificado'));
+    await passar(t);
+    expect(s.pedidos.singleWhere((x) => x.$2.endsWith('rpc/mostrar_cargo')).$3, {'cargo_': 'verificado', 'mostrar_': false});
+    expect(t.takeException(), isNull);
   });
 
   test('cores e receitas estranhas nao passam', () {

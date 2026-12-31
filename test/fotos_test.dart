@@ -313,6 +313,7 @@ void main() {
     await foto(t, 'ninho_nomes', const Ninho(), tocar: 'Nomes');
     await foto(t, 'ninho_item', ItemTela(itens[7], outros: itens, uso: Visual.nenhum));
     await foto(t, 'ninho_efeito', ItemTela(itens.firstWhere((x) => x.id == 'e_aurora'), outros: itens, uso: const Visual(moldura: 'm_plumas')));
+    await foto(t, 'privacidade_cargos', const Config(parte: 2));
     await foto(t, 'cuidar_ninho', const CuidarNinho());
     await foto(t, 'criar_efeito', CriarItem('efeito', itens: itens));
     await foto(t, 'criar_moldura', CriarItem('moldura', itens: itens));
@@ -324,6 +325,7 @@ void main() {
     await foto(t, 'visual_claro', PerfilTela('nia', key: UniqueKey()));
     Cores.tema = Prefs.i.tema = Tema.noite;
     Visuais.i.limpar();
+    s.verificados = {'nia'};
     s.visuais = {'nia': {'moldura': 'm_plumas'}, 'zed': {'moldura': 'm_lua', 'nome': 'n_arcoiris'}, 'luma': {'moldura': 'm_cristais'}, 'davi': {'moldura': 'm_asas'}, 'kyan': {'moldura': 'm_cometa'}};
     await foto(t, 'menu_equipe', const _Folha());
     await foto(t, 'painel', const PainelEquipe());

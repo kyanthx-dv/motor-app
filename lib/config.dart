@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'cargos.dart';
 import 'entrar.dart';
 import 'icones.dart';
 import 'jogos.dart';
@@ -19,6 +20,7 @@ import 'privacidade.dart';
 import 'registro.dart';
 import 'regras.dart';
 import 'tema.dart';
+import 'visual.dart';
 
 const versaoApp = '0.12.0';
 
@@ -62,6 +64,7 @@ class _ConfigState extends State<Config> {
   void initState() {
     super.initState();
     _medir();
+    _lerCargos();
   }
 
   Future<void> _medir() async {
@@ -169,6 +172,29 @@ class _ConfigState extends State<Config> {
     if (mounted) setState(() => _ocupado = false);
   }
 
+  /// Os meus cargos e o selo. Nulo = ainda nao se sabe.
+  List<Map<String, dynamic>>? _cargos;
+
+  Future<void> _lerCargos() async {
+    if (!Nuvem.i.logado) return;
+    try {
+      final l = await Nuvem.i.meusCargos();
+      if (mounted) setState(() => _cargos = l);
+    } on ErroNuvem {
+      // sem internet nao aparecem as chaves
+    }
+  }
+
+  Future<void> _mostrar(Map<String, dynamic> c) async {
+    setState(() => _ocupado = true);
+    final deu = await tentar(context, () => Nuvem.i.mostrarCargo('${c['cargo']}', c['mostra'] != true));
+    if (!mounted) return;
+    setState(() => _ocupado = false);
+    if (!deu) return;
+    setState(() => c['mostra'] = c['mostra'] != true);
+    Visuais.i.limpar();
+  }
+
   Widget _chave(bool ligada) => ExcludeSemantics(child: IgnorePointer(child: Switch(value: ligada, onChanged: (_) {})));
 
   List<Widget> _regras() => [
@@ -179,6 +205,17 @@ class _ConfigState extends State<Config> {
               toggled: !Nuvem.i.oculto,
               child: LinhaMenu(Ic.olho, tr('Mostrar quando estou na app'), texto: tr('Só os seus amigos veem a bolinha verde'), aoTocar: _ocupado ? null : _esconder, fim: _chave(!Nuvem.i.oculto)),
             ),
+          ]),
+        ],
+        if (_cargos case final l? when l.isNotEmpty) ...[
+          _titulo(tr('O que mostrar no perfil')),
+          _caixa([
+            for (final c in l)
+              if (Cargo.todos[c['cargo']] case final x?)
+                Semantics(
+                  toggled: c['mostra'] == true,
+                  child: LinhaMenu(x.icone, tr(x.nome), texto: Cargo.daEquipe.contains(c['cargo']) ? tr('Nas conversas o cargo da equipe aparece sempre') : null, aoTocar: _ocupado ? null : () => _mostrar(c), fim: _chave(c['mostra'] == true)),
+                ),
           ]),
         ],
         _titulo(tr('Regras e dados')),

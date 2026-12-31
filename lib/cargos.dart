@@ -21,6 +21,7 @@ class Cargo {
     'moderador': Cargo('Moderador', 'Vê denúncias e aplica as regras', Ic.escudo, (Color(0xFF17304E), Color(0xFFA3C9FF)), (Color(0xFFDDEBFF), Color(0xFF1B4B8C))),
     'criador': Cargo('Criador', 'Já publicou jogos que muita gente jogou', Ic.cubo, (Color(0xFF30244E), Color(0xFFCFB8FF)), (Color(0xFFEDE4FF), Color(0xFF55309C))),
     'testador': Cargo('Testador', 'Ajudou a testar a Veyra antes do lançamento', Ic.frasco, (Color(0xFF15382D), Color(0xFF7DEBC2)), (Color(0xFFD9F5E9), Color(0xFF0B5E45))),
+    'verificado': Cargo('Verificado', 'A Veyra confirmou que é mesmo esta pessoa', Ic.selo, (Color(0xFF15382D), Color(0xFF6BE8BB)), (Color(0xFFD9F5E9), Color(0xFF0B5E45))),
   };
   static const daEquipe = {'fundador', 'adm', 'moderador'};
 }
@@ -56,7 +57,16 @@ class EtiquetasCargos extends StatelessWidget {
   static List<String> de(Map p) => [for (final x in p['cargos'] is List ? p['cargos'] as List : const []) if (Cargo.todos.containsKey(x)) '$x'];
 
   @override
-  Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 8, children: [for (final x in ids) EtiquetaCargo(x)]);
+  Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 8, children: [for (final x in ids) if (x != 'verificado') EtiquetaCargo(x)]);
+}
+
+/// O selo ao lado do nome de quem a Veyra confirmou. Um toque explica.
+class Selo extends StatelessWidget {
+  const Selo({super.key, this.tamanho = 22});
+  final double tamanho;
+
+  @override
+  Widget build(BuildContext context) => Toque(aoTocar: () => explicarCargos(context), raio: tamanho / 2, nome: tr('Verificado'), child: Icone(Ic.selo, tamanho: tamanho, cor: Cores.menta));
 }
 
 /// O quadrado com o simbolo do cargo, para as listas.

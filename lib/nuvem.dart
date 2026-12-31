@@ -828,7 +828,11 @@ class Nuvem extends ChangeNotifier {
   }
 
   Future<void> darCargo(String quem, String cargo, bool dar) => _rpc('dar_cargo', {'quem_': quem, 'cargo_': cargo, 'dar_': dar});
-  Future<List<Map<String, dynamic>>> quemTemCargo() async => _linhas(await _req('GET', '/rest/v1/perfis?cargos=neq.%7B%7D&apagada=is.false&select=id,usuario,nome,avatar,cargos&order=usuario&limit=200'));
+  Future<List<Map<String, dynamic>>> quemTemCargo() async => _linhas(await _rpc('quem_tem_cargo', const {}));
+
+  /// Os meus cargos e o selo, com a escolha de os mostrar no perfil.
+  Future<List<Map<String, dynamic>>> meusCargos() async => _linhas(await _rpc('meus_cargos', const {}));
+  Future<void> mostrarCargo(String cargo, bool mostrar) => _rpc('mostrar_cargo', {'cargo_': cargo, 'mostrar_': mostrar});
   Future<void> abrirCom(String quem) => _rpc('abrir_com', {'quem_': quem});
   Future<List<Map<String, dynamic>>> registroDaEquipe([int? antes]) async => _linhas(await _rpc('ver_registro', {'antes_': antes}));
 
@@ -1118,8 +1122,8 @@ class Nuvem extends ChangeNotifier {
 
   /// O que cada um destes usa no perfil: moldura, tema e efeito.
   Future<Map<String, Object?>> visuaisDe(List<String> usuarios) async {
-    final l = await _req('GET', '/rest/v1/perfis?usuario=in.(${usuarios.map(Uri.encodeQueryComponent).join(',')})&select=usuario,visual', auth: logado) as List;
-    return {for (final e in l) '${(e as Map)['usuario']}': e['visual']};
+    final l = await _req('GET', '/rest/v1/perfis?usuario=in.(${usuarios.map(Uri.encodeQueryComponent).join(',')})&select=usuario,visual,cargos', auth: logado) as List;
+    return {for (final e in l) '${(e as Map)['usuario']}': {...e['visual'] is Map ? e['visual'] as Map : const {}, 'selo': e['cargos'] is List && (e['cargos'] as List).contains('verificado')}};
   }
 
   // ------------------------------------------------------------ Ninho

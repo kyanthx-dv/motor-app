@@ -191,6 +191,59 @@ create function privado.itens_da_equipe() returns jsonb language sql stable secu
     'tem', (select count(*) from privado.itens i where i.item = l.id)) order by l.dados is null, l.em desc, l.tipo, l.ordem) from privado.loja l), '[]'::jsonb) end
 $$;
 
+-- ------------------------------------------------------------ verificado, e escolher o que se mostra
+alter table privado.cargos drop constraint cargos_cargo_check;
+alter table privado.cargos add constraint cargos_cargo_check check (cargo in ('fundador', 'adm', 'moderador', 'criador', 'testador', 'verificado'));
+alter table privado.cargos add column mostra boolean not null default true;
+create or replace function privado.copiar_cargos() returns trigger language plpgsql security definer set search_path to '' as $$
+declare q uuid := case when tg_op = 'DELETE' then old.usuario else new.usuario end;
+begin
+  update public.perfis p set cargos = coalesce((select array_agg(c.cargo order by array_position(array['fundador', 'adm', 'moderador', 'criador', 'testador', 'verificado'], c.cargo)) from privado.cargos c where c.usuario = q and c.mostra), '{}') where p.id = q;
+  return null;
+end $$;
+create function privado.meus_cargos() returns jsonb language sql stable security definer set search_path to '' as
+$$ select coalesce(jsonb_agg(jsonb_build_object('cargo', c.cargo, 'mostra', c.mostra) order by c.em), '[]'::jsonb) from privado.cargos c where c.usuario = (select auth.uid()) $$;
+-- So esconde do perfil. Numa conversa, quem e da equipe diz sempre que e (ler_conversa usa cargo_de).
+create function privado.mostrar_cargo(cargo_ text, mostrar_ boolean) returns void language sql security definer set search_path to '' as
+$$ update privado.cargos c set mostra = coalesce(mostrar_, true) where c.usuario = (select auth.uid()) and c.cargo = cargo_ $$;
+create function privado.quem_tem_cargo() returns jsonb language sql stable security definer set search_path to '' as $$
+  select case when privado.nivel() >= 1 then coalesce((select jsonb_agg(to_jsonb(x) order by x.usuario) from (
+    select p.id, p.usuario, p.nome, p.avatar, (select jsonb_agg(c.cargo) from privado.cargos c where c.usuario = p.id) as cargos
+    from public.perfis p where not p.apagada and exists (select 1 from privado.cargos c where c.usuario = p.id) order by p.usuario limit 200) x), '[]'::jsonb) end
+$$;
+create or replace function privado.procurar_gente(texto_ text) returns jsonb language sql stable security definer set search_path to '' as $$
+  select case when privado.nivel() >= 1 then coalesce((select jsonb_agg(to_jsonb(x) order by x.exato desc, x.usuario) from (
+    select p.id, p.usuario, p.nome, p.avatar, p.numero, p.criado_em, coalesce((select jsonb_agg(c.cargo) from privado.cargos c where c.usuario = p.id), '[]'::jsonb) as cargos, privado.nivel(p.id) as nivel, privado.oficial(p.id) as oficial, p.usuario = q.t or p.numero::text = q.t as exato,
+      (select count(*) from privado.recados r where r.para = p.id and r.tipo in ('aviso', 'removido')) as avisos,
+      (select count(*) from privado.recados r where r.para = p.id and r.tipo = 'suspenso') as suspensoes,
+      (select nullif(s.ate, 'infinity') from privado.suspensos s where s.usuario = p.id and s.ate > now()) as suspenso_ate,
+      exists (select 1 from privado.suspensos s where s.usuario = p.id and s.ate = 'infinity') as banido,
+      (select jsonb_build_object('por', o.usuario, 'meu', b.por = (select auth.uid()), 'motivo', b.motivo) from privado.banimentos b left join public.perfis o on o.id = b.por where b.usuario = p.id) as pedido
+    from (select replace(replace(lower(btrim(coalesce(texto_, ''), ' @')), '_', '\_'), '%', '') as l, lower(btrim(coalesce(texto_, ''), ' @')) as t) q, public.perfis p
+    where not p.apagada and q.t <> '' and (p.numero::text = q.t or p.usuario like q.l || '%' or p.nome ilike q.l || '%') order by exato desc, p.usuario limit 12) x), '[]'::jsonb) end
+$$;
+create or replace function privado.dar_cargo(quem_ uuid, cargo_ text, dar_ boolean) returns void language plpgsql security definer set search_path to '' as $$
+begin
+  if privado.nivel() < 3 then raise exception 'Só o Fundador dá e tira cargos.' using errcode = 'P0001'; end if;
+  if cargo_ is null or cargo_ not in ('adm', 'moderador', 'criador', 'testador', 'verificado') or dar_ is null or privado.oficial(quem_) or not exists (select 1 from public.perfis p where p.id = quem_ and not p.apagada) then raise exception 'Este pedido não serve.' using errcode = 'P0001'; end if;
+  if dar_ then insert into privado.cargos (usuario, cargo, por) values (quem_, cargo_, auth.uid()) on conflict do nothing;
+  else delete from privado.cargos c where c.usuario = quem_ and c.cargo = cargo_; end if;
+  if found then perform privado.anotar(case when dar_ then 'deu_cargo' else 'tirou_cargo' end, quem_, cargo_); end if;
+end $$;
+-- O selo e so o da Veyra: ninguem escreve um parecido no nome.
+create function privado.nome_sem_selo() returns trigger language plpgsql set search_path to '' as $$
+begin
+  if new.nome is distinct from (case when tg_op = 'UPDATE' then old.nome end) and new.nome ~ '[✓✔☑✅🗸🗹]' then raise exception 'O nome não pode ter o sinal de verificado.' using errcode = 'P0001'; end if;
+  return new;
+end $$;
+create trigger t_nome_sem_selo before insert or update of nome on public.perfis for each row execute function privado.nome_sem_selo();
+
+create function public.meus_cargos() returns jsonb language sql stable security invoker set search_path to '' as $$ select privado.meus_cargos() $$;
+create function public.mostrar_cargo(cargo_ text, mostrar_ boolean) returns void language sql security invoker set search_path to '' as $$ select privado.mostrar_cargo(cargo_, mostrar_) $$;
+create function public.quem_tem_cargo() returns jsonb language sql stable security invoker set search_path to '' as $$ select privado.quem_tem_cargo() $$;
+revoke all on function privado.nome_sem_selo(), privado.meus_cargos(), privado.mostrar_cargo(text,boolean), privado.quem_tem_cargo(), public.meus_cargos(), public.mostrar_cargo(text,boolean), public.quem_tem_cargo() from public, anon, authenticated;
+grant execute on function privado.meus_cargos(), privado.mostrar_cargo(text,boolean), privado.quem_tem_cargo(), public.meus_cargos(), public.mostrar_cargo(text,boolean), public.quem_tem_cargo() to authenticated;
+
 create function public.ver_loja() returns jsonb language sql stable security invoker set search_path to '' as $$ select privado.ver_loja() $$;
 create function public.comprar(item_ text, preco_ integer) returns jsonb language sql security invoker set search_path to '' as $$ select privado.comprar(item_, preco_) $$;
 create function public.usar_item(tipo_ text, item_ text) returns jsonb language sql security invoker set search_path to '' as $$ select privado.usar_item(tipo_, item_) $$;

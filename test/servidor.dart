@@ -49,6 +49,8 @@ class Servidor {
   Map<String, Object?> visual = {};
   Map<String, Map<String, Object?>> visuais = {};
   int total = 2074;
+  Set<String> verificados = {};
+  List<Map<String, dynamic>> cargos = [{'cargo': 'fundador', 'mostra': true}, {'cargo': 'verificado', 'mostra': true}];
   static Map<String, dynamic> msg(String id, String texto, {bool minha = false, int min = 5, Map<String, dynamic>? jogo}) => {'id': id, 'minha': minha, 'texto': texto, 'em': DateTime.now().toUtc().subtract(Duration(minutes: min)).toIso8601String(), 'tem_jogo': jogo != null, 'jogo': jogo};
 
   /// As plumas. [doacao] nula = recusada.
@@ -75,7 +77,7 @@ class Servidor {
   static const nia = '22222222-2222-2222-2222-222222222222';
   static const zed = '33333333-3333-3333-3333-333333333333';
   static const pessoas = [
-    {'id': nia, 'usuario': 'nia', 'nome': 'Nia Lopes', 'bio': 'Jogos de plataforma e pixel art.', 'avatar': null, 'numero': 27730514, 'cargos': ['adm', 'criador', 'testador'], 'criado_em': '2026-11-30T10:00:00Z', 'redes': {'youtube': 'NiaFazJogos', 'tiktok': 'nia.jogos', 'instagram': 'nia.pixel', 'twitch': 'nia', 'x': 'nia', 'github': 'nia'}},
+    {'id': nia, 'usuario': 'nia', 'nome': 'Nia Lopes', 'bio': 'Jogos de plataforma e pixel art.', 'avatar': null, 'numero': 27730514, 'cargos': ['adm', 'criador', 'testador', 'verificado'], 'criado_em': '2026-11-30T10:00:00Z', 'redes': {'youtube': 'NiaFazJogos', 'tiktok': 'nia.jogos', 'instagram': 'nia.pixel', 'twitch': 'nia', 'x': 'nia', 'github': 'nia'}},
     {'id': zed, 'usuario': 'zed', 'nome': null, 'bio': null, 'avatar': null},
     {'id': eu, 'usuario': 'kyan', 'nome': 'Kyan', 'bio': 'Faço jogos de aventura.', 'avatar': null, 'redes': {'youtube': 'kyan', 'tiktok': 'kyan.dev', 'mau': 'x'}, 'numero': 48172093, 'criado_em': '2026-11-22T10:00:00Z'},
   ];
@@ -176,7 +178,9 @@ class Servidor {
     }
     if (caminho == '/rest/v1/rpc/itens_da_equipe') return (200, jsonEncode(loja));
     if (caminho == '/rest/v1/rpc/dar_item') return (200, '4');
-    if (caminho.startsWith('/rest/v1/perfis?') && caminho.endsWith('select=usuario,visual')) return (200, jsonEncode([for (final e in visuais.entries) {'usuario': e.key, 'visual': e.value}]));
+    if (caminho.startsWith('/rest/v1/perfis?') && caminho.endsWith('select=usuario,visual,cargos')) return (200, jsonEncode([for (final e in visuais.entries) {'usuario': e.key, 'visual': e.value, 'cargos': verificados.contains(e.key) ? ['verificado'] : const <String>[]}]));
+    if (caminho == '/rest/v1/rpc/quem_tem_cargo') return (200, jsonEncode([for (final p in pessoas) if (p['cargos'] != null) p]));
+    if (caminho == '/rest/v1/rpc/meus_cargos') return (200, jsonEncode(cargos));
     if (caminho == '/rest/v1/rpc/agir') return (200, '"feito"');
     if (caminho == '/rest/v1/rpc/midia_por_apagar') return (200, jsonEncode(porApagar));
     if (caminho == '/rest/v1/rpc/com_gente') return (200, jsonEncode([for (final e in agora.entries) {'id': e.key, 'n': e.value}]));
@@ -210,7 +214,6 @@ class Servidor {
                 (q['id'] == null || q['id']!.contains(j['id'] as String)) &&
                 (q['titulo'] == null || (j['titulo'] as String).toLowerCase().contains(q['titulo']!.replaceAll(RegExp('ilike.|[*]'), '').toLowerCase()))) j
         ],
-      'perfis' when q['cargos'] != null => [for (final p in pessoas) if (p['cargos'] != null) p],
       'perfis' when q['usuario']?.startsWith('eq.') ?? false => [for (final p in pessoas) if ('eq.${p['usuario']}' == q['usuario']) {...p, 'visual': visuais[p['usuario']] ?? const <String, Object?>{}}],
       'perfis' when q['id']?.startsWith('eq.') ?? false => [for (final p in pessoas) if ('eq.${p['id']}' == q['id']) p],
       'perfis' => pessoas,

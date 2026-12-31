@@ -406,9 +406,11 @@ class _CorpoState extends State<_Corpo> {
         quadrado(const Pluma(tamanho: 26), tr('Doar'), () => doar(context, pessoaId: id, usuario: widget.usuario)),
       ],
     ]);
+    final cargos = EtiquetasCargos.de(p);
     final identidade = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Flexible(child: _visual.nome == null ? Text(nome.isEmpty ? '@${widget.usuario}' : nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(largo ? 34 : 26)) : NomeDe(widget.usuario, texto: nome.isEmpty ? null : nome, linhas: 2, mexe: true, efeito: _visual.nome, estilo: titulo(largo ? 34 : 26))),
+        if (cargos.contains('verificado') && widget.usuario != contaVeyra) const Padding(padding: EdgeInsets.only(left: 8), child: Selo()),
         if (widget.usuario == contaVeyra) Padding(padding: const EdgeInsets.only(left: 8), child: Tooltip(message: tr('Conta oficial'), child: Icone(Ic.selo, tamanho: 22, cor: Cores.menta))),
       ]),
       Wrap(spacing: 9, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -417,9 +419,8 @@ class _CorpoState extends State<_Corpo> {
       ]),
     ]);
     final desenhos = Desenhos.i.lista.length;
-    final cargos = EtiquetasCargos.de(p);
     final apresentacao = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (cargos.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 14), child: EtiquetasCargos(cargos)),
+      if (cargos.any((x) => x != 'verificado')) Padding(padding: const EdgeInsets.only(bottom: 14), child: EtiquetasCargos(cargos)),
       if (bio.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(bio, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, height: 1.45))),
       if (asRedes.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 14), child: _redes(asRedes)),
       numeros,

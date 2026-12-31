@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'icones.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'tema.dart';
@@ -11,19 +12,23 @@ import 'tema.dart';
 
 // ------------------------------------------------------------------ o que cada pessoa usa
 class Visual {
-  const Visual({this.moldura, this.tema, this.efeito, this.nome});
+  const Visual({this.moldura, this.tema, this.efeito, this.nome, this.selo = false});
   Visual.de(Object? j)
       : moldura = j is Map ? j['moldura'] : null,
         tema = j is Map ? j['tema'] : null,
         efeito = j is Map ? j['efeito'] : null,
-        nome = j is Map ? j['nome'] : null;
+        nome = j is Map ? j['nome'] : null,
+        selo = j is Map && j['selo'] == true;
 
   /// O id de um da casa, ou a receita (um mapa com `id`).
   final Object? moldura, tema, efeito, nome;
+
+  /// Verificado pela Veyra (e quis mostrar).
+  final bool selo;
   static const tipos = ['moldura', 'tema', 'efeito', 'nome'];
   static const nenhum = Visual();
   static String? id(Object? x) => x is String ? x : (x is Map ? x['id'] as String? : null);
-  Visual com(String tipo, Object? x) => Visual(moldura: tipo == 'moldura' ? x : moldura, tema: tipo == 'tema' ? x : tema, efeito: tipo == 'efeito' ? x : efeito, nome: tipo == 'nome' ? x : nome);
+  Visual com(String tipo, Object? x) => Visual(moldura: tipo == 'moldura' ? x : moldura, tema: tipo == 'tema' ? x : tema, efeito: tipo == 'efeito' ? x : efeito, nome: tipo == 'nome' ? x : nome, selo: selo);
   Object? operator [](String tipo) => switch (tipo) { 'moldura' => moldura, 'tema' => tema, 'nome' => nome, _ => efeito };
 }
 
@@ -59,7 +64,7 @@ class Visuais extends ChangeNotifier {
       for (final u in l) {
         _de[u] = (Visual.de(r[u]), agora);
       }
-      if (l.any((u) => _de[u]!.$1.moldura != null || _de[u]!.$1.nome != null)) notifyListeners();
+      if (l.any((u) => _de[u]!.$1.moldura != null || _de[u]!.$1.nome != null || _de[u]!.$1.selo)) notifyListeners();
     } on ErroNuvem {
       _parado = DateTime.now();
     }
@@ -67,7 +72,8 @@ class Visuais extends ChangeNotifier {
   }
 
   void mudou(String usuario, Visual v) {
-    _de[usuario] = (v, DateTime.now());
+    final selo = v.selo || (_de[usuario]?.$1.selo ?? false);
+    _de[usuario] = (Visual(moldura: v.moldura, tema: v.tema, efeito: v.efeito, nome: v.nome, selo: selo), DateTime.now());
     notifyListeners();
   }
 
@@ -827,11 +833,16 @@ class NomeDe extends StatelessWidget {
   /// Um efeito para experimentar.
   final Object? efeito;
 
+  static Widget _comSelo(Widget nome, bool selo, double tamanho) => !selo ? nome : Row(mainAxisSize: MainAxisSize.min, children: [Flexible(child: nome), const SizedBox(width: 5), Icone(Ic.selo, tamanho: tamanho * 1.12, cor: Cores.menta)]);
+
   @override
   Widget build(BuildContext context) {
     final t = texto ?? '@$usuario';
     if (efeito != null) return _com(NomeEnfeitado.de(efeito), t);
-    return ListenableBuilder(listenable: Visuais.i, builder: (_, __) => _com(NomeEnfeitado.de(Visuais.i.de(usuario)?.nome), t));
+    return ListenableBuilder(listenable: Visuais.i, builder: (_, __) {
+      final v = Visuais.i.de(usuario);
+      return _comSelo(_com(NomeEnfeitado.de(v?.nome), t), v?.selo ?? false, estilo.fontSize ?? 15);
+    });
   }
 
   Widget _com(NomeEnfeitado? n, String t) => n == null ? Text(t, maxLines: linhas, overflow: TextOverflow.ellipsis, style: estilo) : _NomeVivo(n, t, estilo, linhas, mexe);
