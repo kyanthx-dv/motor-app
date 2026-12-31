@@ -891,7 +891,7 @@ void main() {
       await passar(t);
       final x = s.pedidos.singleWhere((x) => x.$2.endsWith('rpc/criar_item')).$3! as Map;
       expect((x['nome_'], x['limite_'], x['a_venda_'], (x['dados_'] as Map)['forma']), ('Neve de janeiro', 50, true, 'floco'));
-      expect(x['id_'], matches(RegExp(r'^x_[a-z]{12}\$')));
+      expect(x['id_'], matches(RegExp(r'^x_[a-z]{12}$')));
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
     });

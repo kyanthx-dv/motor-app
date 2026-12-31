@@ -214,7 +214,7 @@ class _NinhoState extends State<Ninho> {
         decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)),
         foregroundDecoration: usa ? BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(width: 2, color: Cores.menta)) : null,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          DesenhoItem(i, outros: _l!),
+          SizedBox(width: double.infinity, child: DesenhoItem(i, outros: _l!)),
           Padding(
             padding: const EdgeInsets.fromLTRB(5, 9, 5, 0),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -223,11 +223,10 @@ class _NinhoState extends State<Ninho> {
               if (i.meu)
                 Text(usa ? tr('Em uso') : tr('É seu'), style: TextStyle(fontWeight: FontWeight.w700, color: Cores.menta))
               else
-                Row(children: [
+                Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   const Pluma(tamanho: 19),
-                  const SizedBox(width: 6),
                   Text(pontosBonitos(i.preco), style: TextStyle(fontWeight: FontWeight.w800, color: ouro)),
-                  if (i.preco < i.cheio) Padding(padding: const EdgeInsets.only(left: 7), child: Text(pontosBonitos(i.cheio), style: TextStyle(fontSize: 13.5, decoration: TextDecoration.lineThrough, color: Cores.texto2))),
+                  if (i.preco < i.cheio) Text(pontosBonitos(i.cheio), style: TextStyle(fontSize: 13.5, decoration: TextDecoration.lineThrough, color: Cores.texto2)),
                 ]),
               if (!i.meu && i.prazo != null) Text(i.prazo!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Cores.erro)),
             ]),

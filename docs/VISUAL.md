@@ -141,3 +141,11 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - A conta Veyra não conversa: manda avisos (`oficial.dart`), que aparecem uma vez, com a app à vista e nunca durante um jogo. A moderação escreve em recados que não se respondem, só se contestam uma vez.
 - O que a equipe remove sai logo das listas (`Posts.tirar`) e o arquivo sai da nuvem (`Nuvem.apagarRemovidos`).
 - `bemvindo.dart`: três passos, só para quem nunca aceitou nenhuma versão das regras.
+
+## 0.12: Ninho (loja de enfeites)
+
+- `visual.dart` desenha tudo: molduras, temas e efeitos. Um da casa é um id (`m_lua`); um feito no painel é uma receita (`forma`, `cores`, `quantos`…) que vai em `perfis.visual`, por isso não precisa de versão nova da app.
+- `Foto` põe a moldura sozinha, em qualquer lugar (`Visuais` junta os pedidos do mesmo quadro). Até 28 pontos é só um anel; abaixo de 72 fica parada. Para mostrar sem moldura: `semMoldura`.
+- Efeito: `cai`, `sobe`, `fundo` (cena que toma o lugar do fundo) ou `asas`; `segundos` 0 = sempre, senão toca ao abrir e dá lugar ao tema. Com menos animações, tudo fica parado.
+- `ninho.dart`: loja e item. `cuidar_ninho.dart`: o Fundador cria, vende, limita e dá. O preço, o que falta de um pack e o que resta vêm do servidor (`servidor/0.12.0.sql`).
+- Item novo da casa: uma linha em `privado.loja`, o desenho em `visual.dart` e o nome em `nomesDosItens`.
