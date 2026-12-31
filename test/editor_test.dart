@@ -79,15 +79,15 @@ void main() {
         final erros = <String>[];
         m.aoFalhar = erros.add;
         expect(m.telaH > m.telaW, v, reason: id);
-        final antes = m.quadro.n;
+        int joysticks() => (m.estado['interface'] as List? ?? const []).where((x) => (x as Map)['tipo'] == 'joystick').length;
+        final antes = m.quadro.n, tinha = joysticks();
         const tipos = ['jogador', 'inimigo', 'chao', 'coletavel', 'texto', 'luz', 'sensor', 'circulo', 'vazio'];
         for (final (i, x) in tipos.indexed) {
           m.juntar(x, Offset(60.0 + i * 30, 120));
         }
         expect(erros, isEmpty);
         expect(m.quadro.n, antes + tipos.length);
-        final ui = [for (final x in m.estado['interface'] as List) (x as Map)['tipo']];
-        expect(ui.where((x) => x == 'joystick'), hasLength(1), reason: '$id: um so joystick');
+        expect(joysticks(), tinha == 0 ? 1 : tinha, reason: id); // o Guarda-Noturno tem dois: andar e lanterna
         final d = Directory('${pasta.path}/saida');
         m.exportar(d);
         expect(lerJogo(d.path).arquivos.keys, contains('cena.json'));

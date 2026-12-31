@@ -36,10 +36,12 @@ Future<void> abrirEditor(BuildContext c, Projeto p) async {
     await abrir<void>(c, EditorJogo(m), inteira: true);
   } finally {
     m.guardar();
-    await m.fotografar();
-    m.dispose();
     Prefs.i.forcarTema(null);
+    await m.fotografar();
     await Projetos.i.carregar();
+    // A tela ainda se desvanece por uns instantes e continua a desenhar o mapa.
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    m.dispose();
   }
 }
 
