@@ -486,6 +486,8 @@ void main() {
       await t.tap(find.text('Guardar'));
       await passar(t);
       expect(find.text('O agradecimento não pode ter links.'), findsOneWidget);
+      await t.pump(const Duration(seconds: 5)); // o aviso sai da frente
+      await passar(t);
       await t.enterText(find.byType(TextField), 'Muito obrigado!');
       await t.ensureVisible(find.text('Corações'));
       await t.tap(find.text('Corações'));
