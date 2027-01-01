@@ -3,7 +3,10 @@ build/
 .flutter-plugins*
 .packages
 pubspec.lock
-android/
-assets/web/
+/android/
+/windows/
+/fotos/
 *.iml
 .idea/
+/nucleo/
+/motor/

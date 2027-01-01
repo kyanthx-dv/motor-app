@@ -1,43 +1,247 @@
-name: APK
+name: App
 on:
   push: { branches: [main] }
   pull_request:
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
+env:
+  # O motor que vai dentro da app. Muda aqui quando houver um novo.
+  MOTOR_RUNTIME_REF: ca50ed0aa05b4dcc0b8427979bbdeaba245fee2d
+  # O nucleo do editor do celular. Ao mudar, corra tambem ferramentas/nucleo.sh, que traz as partes em Dart.
+  MOTOR_EDITOR_REF: ee38d625ad9222da163abd8f35a29c1e5145aa78
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  apk:
+  nucleo:
+    # O nucleo do editor, em Rust: para os testes (Linux) e para o APK. Guardado por versao.
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Segredos (so diz se existem e se o de leitura e valido)
+        env: { LEITURA: "${{ secrets.MOTOR_RUNTIME_TOKEN }}", ASSINATURA: "${{ secrets.VEYRA_ASSINATURA }}" }
+        run: |
+          echo "SEGREDO assinatura: $([ -n "$ASSINATURA" ] && echo existe || echo falta)"
+          if [ -z "$LEITURA" ]; then echo "SEGREDO leitura: falta"; exit 0; fi
+          for r in veyra-runtime veyra-editor; do
+            echo "SEGREDO leitura $r: $(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $LEITURA" "https://api.github.com/repos/kyanthx-dv/$r/contents/README.md")"
+          done
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: guardado
+        with: { path: nucleo, key: "nucleo-${{ env.MOTOR_EDITOR_REF }}-${{ env.MOTOR_RUNTIME_REF }}-${{ hashFiles('ferramentas/nucleo_compilar.sh') }}" }
+      - uses: actions/checkout@v4
+        if: steps.guardado.outputs.cache-hit != 'true'
+        with:
+          repository: kyanthx-dv/veyra-editor
+          ref: ${{ env.MOTOR_EDITOR_REF }}
+          token: ${{ secrets.MOTOR_RUNTIME_TOKEN || github.token }}
+          path: motor-editor
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: steps.guardado.outputs.cache-hit != 'true'
+        with:
+          repository: kyanthx-dv/veyra-runtime
+          ref: ${{ env.MOTOR_RUNTIME_REF }}
+          token: ${{ secrets.MOTOR_RUNTIME_TOKEN || github.token }}
+          path: motor-editor/motor-runtime
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.guardado.outputs.cache-hit != 'true'
+      - if: steps.guardado.outputs.cache-hit != 'true'
+        run: ferramentas/nucleo_compilar.sh motor-editor nucleo
+      - uses: actions/upload-artifact@v4
+        with: { name: nucleo, path: nucleo, retention-days: 1 }
+
+  testes:
+    needs: nucleo
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    env: { EDITOR_NUCLEO: "${{ github.workspace }}/nucleo/linux/libeditor_ffi.so" }
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: nucleo, path: nucleo }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: |
+          mkdir -p "$RUNNER_TEMP/jogos" && export JOGOS="$RUNNER_TEMP/jogos"
+          flutter test test/desenho_nucleo_test.dart test/pacote_test.dart test/lingua_test.dart test/app_test.dart test/desenho_test.dart test/jogos_test.dart test/editor_test.dart
+          # Os jogos feitos no editor, para os abrir no motor fora daqui.
+          for f in "$JOGOS"/*.motor; do echo "JOGO $(basename "$f" .motor) $(base64 -w0 "$f")"; done
+      - name: Fotos das telas
+        if: ${{ !cancelled() }}
+        # As linhas IMG deixam ver as fotos pelo registro, sem baixar o artefato (como no motor-editor).
+        run: |
+          mkdir -p fotos && FOTOS="$PWD/fotos" flutter test test/fotos_test.dart
+          for f in fotos/*.png; do echo "IMG $(basename "$f" .png) $(base64 -w0 "$f")"; done
+      - uses: actions/upload-artifact@v4
+        with: { name: telas-da-app, path: fotos, retention-days: 14 }
+
+  motor-android:
+    # O player e o SDL para Android. So muda com o motor: fica guardado por versao.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache@v4
+        id: guardado
+        with: { path: motor, key: "motor-android-${{ env.MOTOR_RUNTIME_REF }}" }
       - uses: actions/checkout@v4
-        with: { repository: kyanthx-dv/motor, path: motor-src }
+        if: steps.guardado.outputs.cache-hit != 'true'
+        with:
+          repository: kyanthx-dv/veyra-runtime
+          ref: ${{ env.MOTOR_RUNTIME_REF }}
+          token: ${{ secrets.MOTOR_RUNTIME_TOKEN || github.token }}
+          path: motor-runtime
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.guardado.outputs.cache-hit != 'true'
+      - uses: actions/setup-java@v4
+        if: steps.guardado.outputs.cache-hit != 'true'
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.guardado.outputs.cache-hit != 'true'
+        with: { gradle-version: "8.9" }
+      - if: steps.guardado.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          ABIS="arm64-v8a armeabi-v7a x86_64" motor-runtime/examples/player_nativo/android/base.sh "$RUNNER_TEMP/base.apk"
+          O=motor-runtime/examples/player_nativo/target/apk-base/android/app/src/main
+          mkdir -p motor/java && cp -r "$O/jniLibs" motor/ && cp -r "$O/java/org" motor/java/
+          # Um jogo de verdade, para o emulador.
+          cp -r motor-runtime/examples/player_nativo/jogos/chuva-de-estrelas motor/jogo
+      - uses: actions/upload-artifact@v4
+        with: { name: motor-android, path: motor, retention-days: 1 }
+
+  android:
+    needs: [motor-android, nucleo]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: motor-android, path: motor }
+      - uses: actions/download-artifact@v4
+        with: { name: nucleo, path: nucleo }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
       - uses: subosito/flutter-action@v2
         with: { channel: stable, cache: true }
-      - name: Motor para assets/web
-        run: tool/copiar_motor.sh motor-src && tool/gerar_assets.sh
-      - name: Gerar projeto Android (so a pasta android/)
+      - name: Gerar a pasta android/
         run: |
-          flutter create --platforms=android --org com.kyanthx --project-name motor_app ../gerado
-          rm -rf android && cp -r ../gerado/android android
-          M=android/app/src/main/AndroidManifest.xml
-          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application android:usesCleartextTraffic="true"#' "$M"
-          sed -i 's#android:label="[^"]*"#android:label="Blocky"#' "$M"
-      - name: Desligar lint vital (o lint do Android quebra ao ler o plugin da WebView; nao afeta o APK)
+          cp -r nucleo/jniLibs/. motor/jniLibs/
+          rm -rf motor/jniLibs/x86_64
+          bash plataforma/android/preparar.sh motor
+      - name: Desligar o lintVital (quebra sozinho ao ler os plugins; nao muda o APK)
         run: |
           mkdir -p ~/.gradle/init.d
           printf "allprojects { tasks.configureEach { t -> if (t.name.startsWith('lintVital')) t.enabled = false } }\n" > ~/.gradle/init.d/sem-lint.gradle
       - run: flutter pub get
-      - run: flutter analyze --no-fatal-infos
-      - run: flutter build apk --release
-      - uses: actions/upload-artifact@v4
-        with: { name: motor-app-apk, path: build/app/outputs/flutter-apk/app-release.apk }
-      - name: Publicar APK na Release "ultimo" (link fixo para baixar no celular)
-        if: github.event_name != 'pull_request'
-        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: flutter build apk --release --target-platform android-arm64,android-arm
+      - name: Assinar com a assinatura da Veyra
+        # O segredo VEYRA_ASSINATURA e o texto de um arquivo .pem do editor (chave e certificado). Sem ele fica a de teste,
+        # que muda a cada pacote e obriga a desinstalar a versao anterior.
+        env: { ASSINATURA: "${{ secrets.VEYRA_ASSINATURA }}" }
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk motor-app.apk
-          gh release delete ultimo --yes --cleanup-tag || true
-          gh release create ultimo motor-app.apk --prerelease --title "APK mais recente" --notes "Gerado automaticamente a cada push na main. Baixe motor-app.apk e instale (permita instalar de fonte desconhecida)."
+          set -euo pipefail
+          if [ -z "$ASSINATURA" ]; then echo "::warning::Sem VEYRA_ASSINATURA: este APK nao atualiza por cima do anterior."; exit 0; fi
+          umask 077; D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
+          printf '%s\n' "$ASSINATURA" | tr -d '\r' > "$D/a.pem"
+          openssl pkcs8 -topk8 -nocrypt -in "$D/a.pem" -outform DER -out "$D/a.pk8"
+          openssl x509 -in "$D/a.pem" -out "$D/a.crt"
+          S=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "$S/apksigner" sign --key "$D/a.pk8" --cert "$D/a.crt" build/app/outputs/flutter-apk/app-release.apk
+          "$S/apksigner" verify build/app/outputs/flutter-apk/app-release.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: veyra-android, path: build/app/outputs/flutter-apk/app-release.apk }
+
+  emulador:
+    # Pesado: so corre com a etiqueta `emulador` no PR, quando muda a ligacao entre a app e o motor.
+    if: contains(github.event.pull_request.labels.*.name, 'emulador')
+    needs: [motor-android, nucleo]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: motor-android, path: motor }
+      - uses: actions/download-artifact@v4
+        with: { name: nucleo, path: nucleo }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: |
+          set -euo pipefail
+          cp -r nucleo/jniLibs/. motor/jniLibs/
+          rm -rf motor/jniLibs/arm*
+          bash plataforma/android/preparar.sh motor
+          mkdir -p ~/.gradle/init.d
+          printf "allprojects { tasks.configureEach { t -> if (t.name.startsWith('lintVital')) t.enabled = false } }\n" > ~/.gradle/init.d/sem-lint.gradle
+          flutter pub get
+          flutter build apk --release --target-platform android-x64
+          dart run ferramentas/empacotar.dart motor/jogo jogo.motor
+      - run: bash plataforma/android/emulador.sh build/app/outputs/flutter-apk/app-release.apk jogo.motor
+
+  motor-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/cache@v4
+        id: guardado
+        with: { path: saida, key: "motor-windows-2-${{ env.MOTOR_RUNTIME_REF }}" }
+      - uses: actions/checkout@v4
+        if: steps.guardado.outputs.cache-hit != 'true'
+        with:
+          repository: kyanthx-dv/veyra-runtime
+          ref: ${{ env.MOTOR_RUNTIME_REF }}
+          token: ${{ secrets.MOTOR_RUNTIME_TOKEN || github.token }}
+          path: motor-runtime
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.guardado.outputs.cache-hit != 'true'
+      - if: steps.guardado.outputs.cache-hit != 'true'
+        shell: bash
+        env: { CMAKE_POLICY_VERSION_MINIMUM: "3.5" }
+        run: |
+          set -euo pipefail
+          cargo build --locked --release --manifest-path motor-runtime/examples/player_nativo/Cargo.toml --features bundled --bin player
+          mkdir -p saida
+          cp motor-runtime/examples/player_nativo/target/release/player.exe saida/
+          saida/player.exe --empacotar motor-runtime/examples/player_nativo/jogos/chuva-de-estrelas saida/j.motor
+          saida/player.exe --conferir saida/j.motor | grep -q '"ok":true'
+      - uses: actions/upload-artifact@v4
+        with: { name: motor-windows, path: saida, retention-days: 1 }
+
+  windows:
+    needs: motor-windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: motor-windows, path: motor }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - name: Gerar a pasta windows/ (nome, icone e janela)
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter create --platforms=windows --org com.kyanthx --project-name veyra "$RUNNER_TEMP/veyra"
+          cp -r "$RUNNER_TEMP/veyra/windows" windows
+          cp plataforma/windows/app_icon.ico windows/runner/resources/app_icon.ico
+          sed -i 's/window.Create(L"veyra"/window.Create(L"Veyra"/; s/Size size(1280, 720)/Size size(1280, 800)/' windows/runner/main.cpp
+          grep -q 'L"Veyra"' windows/runner/main.cpp
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - name: O motor ao lado da app
+        shell: bash
+        run: |
+          mkdir -p build/windows/x64/runner/Release/motor
+          cp motor/player.exe build/windows/x64/runner/Release/motor/player.exe
+      - name: O jogo dentro da app nao pisca
+        shell: pwsh
+        env: { SDL_AUDIODRIVER: dummy }
+        run: plataforma/windows/provar_jogo.ps1 "$PWD\build\windows\x64\runner\Release" "$PWD\motor\j.motor"
+      - uses: actions/upload-artifact@v4
+        with: { name: veyra-windows, path: build/windows/x64/runner/Release }
