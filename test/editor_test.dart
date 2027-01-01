@@ -581,6 +581,8 @@ void main() {
     await passar(t, 5);
     expect(ModeloUi.textoDe(ui().single.cast())!['texto'], 'Pular');
     // O que faz ao tocar.
+    await t.ensureVisible(find.text('Só o que os blocos mandarem'));
+    await passar(t, 2);
     await t.tap(find.text('Só o que os blocos mandarem'));
     await passar(t, 5);
     await t.tap(find.text('Pausar o jogo'));

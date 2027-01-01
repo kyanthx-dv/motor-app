@@ -541,10 +541,10 @@ class _EditorTelaState extends State<EditorTela> {
                     size: Size.infinite,
                     painter: _Fundo(m, _vista, tela, _vista.zoom, _vista.pan),
                     foregroundPainter: _Marca(e == null ? null : _moldura(_naTela(e.caixa))),
-                    child: CustomPaint(
+                    child: ClipRect(clipper: _SoATela(_vista.tela(Offset.zero) & tela * _vista.zoom), child: CustomPaint(
                       size: Size.infinite,
-                      painter: PintorUi(vp: _vista, origem: Offset.zero, tela: tela, itens: _itens, fundo: u.atual == null ? const [] : _dispor(u.elementosDe(null)), vars: u.vars, imagens: m.imagens, nome: u.atual ?? tr('Sempre na tela'), linhas: _linhas),
-                    ),
+                      painter: PintorUi(vp: _vista, origem: Offset.zero, tela: tela, itens: _itens, fundo: u.atual == null ? const [] : _dispor(u.elementosDe(null)), vars: u.vars, imagens: m.imagens, nome: '', linhas: _linhas),
+                    )),
                   ),
                 ),
               ),
@@ -618,6 +618,18 @@ class _EditorTelaState extends State<EditorTela> {
           ),
         ),
       );
+}
+
+/// So se desenha dentro da moldura da tela: o que fica fora tambem nao se ve no jogo.
+class _SoATela extends CustomClipper<Rect> {
+  const _SoATela(this.r);
+  final Rect r;
+
+  @override
+  Rect getClip(Size size) => r.inflate(1);
+
+  @override
+  bool shouldReclip(_SoATela o) => o.r != r;
 }
 
 /// O jogo por tras, apagado, para se saber o que a interface tapa.

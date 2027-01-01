@@ -217,6 +217,7 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
 
   /// Com varios escolhidos, um dedo no vazio faz um laco.
   Rect? _laco;
+  Offset _pousou = Offset.zero;
 
   /// Segurar um objeto comeca a escolher varios.
   void _segurar(LongPressStartDetails d) {
@@ -250,8 +251,9 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
     _gesto = _Gesto.mapa;
     if (m.varios.isNotEmpty) {
       if (d.pointerCount > 1) return;
-      _inicio = _vista.mundo(d.localFocalPoint);
-      final emCima = m.varios.any((id) => m.caixa(id) != null && _noEcra(m.caixa(id)!).inflate(10).contains(d.localFocalPoint));
+      // Conta onde o dedo pousou: quando o gesto comeca, ja saiu de cima de um objeto pequeno.
+      _inicio = _vista.mundo(_pousou);
+      final emCima = m.varios.any((id) => m.caixa(id) != null && _noEcra(m.caixa(id)!).inflate(12).contains(_pousou));
       _gesto = emCima ? _Gesto.varios : _Gesto.laco;
       if (emCima) m.comecarVarios();
       return;
@@ -400,7 +402,9 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
           Positioned.fill(
             child: Semantics(
               label: tr('Mapa do jogo'),
-              child: GestureDetector(
+              child: Listener(
+                onPointerDown: (e) => _pousou = e.localPosition,
+                child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTapUp: (d) => _tocarMapa(d.localPosition),
                 onLongPressStart: _segurar,
@@ -408,6 +412,7 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
                 onScaleUpdate: _andar,
                 onScaleEnd: _acabar,
                 child: ClipRect(child: CustomPaint(size: Size.infinite, painter: m.pintor(_vista), foregroundPainter: m.varios.isNotEmpty ? _MarcaVarios([for (final id in m.varios) if (m.caixa(id) case final c?) _noEcra(c)], _laco == null ? null : _noEcra(_laco!)) : _Marca(r, r == null ? _bordas : null, _gesto == _Gesto.borda ? m.mapa : null))),
+                ),
               ),
             ),
           ),
