@@ -259,11 +259,10 @@ class Vazio extends StatelessWidget {
   final VoidCallback? aoTocar;
   final bool triste;
 
-  static const _cinza = ColorFilter.matrix([0.21, 0.72, 0.07, 0, 0, 0.21, 0.72, 0.07, 0, 0, 0.21, 0.72, 0.07, 0, 0, 0, 0, 0, 0.8, 0]);
-
   @override
   Widget build(BuildContext context) {
-    final passaro = Image.asset('assets/voo.png', width: 132, excludeFromSemantics: true);
+    // So a silhueta, pequena: quem fala e o texto. O Vey a cores fica para a abertura e o login.
+    final passaro = Image.asset('assets/voo.png', width: 54, color: Color.lerp(Cores.linha, Cores.texto2, 0.4), excludeFromSemantics: true);
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
@@ -271,11 +270,11 @@ class Vazio extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 340),
           child: Entra(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              triste ? ColorFiltered(colorFilter: _cinza, child: passaro) : passaro,
-              const SizedBox(height: 18),
-              Text(titulo_, textAlign: TextAlign.center, style: titulo(21)),
+              passaro,
+              const SizedBox(height: 12),
+              Text(titulo_, textAlign: TextAlign.center, style: titulo(18)),
               const SizedBox(height: 6),
-              Text(texto, textAlign: TextAlign.center, style: apagado.copyWith(fontSize: 15.5, height: 1.4)),
+              Text(texto, textAlign: TextAlign.center, style: apagado.copyWith(fontSize: 15, height: 1.4)),
               if (acao != null) ...[const SizedBox(height: 20), Botao(acao!, aoTocar: aoTocar, principal: !triste)],
             ]),
           ),

@@ -235,6 +235,9 @@ void main() {
           ]);
         });
       await foto(t, 'ed_blocos', EditorBlocos(r));
+      r.mudar(() => r.raizes.add(novoSolto([novoBloco('esperar'), novoBloco('tremer')], const Offset(0, 700))));
+      await foto(t, 'ed_mesa', EditorBlocos(r), tocar: 'Ver tudo');
+      await foto(t, 'ed_sons', OpcoesDoEditor(m, r: r));
       await foto(t, 'ed_blocos_valor', EditorBlocos(r), tocar: 'Procurar um bloco');
       await foto(t, 'ed_momentos', EditorBlocos(r), tocar: 'Momentos');
       await foto(t, 'ed_opcoes', OpcoesDoEditor(m, r: r));
@@ -316,6 +319,7 @@ void main() {
     await foto(t, 'ninho_nomes', const Ninho(), tocar: 'Nomes');
     await foto(t, 'ninho_letras', const Ninho(), tocar: 'Letras');
     await foto(t, 'ninho_item', ItemTela(itens[7], outros: itens, uso: Visual.nenhum));
+    await foto(t, 'ninho_pagar', ItemTela(itens[7], outros: itens, uso: Visual.nenhum), tocar: 'Comprar por ${pontosBonitos(itens[7].preco)}');
     await foto(t, 'ninho_efeito', ItemTela(itens.firstWhere((x) => x.id == 'e_aurora'), outros: itens, uso: const Visual(moldura: 'm_plumas')));
     await foto(t, 'privacidade_cargos', const Config(parte: 2));
     await foto(t, 'cuidar_ninho', const CuidarNinho());

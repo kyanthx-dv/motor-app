@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show Offset;
 
 import 'package:flutter/foundation.dart';
 
@@ -56,6 +57,16 @@ int quantos(Bloco b) {
   return n;
 }
 
+/// Blocos largados na mesa, sem um "Quando": guardam-se num "Quando" adormecido com esta marca, e o jogo nao os ve.
+/// E o mesmo ficheiro do PC, que os mostra como um momento a dormir.
+bool solto(Bloco b) => b['solto'] == true && dorme(b);
+Bloco novoSolto(List<dynamic> blocos, Offset onde) => {...novoBloco('comecar'), 'dorme': true, 'solto': true, 'corpo': blocos, 'mesa': naGrade(onde)};
+
+/// O lugar de um grupo na mesa, em `mesa: [x, y]` no proprio bloco. Nulo: ainda nao foi arrumado.
+Offset? lugarDe(Bloco b) => b['mesa'] is List && (b['mesa'] as List).length == 2 && (b['mesa'] as List).every((x) => x is num) ? Offset((b['mesa'][0] as num).toDouble(), (b['mesa'][1] as num).toDouble()) : null;
+const meiaMesa = 4000.0;
+List<int> naGrade(Offset o) => [for (final x in [o.dx, o.dy]) (x.clamp(-meiaMesa, meiaMesa) / 11).round() * 11];
+
 /// Os blocos de um objeto, ou da cena aberta (sem [id]). Um ficheiro Lua com um "Quando" por momento, igual ao do PC.
 class Roteiro extends ChangeNotifier {
   Roteiro(this.m, this.id) {
@@ -100,7 +111,10 @@ class Roteiro extends ChangeNotifier {
   }
 
   List<Bloco> get acordados => [for (final b in raizes) if (!dorme(b)) b];
-  Iterable<Bloco> de(String t) => raizes.where((b) => b['t'] == t);
+  Iterable<Bloco> de(String t) => raizes.where((b) => b['t'] == t && !solto(b));
+
+  /// O que se ve na mesa: os momentos que correm e os blocos soltos.
+  List<Bloco> get naMesa => [for (final b in raizes) if (!dorme(b) || solto(b)) b];
 
   /// Os outros objetos com estes mesmos blocos (as copias de uma moeda, por exemplo).
   List<int> get iguais => arquivo == null || daCena ? const [] : [for (final e in m.comps.entries) if (e.key != id && e.value['Script'] is Map && (e.value['Script'] as Map)['arquivo'] == 'scripts/$arquivo') e.key];
@@ -125,6 +139,8 @@ class Roteiro extends ChangeNotifier {
     if (_antes.length > 60) _antes.removeAt(0);
     _depois.clear();
     f();
+    // Um grupo solto que ficou sem blocos some.
+    raizes.removeWhere((b) => solto(b) && (b['corpo'] as List).isEmpty);
     _mudou();
   }
 
@@ -171,6 +187,9 @@ class Roteiro extends ChangeNotifier {
     escolhido = null;
     notifyListeners();
   }
+
+  /// A mesa acertou os lugares: guarda-se com a proxima gravacao, sem entrar no Desfazer.
+  void arrumado() => _sujo = _sujo || arquivo != null && _antes.isNotEmpty;
 
   void escolher(Bloco? b) {
     escolhido = identical(b, escolhido) ? null : b;

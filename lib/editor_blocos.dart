@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
 import 'blocos_folhas.dart';
@@ -33,15 +35,22 @@ Future<void> abrirBlocos(BuildContext c, Mesa m, int? id) async {
   }
 }
 
-/// O que o dedo leva: um bloco ou uma pilula, novos ou tirados da mesa.
+/// O que o dedo leva: um bloco ou uma pilula, novos ou tirados da mesa, ou um grupo inteiro.
 class _Carga {
   _Carga.bloco(Bloco this.bloco, {this.novo = false})
       : valor = null,
+        grupo = null,
         sair = null;
+  _Carga.grupo(Bloco this.grupo)
+      : bloco = null,
+        valor = null,
+        sair = null,
+        novo = false;
   _Carga.pilula(Object this.valor, {this.sair})
       : bloco = null,
+        grupo = null,
         novo = sair == null;
-  final Bloco? bloco;
+  final Bloco? bloco, grupo;
   final Object? valor;
   final VoidCallback? sair;
   final bool novo;
@@ -55,12 +64,12 @@ class EditorBlocos extends StatefulWidget {
   State<EditorBlocos> createState() => _EditorBlocosState();
 }
 
-class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver {
+class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver, TickerProviderStateMixin {
   Roteiro get r => widget.r;
   Mesa get m => r.m;
   CoresDosBlocos get cores => CoresDosBlocos.atual;
 
-  final _rolagem = ScrollController(), _tira = ScrollController();
+  final _tira = ScrollController();
   final _mesa = GlobalKey(), _gaveta = GlobalKey();
   late String _cat = r.daCena ? 'controle' : 'mover';
 
@@ -70,7 +79,7 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
   final _cai = ValueNotifier<_VaoState?>(null);
   final _acende = ValueNotifier<_EncaixeState?>(null);
   final _noLixo = ValueNotifier(false);
-  Offset _pega = Offset.zero, _dedo = Offset.zero;
+  Offset _pega = Offset.zero, _dedo = Offset.zero, _partida = Offset.zero;
   Timer? _sobe;
 
   /// O que se copiou vale entre objetos, enquanto a app esta aberta.
@@ -83,6 +92,7 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
     WidgetsBinding.instance.addObserver(this);
     r.addListener(_mudou);
     _mostrarFicha();
+    _acertar();
     _falhava = m.aoFalhar;
     m.aoFalhar = (e) {
       if (mounted) aviso(context, e);
@@ -95,7 +105,8 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
     r.removeListener(_mudou);
     m.aoFalhar = _falhava;
     _sobe?.cancel();
-    _rolagem.dispose();
+    _voa.dispose();
+    _corre.dispose();
     _tira.dispose();
     super.dispose();
   }
@@ -110,6 +121,7 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
   void _mudou() {
     if (mounted) setState(() {});
     _mostrarFicha();
+    _acertar();
   }
 
   /// A tira de cima rola ate ao momento aberto.
@@ -134,27 +146,25 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
     return b;
   }
 
-  /// Tocar num bloco da gaveta: entra depois do escolhido (ou dentro dele), ou no fim.
+  /// Tocar num bloco da gaveta: entra depois do escolhido (ou dentro dele), ou no fim do momento aberto.
   void _juntar(Bloco b) {
-    final a = r.atual;
-    if (a == null) return;
+    final a = r.atual, s = r.escolhido;
     Sons.tocar(Som.encaixar);
     r.mudar(() {
-      final s = r.escolhido, onde = s == null ? null : achar(r.raizes, s);
+      final onde = s == null ? null : achar(r.raizes, s);
       if (s != null && s['corpo'] is List) {
         final l = s['corpo'] as List;
         definicoes[s['t']]!.evento ? l.insert(0, b) : l.add(b);
       } else if (onde != null) {
         onde.$1.insert(onde.$2 + 1, b);
-      } else {
+      } else if (a != null) {
         (a['corpo'] as List).add(b);
+      } else {
+        r.raizes.add(novoSolto([b], _noMundo(_area.center(Offset.zero) - const Offset(110, 30))));
       }
       if (s != null) r.escolhido = b;
     });
-    if (r.escolhido != null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_rolagem.hasClients) _rolagem.animateTo(_rolagem.position.maxScrollExtent, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
-    });
+    if (s == null && a != null) WidgetsBinding.instance.addPostFrameCallback((_) => _verFim(a));
   }
 
   void _duplicar(Bloco b) {
@@ -163,7 +173,10 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
         final c = copiarJson(b) as Bloco, onde = achar(r.raizes, b);
         if (onde == null) return;
         onde.$1.insert(onde.$2 + 1, c);
-        if (definicoes[b['t']]!.evento) r.atual = c;
+        if (definicoes[b['t']]!.evento) {
+          c.remove('mesa');
+          r.atual = c;
+        }
         r.escolhido = c;
       });
   }
@@ -178,42 +191,90 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
   }
 
   // ------------------------------------------------------------ arrastar
-  Widget _levavel(_Carga c, Widget filho, {Widget? sombra}) => LongPressDraggable<_Carga>(
-        data: c,
-        delay: const Duration(milliseconds: 170),
-        dragAnchorStrategy: (d, x, p) => _pega = childDragAnchorStrategy(d, x, p),
-        onDragStarted: () {
-          FocusScope.of(context).unfocus();
-          _carga.value = c;
-          Sons.tocar(Som.pegar);
+  /// Da mesa, a copia que o dedo leva tem o tamanho com que la se ve.
+  Widget _levavel(_Carga c, Widget filho, {Widget? sombra}) {
+    final z = c.novo ? 1.0 : _zoom;
+    return LongPressDraggable<_Carga>(
+      data: c,
+      delay: _segurar,
+      maxSimultaneousDrags: 1,
+      dragAnchorStrategy: (d, x, p) => _pega = (x.findRenderObject()! as RenderBox).globalToLocal(p) * (c.novo ? 1 : _zoom),
+      onDragStarted: () => _pegar(c),
+      onDragUpdate: (d) => _andar(d.globalPosition),
+      onDragEnd: (_) => _largar(),
+      feedback: Transform.scale(
+        scale: z,
+        alignment: Alignment.topLeft,
+        child: Material(type: MaterialType.transparency, child: Transform.rotate(angle: -0.035, child: Opacity(opacity: 0.94, child: sombra ?? filho))),
+      ),
+      childWhenDragging: c.novo ? null : Opacity(opacity: 0.3, child: filho),
+      child: filho,
+    );
+  }
+
+  static const _segurar = Duration(milliseconds: 170);
+
+  void _pegar(_Carga c, [Offset? onde]) {
+    FocusScope.of(context).unfocus();
+    _voa.stop();
+    _corre.stop();
+    _partida = onde ?? Offset.infinite;
+    _carga.value = c;
+    Sons.tocar(Som.pegar);
+  }
+
+  /// Segurar o "Quando" (ou o nome dos blocos soltos) leva o grupo inteiro.
+  Widget _cabo(Bloco g, Widget filho) => RawGestureDetector(
+        gestures: {
+          LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+            () => LongPressGestureRecognizer(duration: _segurar),
+            (x) => x
+              ..onLongPressStart = (d) {
+                final c = _caixaDe(_chave(g).currentContext);
+                if (c == null || _carga.value != null) return;
+                _pega = d.globalPosition - c.topLeft;
+                HapticFeedback.selectionClick();
+                _pegar(_Carga.grupo(g), d.globalPosition);
+                setState(() {});
+              }
+              ..onLongPressMoveUpdate = ((d) => _andar(d.globalPosition))
+              ..onLongPressEnd = ((_) => _largar())
+              ..onLongPressCancel = () {
+                if (_carga.value?.grupo == g) _largar(nada: true);
+              },
+          ),
         },
-        onDragUpdate: (d) => _andar(d.globalPosition),
-        onDragEnd: (_) => _largar(),
-        feedback: Material(type: MaterialType.transparency, child: Transform.rotate(angle: -0.035, child: Opacity(opacity: 0.94, child: sombra ?? filho))),
-        childWhenDragging: c.novo ? null : Opacity(opacity: 0.3, child: filho),
         child: filho,
       );
 
-  Rect? _onde(GlobalKey k) {
-    final b = k.currentContext?.findRenderObject();
-    return b is RenderBox && b.hasSize ? b.localToGlobal(Offset.zero) & b.size : null;
+  /// Onde se ve no ecra, com o zoom da mesa.
+  static Rect? _caixaDe(BuildContext? c) {
+    final b = c?.findRenderObject();
+    return b is RenderBox && b.hasSize && b.attached ? Rect.fromPoints(b.localToGlobal(Offset.zero), b.localToGlobal(b.size.bottomRight(Offset.zero))) : null;
   }
+
+  Rect? _onde(GlobalKey k) => _caixaDe(k.currentContext);
 
   void _andar(Offset p) {
     _dedo = p;
+    if (!_partida.isFinite) _partida = p;
     final c = _carga.value, mesa = _onde(_mesa);
     if (c == null || mesa == null) return;
     _noLixo.value = !c.novo && (_onde(_gaveta)?.contains(p) ?? false);
     final dentro = mesa.contains(p);
-    if (c.bloco != null) {
+    final g = c.grupo;
+    if (g != null) _desvio.value = (g, _noMundo(p - _pega - mesa.topLeft) - (lugarDe(g) ?? Offset.zero));
+    if (c.bloco != null || g != null && solto(g)) {
+      bool leva(List<dynamic> l) => g == null ? contem(c.bloco!, l) : contem(g, l);
       // Conta o canto de cima do bloco, nao o dedo: e ele que se ve encostar.
       final canto = p - _pega;
       _VaoState? melhor;
-      var perto = double.infinity;
+      // Mais longe do que isto fica solto na mesa.
+      var perto = 72 * _zoom.clamp(0.55, 1.0);
       if (dentro) {
         for (final v in _vaos) {
           final x = v.caixa;
-          if (x == null || contem(c.bloco!, v.widget.lista)) continue;
+          if (x == null || leva(v.widget.lista)) continue;
           final d = (canto.dy - x.top).abs() + (canto.dx - x.left).abs() * 0.45;
           if (d < perto) {
             perto = d;
@@ -221,8 +282,9 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
           }
         }
       }
+      if (!identical(melhor, _cai.value) && melhor != null) HapticFeedback.selectionClick();
       _cai.value = melhor;
-    } else {
+    } else if (g == null) {
       final t = tipoDe(c.valor);
       _EncaixeState? melhor;
       var perto = 34.0, area = double.infinity;
@@ -245,32 +307,44 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
     _rolar(mesa);
   }
 
-  /// Perto da borda da mesa, ela rola sozinha.
+  /// Perto da borda a mesa anda sozinha, mas so para o lado para onde o dedo foi.
   void _rolar(Rect mesa) {
-    double passo() => _dedo.dy < mesa.top + 46 && _dedo.dy > mesa.top - 60 ? -7 : (_dedo.dy > mesa.bottom - 46 && _dedo.dy < mesa.bottom ? 7 : 0);
-    if (passo() == 0 || !_rolagem.hasClients) {
+    Offset passo() {
+      if (!mesa.contains(_dedo)) return Offset.zero;
+      final d = _dedo - _partida;
+      double eixo(double p, double a, double b, double foi) => p < a + 40 && foi < -24 ? 7 : (p > b - 40 && foi > 24 ? -7 : 0);
+      return Offset(eixo(_dedo.dx, mesa.left, mesa.right, d.dx), eixo(_dedo.dy, mesa.top, mesa.bottom, d.dy));
+    }
+
+    if (passo() == Offset.zero) {
       _sobe?.cancel();
       _sobe = null;
       return;
     }
     _sobe ??= Timer.periodic(const Duration(milliseconds: 16), (_) {
       final v = passo();
-      if (v == 0 || _carga.value == null) return;
-      _rolagem.jumpTo((_rolagem.offset + v).clamp(0, _rolagem.position.maxScrollExtent));
+      if (v == Offset.zero || _carga.value == null) return;
+      _mover(_zoom, _pan + v);
+      _andar(_dedo);
     });
   }
 
-  void _largar() {
+  void _largar({bool nada = false}) {
     _sobe?.cancel();
     _sobe = null;
-    final c = _carga.value, vao = _cai.value, encaixe = _acende.value, lixo = _noLixo.value;
+    final c = _carga.value, vao = _cai.value, encaixe = _acende.value, lixo = _noLixo.value, mesa = _onde(_mesa);
     _carga.value = null;
     _cai.value = null;
     _acende.value = null;
     _noLixo.value = false;
-    if (c == null || !mounted) return;
+    _desvio.value = null;
+    if (c == null || nada || mesa == null || !mounted) return;
+    final g = c.grupo;
     if (lixo) {
-      if (c.bloco != null) {
+      if (g != null) {
+        r.mudar(() => r.raizes.remove(g));
+        Sons.tocar(Som.apagar);
+      } else if (c.bloco != null) {
         _apagar(c.bloco!);
       } else {
         r.mudar(c.sair!);
@@ -278,15 +352,40 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
       }
       return;
     }
-    if (c.bloco case final b?) {
-      if (vao == null) return;
+    final canto = _noMundo(_dedo - _pega - mesa.topLeft);
+    void encaixou() {
+      Sons.tocar(Som.encaixar);
+      HapticFeedback.lightImpact();
+    }
+
+    if (g != null) {
+      if (!mesa.contains(_dedo)) return setState(() {});
+      r.mudar(() {
+        if (vao == null) {
+          g['mesa'] = naGrade(canto);
+        } else {
+          vao.widget.lista.insertAll(vao.widget.indice, [...g['corpo'] as List]);
+          r.raizes.remove(g);
+        }
+      });
+      vao == null ? Sons.tocar(Som.pilula) : encaixou();
+    } else if (c.bloco case final b?) {
+      if (vao == null) {
+        if (!mesa.contains(_dedo)) return;
+        r.mudar(() {
+          final de = c.novo ? null : achar(r.raizes, b);
+          de?.$1.removeAt(de.$2);
+          r.raizes.add(novoSolto([c.novo ? copiarJson(b) : b], canto));
+          r.escolhido = null;
+        });
+        return Sons.tocar(Som.pilula);
+      }
       final l = vao.widget.lista, i = vao.widget.indice;
       r.mudar(() {
         c.novo ? l.insert(i, copiarJson(b)) : mover(r.raizes, b, l, i);
         r.escolhido = null;
       });
-      Sons.tocar(Som.encaixar);
-      HapticFeedback.lightImpact();
+      encaixou();
     } else if (encaixe != null) {
       final v = copiarJson(c.valor), por = encaixe.widget.por;
       r.mudar(() {
@@ -296,6 +395,199 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
       Sons.tocar(Som.pilula);
       HapticFeedback.lightImpact();
     }
+  }
+
+  // ------------------------------------------------------------ camera
+  /// Zoom e onde fica, na tela, o ponto 0,0 da mesa.
+  final _cam = ValueNotifier<(double, Offset)>((1, const Offset(12, 14)));
+  double get _zoom => _cam.value.$1;
+  Offset get _pan => _cam.value.$2;
+  Offset _noMundo(Offset p) => (p - _pan) / _zoom;
+  Size _area = Size.zero;
+
+  /// O grupo que o dedo leva e quanto ja andou.
+  final _desvio = ValueNotifier<(Bloco, Offset)?>(null);
+  late final _voa = AnimationController(vsync: this, duration: const Duration(milliseconds: 260)), _corre = AnimationController.unbounded(vsync: this);
+  double _zoom0 = 1;
+  Offset _preso = Offset.zero;
+  static const _menor = 0.25, _maior = 2.0;
+
+  /// A mesa acaba: ninguem se perde no vazio.
+  void _mover(double z, Offset p) => _cam.value = (z, Offset(p.dx.clamp(-5000 * z, 4500 * z), p.dy.clamp(-9000 * z, 4500 * z)));
+
+  void _zoomEm(Offset p, double z) {
+    final n = z.clamp(_menor, _maior), m = _noMundo(p);
+    _mover(n, p - m * n);
+  }
+
+  void _comecar(ScaleStartDetails d) {
+    _voa.stop();
+    _corre.stop();
+    _zoom0 = _zoom;
+    _preso = _noMundo(d.localFocalPoint);
+  }
+
+  void _puxar(ScaleUpdateDetails d) {
+    final z = (_zoom0 * d.scale).clamp(_menor, _maior);
+    _mover(z, d.localFocalPoint - _preso * z);
+    if (_carga.value != null) _andar(_dedo);
+  }
+
+  void _soltar(ScaleEndDetails d) {
+    final v = d.velocity.pixelsPerSecond, n = v.distance;
+    if (d.pointerCount > 0 || n < 120 || Prefs.i.menosAnimacoes) return;
+    var antes = 0.0;
+    void anda() {
+      _mover(_zoom, _pan + v / n * (_corre.value - antes));
+      antes = _corre.value;
+    }
+
+    _corre
+      ..value = 0
+      ..addListener(anda);
+    _corre.animateWith(FrictionSimulation(0.02, 0, n)).whenCompleteOrCancel(() => _corre.removeListener(anda));
+  }
+
+  void _voar(double z, Offset p) {
+    _corre.stop();
+    _voa.stop();
+    final (z0, p0) = _cam.value;
+    if (Prefs.i.menosAnimacoes) return _mover(z, p);
+    void anda() {
+      final k = Curves.easeOutCubic.transform(_voa.value);
+      _mover(z0 + (z - z0) * k, Offset.lerp(p0, p, k)!);
+    }
+
+    _voa.addListener(anda);
+    _voa.forward(from: 0).whenCompleteOrCancel(() => _voa.removeListener(anda));
+  }
+
+  // ------------------------------------------------------------ lugar dos grupos
+  final _chaves = Expando<GlobalKey>();
+  GlobalKey _chave(Bloco g) => _chaves[g] ??= GlobalKey();
+
+  /// O grupo na mesa, sem contar com o zoom. Nulo enquanto nao foi desenhado ou arrumado.
+  Rect? _caixa(Bloco g) {
+    final b = _chave(g).currentContext?.findRenderObject(), o = lugarDe(g);
+    return o != null && b is RenderBox && b.hasSize ? o & b.size : null;
+  }
+
+  bool _acertando = false;
+
+  /// Depois de desenhar: da lugar a quem nao tem, afasta os que ficaram por cima de outros e mostra o momento aberto.
+  void _acertar() {
+    if (_acertando) return;
+    _acertando = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _acertando = false;
+      if (!mounted || _area.isEmpty || _carga.value != null) return;
+      if (_arrumar()) {
+        r.arrumado();
+        setState(() {});
+      }
+      final a = r.atual;
+      if (!identical(a, _mostrado)) {
+        final primeira = _mostrado == null;
+        _mostrado = a;
+        if (a != null && (primeira || !_aVista(a))) _focar(a, ja: primeira);
+      }
+    });
+  }
+
+  Bloco? _mostrado;
+
+  bool _arrumar() {
+    final l = r.naMesa, tam = <Bloco, Size>{};
+    for (final g in l) {
+      final b = _chave(g).currentContext?.findRenderObject();
+      if (b is! RenderBox || !b.hasSize) return false;
+      tam[g] = b.size;
+    }
+    final novos = [for (final g in l) if (lugarDe(g) == null) g];
+    var mexeu = novos.isNotEmpty;
+    if (novos.length == l.length) {
+      // Em colunas, cada um na mais curta.
+      final n = sqrt(l.length).ceil().clamp(1, 4), alto = List.filled(n, 0.0);
+      for (final g in l) {
+        var c = 0;
+        for (var i = 1; i < n; i++) {
+          if (alto[i] < alto[c] - 1) c = i;
+        }
+        g['mesa'] = naGrade(Offset(c * 385.0, alto[c]));
+        alto[c] += tam[g]!.height + 44;
+      }
+    } else {
+      for (final g in novos) {
+        final outros = [for (final x in l) if (lugarDe(x) case final o?) o & tam[x]!];
+        g['mesa'] = naGrade(Offset(outros.map((x) => x.left).reduce(min), outros.map((x) => x.bottom).reduce(max) + 44));
+      }
+    }
+    Rect caixa(Bloco g) => lugarDe(g)! & tam[g]!;
+    for (var volta = 0; volta < l.length; volta++) {
+      final ordem = [...l]..sort((a, b) => caixa(a).top.compareTo(caixa(b).top));
+      var bateu = false;
+      for (var i = 0; i < ordem.length; i++) {
+        for (var j = i + 1; j < ordem.length; j++) {
+          final a = caixa(ordem[i]), b = caixa(ordem[j]);
+          if (!a.overlaps(b) || a.bottom + 33 > meiaMesa) continue;
+          ordem[j]['mesa'] = naGrade(Offset(b.left, a.bottom + 33));
+          bateu = mexeu = true;
+        }
+      }
+      if (!bateu) break;
+    }
+    return mexeu;
+  }
+
+  bool _aVista(Bloco g) {
+    final c = _caixa(g);
+    if (c == null) return false;
+    final t = c.topLeft * _zoom + _pan;
+    return t.dx > -20 && t.dy > -10 && t.dx < _area.width - 120 && t.dy < _area.height - 90;
+  }
+
+  void _focar(Bloco g, {bool ja = false}) {
+    final c = _caixa(g);
+    if (c == null) return;
+    final z = ((_area.width - 24) / c.width).clamp(0.7, 1.0), p = Offset(12, 14) - c.topLeft * z;
+    ja ? _mover(z, p) : _voar(z, p);
+  }
+
+  /// O bloco que acabou de entrar no fim tem de se ver.
+  void _verFim(Bloco g) {
+    final c = mounted ? _caixa(g) : null;
+    if (c == null) return;
+    final t = Rect.fromPoints(c.topLeft * _zoom + _pan, c.bottomRight * _zoom + _pan), fundo = _area.height - 76;
+    final dy = t.bottom > fundo ? fundo - t.bottom : (t.bottom < 70 ? 70 - t.bottom : 0.0), dx = t.left < 0 || t.left > _area.width - 150 ? 12 - t.left : 0.0;
+    if (dx != 0 || dy != 0) _voar(_zoom, _pan + Offset(dx, dy));
+  }
+
+  void _verTudo() {
+    final l = [for (final g in r.naMesa) _caixa(g)].nonNulls.toList();
+    if (l.isEmpty) return;
+    final c = l.reduce((a, b) => a.expandToInclude(b));
+    final z = min((_area.width - 28) / c.width, (_area.height - 84) / c.height).clamp(_menor, 1.0);
+    _voar(z, Offset((_area.width - c.width * z) / 2, max(14, (_area.height - 56 - c.height * z) / 2)) - c.topLeft * z);
+  }
+
+  /// Poe todos os grupos em colunas outra vez.
+  void _porEmOrdem() {
+    r.mudar(() {
+      for (final g in r.raizes) {
+        g.remove('mesa');
+      }
+    });
+    Sons.tocar(Som.pilula);
+    WidgetsBinding.instance.addPostFrameCallback((_) => WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _verTudo() : null));
+  }
+
+  void _escolher(Bloco b) {
+    final g = r.raizes.where((g) => identical(g, b) || achar(g['corpo'] as List, b) != null).firstOrNull;
+    if (g != null && !solto(g)) {
+      r.atual = g;
+      _mostrado = g;
+    }
+    r.escolher(b);
   }
 
   // ------------------------------------------------------------ mudar um campo
@@ -560,7 +852,7 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
     final senao = b['senao'];
     final cabeca = Semantics(
       selected: identical(b, r.escolhido),
-      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => r.escolher(b), child: _cabeca(b, deCima: deCima, largura: largura)),
+      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _escolher(b), child: _cabeca(b, deCima: deCima, largura: largura)),
     );
     Widget lado(List<dynamic> l) => Container(
           constraints: const BoxConstraints(minHeight: 38),
@@ -591,7 +883,7 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
         ]),
       );
 
-  Widget _lista(List<dynamic> l, Color deCima, double largura) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+  Widget _lista(List<dynamic> l, Color? deCima, double largura) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         for (var i = 0; i < l.length; i++) ...[
           _Vao(this, l, i),
           _bloco(l[i] as Bloco, i == 0 ? deCima : cores.categoria(definicoes[(l[i - 1] as Bloco)['t']]!.categoria), largura),
@@ -600,38 +892,118 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
       ]);
 
   // ------------------------------------------------------------ mesa
-  Widget _aMesa() {
-    final a = r.atual;
-    return DragTarget<_Carga>(
-      key: _mesa,
-      builder: (_, __, ___) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => r.escolher(null),
-        child: CustomPaint(
-          painter: Pontos(cores),
-          child: a == null
-              ? Center(child: Padding(padding: const EdgeInsets.all(30), child: Text(tr('Toque na roda para escolher quando os blocos correm.'), textAlign: TextAlign.center, style: apagado.copyWith(color: cores.naMesa))))
-              : LayoutBuilder(
-                  builder: (_, c) => SingleChildScrollView(
-                    controller: _rolagem,
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Container(
-                        constraints: BoxConstraints(minWidth: c.maxWidth, minHeight: c.maxHeight),
-                        padding: const EdgeInsets.fromLTRB(12, 14, 12, 110),
-                        child: Column(key: ObjectKey(a), crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => r.escolher(a), child: _cabeca(a, largura: c.maxWidth - 24)),
-                          if (r.problemas[a] case final e?) _erro(e, c.maxWidth - 24),
-                          _lista(a['corpo'] as List, cores.categoria('quando'), c.maxWidth - 24),
-                          if ((a['corpo'] as List).isEmpty)
-                            Padding(padding: const EdgeInsets.only(left: 4), child: Text(tr('Arraste um bloco para cá, ou toque nele.'), style: apagado.copyWith(fontSize: 14, color: cores.naMesa))),
-                        ]),
+  /// A mesa e um quadrado grande que a camera mostra por partes; o 0,0 fica a [_meio] do canto dela.
+  static const _meio = meiaMesa + 1000, _lado = 20000.0, _largura = 340.0;
+
+  Widget _grupo(Bloco g) {
+    final l = g['corpo'] as List, fica = solto(g);
+    Widget w = _lista(l, fica ? null : cores.categoria('quando'), _largura);
+    if (fica) w = Opacity(opacity: 0.62, child: w);
+    return Column(key: _chave(g), crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      if (fica)
+        _cabo(
+          g,
+          Container(
+            height: 36,
+            color: Colors.transparent,
+            padding: const EdgeInsets.only(left: 2, right: 20),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icone(Ic.camadas, tamanho: 17, cor: cores.naMesa),
+              const SizedBox(width: 7),
+              Text(tr('Solto: fica guardado, não corre'), style: apagado.copyWith(fontSize: 14, fontWeight: FontWeight.w700, color: cores.naMesa)),
+            ]),
+          ),
+        )
+      else
+        _cabo(g, GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _escolher(g), child: _cabeca(g, largura: _largura))),
+      if (r.problemas[g] case final e? when !fica) _erro(e, _largura),
+      w,
+      if (l.isEmpty) Padding(padding: const EdgeInsets.only(left: 4), child: Text(tr('Arraste um bloco para cá, ou toque nele.'), style: apagado.copyWith(fontSize: 14, color: cores.naMesa))),
+    ]);
+  }
+
+  Widget _mundo() {
+    // O que se leva desenha-se por cima dos outros.
+    final leva = _carga.value?.grupo, l = [...r.naMesa.where((g) => !identical(g, leva)), if (leva != null && r.raizes.contains(leva)) leva];
+    return SizedBox.square(
+      dimension: _lado,
+      child: Stack(children: [
+        for (final g in l)
+          Positioned(
+            key: ObjectKey(g),
+            left: _meio + (lugarDe(g)?.dx ?? 0),
+            top: _meio + (lugarDe(g)?.dy ?? 0),
+            child: ValueListenableBuilder(
+              valueListenable: _desvio,
+              builder: (_, d, filho) => Transform.translate(offset: d != null && identical(d.$1, g) ? d.$2 : Offset.zero, child: filho),
+              child: Opacity(opacity: lugarDe(g) == null ? 0 : 1, child: RepaintBoundary(child: _grupo(g))),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  Widget _aMesa() => LayoutBuilder(builder: (_, c) {
+        if (_area.isEmpty) _acertar();
+        _area = c.biggest;
+        return Listener(
+          onPointerSignal: (e) {
+            if (e is PointerScrollEvent) _zoomEm(e.localPosition, _zoom * exp(-e.scrollDelta.dy / 500));
+          },
+          child: GestureDetector(
+            key: _mesa,
+            behavior: HitTestBehavior.opaque,
+            onTap: () => r.escolher(null),
+            onScaleStart: _comecar,
+            onScaleUpdate: _puxar,
+            onScaleEnd: _soltar,
+            child: Stack(fit: StackFit.expand, children: [
+              ValueListenableBuilder(valueListenable: _cam, builder: (_, v, __) => CustomPaint(painter: Pontos(cores, pan: v.$2, zoom: v.$1))),
+              if (r.naMesa.isEmpty)
+                Center(child: Padding(padding: const EdgeInsets.all(30), child: Text(tr('Toque na roda para escolher quando os blocos correm.'), textAlign: TextAlign.center, style: apagado.copyWith(color: cores.naMesa))))
+              else
+                ClipRect(
+                  child: OverflowBox(
+                    alignment: Alignment.topLeft,
+                    minWidth: _lado,
+                    maxWidth: _lado,
+                    minHeight: _lado,
+                    maxHeight: _lado,
+                    child: ValueListenableBuilder(
+                      valueListenable: _cam,
+                      builder: (_, v, filho) => Transform(
+                        transform: Matrix4.identity()
+                          ..translateByDouble(v.$2.dx - _meio * v.$1, v.$2.dy - _meio * v.$1, 0, 1)
+                          ..scaleByDouble(v.$1, v.$1, 1, 1),
+                        child: filho,
                       ),
+                      child: _mundo(),
                     ),
                   ),
                 ),
+            ]),
+          ),
+        );
+      });
+
+  Widget _lupa() {
+    final centro = _area.center(Offset.zero);
+    return Container(
+      height: 46,
+      decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(14), border: Border.all(color: Cores.linha)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        BotaoIcone(Ic.menos, tr('Afastar'), aoTocar: () => _zoomEm(centro, _zoom / 1.25)),
+        ValueListenableBuilder(
+          valueListenable: _cam,
+          builder: (_, v, __) => Tooltip(
+            message: tr('Voltar a 100%'),
+            child: Toque(aoTocar: () => _zoomEm(centro, 1), nome: tr('Voltar a 100%'), child: SizedBox(width: 50, height: 44, child: Center(child: Text('${(v.$1 * 100).round()}%', style: forte.copyWith(fontSize: 14))))),
+          ),
         ),
-      ),
+        BotaoIcone(Ic.mais, tr('Aproximar'), aoTocar: () => _zoomEm(centro, _zoom * 1.25)),
+        BotaoIcone(Ic.selecionar, tr('Ver tudo'), aoTocar: _verTudo),
+        BotaoIcone(Ic.grade, tr('Arrumar os blocos'), aoTocar: _porEmOrdem),
+      ]),
     );
   }
 
@@ -886,7 +1258,11 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
               key: identical(b, r.atual) ? _ficha : null,
               selected: identical(b, r.atual),
               child: Toque(
-                aoTocar: () => r.ver(b),
+                aoTocar: () {
+                  _mostrado = b;
+                  r.ver(b);
+                  _focar(b);
+                },
                 child: Container(
                   constraints: const BoxConstraints(maxWidth: 190),
                   padding: const EdgeInsets.fromLTRB(12, 0, 9, 0),
@@ -921,7 +1297,7 @@ class _EditorBlocosState extends State<EditorBlocos> with WidgetsBindingObserver
               final deitado = c.maxWidth > c.maxHeight;
               final mesa = Stack(children: [
                 Positioned.fill(child: ClipRect(child: _aMesa())),
-                if (r.escolhido != null) Positioned(left: 0, right: 0, bottom: 12, child: Center(child: _acoes())),
+                if (r.escolhido != null) Positioned(left: 0, right: 0, bottom: 12, child: Center(child: _acoes())) else if (r.naMesa.isNotEmpty) Positioned(right: 12, bottom: 12, child: _lupa()),
               ]);
               return Column(children: [
                 _cimeira(deitado),
@@ -963,10 +1339,7 @@ class _VaoState extends State<_Vao> {
     super.dispose();
   }
 
-  Rect? get caixa {
-    final b = context.findRenderObject();
-    return b is RenderBox && b.hasSize && b.attached ? b.localToGlobal(Offset.zero) & b.size : null;
-  }
+  Rect? get caixa => _EditorBlocosState._caixaDe(context);
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -1009,10 +1382,7 @@ class _EncaixeState extends State<_Encaixe> {
     super.dispose();
   }
 
-  Rect? get caixa {
-    final b = context.findRenderObject();
-    return b is RenderBox && b.hasSize && b.attached ? b.localToGlobal(Offset.zero) & b.size : null;
-  }
+  Rect? get caixa => _EditorBlocosState._caixaDe(context);
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(

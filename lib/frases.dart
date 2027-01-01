@@ -215,22 +215,26 @@ class PintaBloco extends CustomPainter {
 
 /// A mesa com pontinhos.
 class Pontos extends CustomPainter {
-  const Pontos(this.jeito);
+  const Pontos(this.jeito, {this.pan = Offset.zero, this.zoom = 1});
   final CoresDosBlocos jeito;
+  final Offset pan;
+  final double zoom;
 
   @override
   void paint(Canvas c, Size s) {
     c.drawRect(Offset.zero & s, Paint()..color = jeito.mesa);
     final p = Paint()..color = jeito.pontos;
-    for (var y = 11.0; y < s.height; y += 22) {
-      for (var x = 11.0; x < s.width; x += 22) {
+    // De longe, metade dos pontos: juntos demais viravam uma mancha.
+    final passo = 22 * zoom * (zoom < 0.6 ? 2 : 1);
+    for (var y = (pan.dy + 11) % passo; y < s.height; y += passo) {
+      for (var x = (pan.dx + 11) % passo; x < s.width; x += passo) {
         c.drawCircle(Offset(x, y), 1.3, p);
       }
     }
   }
 
   @override
-  bool shouldRepaint(Pontos o) => o.jeito.mesa != jeito.mesa;
+  bool shouldRepaint(Pontos o) => o.jeito.mesa != jeito.mesa || o.pan != pan || o.zoom != zoom;
 }
 
 /// Tres blocos de exemplo, para ver um formato e umas cores antes de escolher.

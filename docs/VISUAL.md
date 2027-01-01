@@ -181,3 +181,12 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - Ninho: "Dar a um amigo" paga quem dá, pelo preço que o amigo pagaria.
 - `jogo_aqui`: o mesmo jogo noutro aparelho avisa antes de abrir. Sem resposta em 2,5 s, abre na mesma.
 - Servidor: `servidor/0.12.4.sql`.
+
+## 0.12.5: mesa livre, sons novos e publicar do celular
+
+- Mesa livre (`editor_blocos.dart`): um script por objeto, com todos os "Quando" soltos no mesmo espaço. O lugar de cada grupo é `mesa: [x, y]` no próprio bloco (`lugarDe`); sem ele, `_arrumar` dá um. Grupos por cima de outros afastam-se sozinhos. A câmera é `_cam` (zoom e onde fica o 0,0); tudo o que se mede no ecrã passa por `_caixaDe`, que já conta o zoom.
+- Blocos sem "Quando": guardam-se num `comecar` com `dorme` e `solto` (`novoSolto`). O jogo não os vê e o PC mostra-os como um momento a dormir.
+- Sons (`ferramentas/sons.py`): três jeitos e volume (`Prefs.somJeito`, `somVolume`). Baixos e sem agudo forte; a nota do encaixe sobe ao encaixar seguido.
+- Publicar do editor: `publicarProjeto` exporta a partir da primeira cena e abre `Publicar(projeto:)`. O que se escreve fica em `Projeto.ficha` e o jogo em `Projeto.jogo`: a segunda vez é uma versão nova.
+- Gastar plumas pergunta sempre com `folhaPagar` (item, para quem, custo, quanto sobra). O botão acorda ao fim de 0,7 s.
+- Telas vazias: só a silhueta pequena do Vey (`Vazio`). A cores e grande, só na abertura e no login.

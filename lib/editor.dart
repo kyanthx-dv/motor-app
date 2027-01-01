@@ -10,7 +10,10 @@ import 'carregar_jogo.dart';
 import 'editor_blocos.dart';
 import 'editor_cenas.dart';
 import 'editor_folhas.dart';
+import 'cartoes.dart';
 import 'icones.dart';
+import 'jogo.dart';
+import 'jogos.dart';
 import 'lingua.dart';
 import 'mesa.dart';
 import 'motor.dart';
@@ -23,6 +26,7 @@ import 'opcoes_editor.dart';
 import 'pecas.dart';
 import 'prefs.dart';
 import 'projetos.dart';
+import 'publicar.dart';
 import 'registro.dart';
 import 'sons.dart';
 import 'tema.dart';
@@ -80,6 +84,40 @@ Future<void> testarProjeto(BuildContext context, Mesa m) async {
     },
     abrir: (f, aoVer) async => Motor.abrir(arquivo: f, nome: m.projeto.nome, id: _teste, vertical: m.telaH > m.telaW, convite: tr('Teste de um jogo por publicar'), canal: (await Partida.teste(_teste)).pasta.path, aoVer: aoVer),
   );
+}
+
+/// Exporta o projeto e abre a tela de publicar ja preenchida. A segunda vez e uma versao nova do mesmo jogo.
+Future<void> publicarProjeto(BuildContext context, Mesa m) async {
+  FocusScope.of(context).unfocus();
+  if (!comConta(context, tr('publicar jogos'))) return;
+  final p = m.projeto;
+  m.guardar();
+  ArquivoJogo? a;
+  File? capa;
+  Jogo? j;
+  final deu = await tentar(context, () async {
+    try {
+      final t = await getTemporaryDirectory(), d = Directory('${t.path}/projeto_publicar');
+      m.exportarJogo(d);
+      final x = lerJogo(d.path);
+      a = ArquivoJogo('${p.nome}.motor', x.bytes, x.arquivos);
+      final c = p.ficha['capa'], dele = File('${p.pasta}/$c');
+      capa = c is String && dele.existsSync() ? dele : await m.capaDoJogo(t);
+    } on ErroEditor catch (e) {
+      throw ErroNuvem(e.mensagem);
+    } on ErroPacote catch (e) {
+      throw ErroNuvem(e.msg);
+    } on FileSystemException catch (e) {
+      Registro.erro('Publicar projeto: $e');
+      throw ErroNuvem('Não deu para preparar o jogo. Veja se há espaço no aparelho.');
+    }
+    if (p.jogo != null) j = (await Jogos.i.buscar('id=eq.${p.jogo}&autor=eq.${Nuvem.i.usuarioId}')).firstOrNull;
+  });
+  if (!deu || !context.mounted) return;
+  final id = await abrir<String>(context, Publicar(jogo: j, projeto: p, arquivo: a, capa: j == null ? capa : null));
+  if (id == null || !context.mounted) return;
+  final feito = await Jogos.i.buscar('id=eq.$id').then((l) => l.firstOrNull, onError: (Object _) => null);
+  if (feito != null && context.mounted) await abrir<void>(context, JogoTela(feito));
 }
 
 enum _Gesto { nada, mapa, mover, puxar, borda }
@@ -245,6 +283,14 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
 
   Future<void> _blocos() => abrirBlocos(context, m, m.sel);
 
+  bool _preparando = false;
+  Future<void> _publicar() async {
+    if (_preparando) return;
+    _preparando = true;
+    await publicarProjeto(context, m);
+    _preparando = false;
+  }
+
   Future<void> _juntar() async {
     final feito = await folhaJuntar(context, m, _meio);
     if (!feito) return;
@@ -390,7 +436,7 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
         child: Toque(aoTocar: _juntar, nome: tr('Juntar'), raio: 16, child: Container(width: w, height: h, alignment: Alignment.center, decoration: BoxDecoration(color: Cores.menta, borderRadius: BorderRadius.circular(16)), child: Icone(Ic.mais, tamanho: 27, cor: Cores.sobreMenta))),
       );
 
-  List<(String, String, VoidCallback)> get _abas => [(Ic.camadas, tr('Objetos'), _objetos), (Ic.config, tr('Cena'), () => folhaCena(context, m)), (Ic.videos, tr('Cenas'), _cenas)];
+  List<(String, String, VoidCallback)> get _abas => [(Ic.camadas, tr('Objetos'), _objetos), (Ic.config, tr('Cena'), () => folhaCena(context, m)), (Ic.blocos, tr('Blocos'), _blocos), (Ic.compartilhar, tr('Publicar'), _publicar)];
 
   Widget _barra() => DecoratedBox(
         decoration: BoxDecoration(color: Cores.cartao, border: Border(top: BorderSide(color: Cores.linha))),
@@ -399,13 +445,13 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
           child: SizedBox(
             height: 68,
             child: Row(children: [
-              for (final (i, (ic, n, f)) in _abas.take(2).indexed) ...[
-                if (i == 1) Expanded(child: Center(child: _mais(60, 50))),
+              for (final (i, (ic, n, f)) in _abas.indexed) ...[
+                if (i == 2) Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: _mais(60, 50)),
                 Expanded(
                   child: Toque(
                     aoTocar: f,
                     nome: n,
-                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icone(ic, cor: Cores.texto2), const SizedBox(height: 4), ExcludeSemantics(child: Text(n, maxLines: 1, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Cores.texto2)))]),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icone(ic, cor: Cores.texto2), const SizedBox(height: 4), ExcludeSemantics(child: FittedBox(child: Text(n, maxLines: 1, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Cores.texto2))))]),
                   ),
                 ),
               ],
@@ -433,7 +479,7 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
                     width: 64,
                     decoration: BoxDecoration(border: Border(right: BorderSide(color: Cores.linha))),
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Column(children: [_sair(), const SizedBox(height: 10), _mais(48, 48), const SizedBox(height: 10), for (final (ic, n, f) in _abas) BotaoIcone(ic, n, aoTocar: f), const Spacer(), _desfazer(), _refazer()]),
+                    child: Column(children: [_sair(), const SizedBox(height: 10), _mais(48, 48), const SizedBox(height: 10), for (final (ic, n, f) in [..._abas, (Ic.videos, tr('Cenas'), _cenas)]) BotaoIcone(ic, n, aoTocar: f), _desfazer(), _refazer()]),
                   ),
                   Expanded(
                     child: Stack(children: [Positioned.fill(child: _mapa()), Positioned(right: 12, top: 12, child: SizedBox(width: 104, child: _botaoTestar()))]),

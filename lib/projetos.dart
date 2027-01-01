@@ -11,10 +11,16 @@ import 'registro.dart';
 
 /// Um jogo a ser feito neste aparelho: `projetos/<id>/jogo` (o mesmo formato do editor do PC), `info.json` e `capa.png`.
 class Projeto {
-  Projeto(this.id, this.pasta, this.nome, this.mudou);
+  Projeto(this.id, this.pasta, this.nome, this.mudou, {this.jogo, this.ficha = const {}});
   final String id, pasta;
   String nome;
   DateTime mudou;
+
+  /// O jogo publicado a partir daqui: publicar outra vez e uma versao nova dele.
+  String? jogo;
+
+  /// O que ja se escreveu para publicar: descricao, categoria, quem joga, capa.
+  Map<String, dynamic> ficha;
 
   String get raiz => '$pasta/jogo';
   File get capa => File('$pasta/capa.png');
@@ -53,7 +59,7 @@ class Projetos extends ChangeNotifier {
       try {
         final j = jsonDecode(File('${d.path}/info.json').readAsStringSync()) as Map;
         if (!Directory('${d.path}/jogo').existsSync()) continue;
-        l.add(Projeto(d.path.split('/').last, d.path, '${j['nome']}', DateTime.parse('${j['mudou']}')));
+        l.add(Projeto(d.path.split('/').last, d.path, '${j['nome']}', DateTime.parse('${j['mudou']}'), jogo: j['jogo'] as String?, ficha: j['ficha'] is Map ? Map<String, dynamic>.from(j['ficha'] as Map) : const {}));
       } catch (e) {
         Registro.erro('Projeto não lido: $e');
       }
@@ -65,7 +71,7 @@ class Projetos extends ChangeNotifier {
 
   void _gravar(Projeto p) {
     final f = File('${p.pasta}/info.json'), t = File('${f.path}.tmp');
-    t.writeAsStringSync(jsonEncode({'nome': p.nome, 'mudou': p.mudou.toIso8601String()}), flush: true);
+    t.writeAsStringSync(jsonEncode({'nome': p.nome, 'mudou': p.mudou.toIso8601String(), 'jogo': p.jogo, 'ficha': p.ficha}), flush: true);
     t.renameSync(f.path);
   }
 
@@ -113,6 +119,27 @@ class Projetos extends ChangeNotifier {
     _gravar(p);
     lista = [p, ...lista.where((x) => x.id != p.id)];
     notifyListeners();
+  }
+
+  /// Guarda a ficha de publicar; uma capa escolhida vem para a pasta do projeto.
+  void porFicha(Projeto p, Map<String, dynamic> ficha, {File? capa, String? jogo}) {
+    try {
+      final antes = p.ficha['capa'];
+      String? c;
+      if (capa != null && capa.existsSync()) {
+        c = capa.parent.path == p.pasta ? capa.uri.pathSegments.last : 'capa_${DateTime.now().millisecondsSinceEpoch}.${capa.path.split('.').last}';
+        if (capa.parent.path != p.pasta) capa.copySync('${p.pasta}/$c');
+      }
+      if (antes is String && antes != c) {
+        final f = File('${p.pasta}/$antes');
+        if (f.existsSync()) f.deleteSync();
+      }
+      p.ficha = {...ficha, 'capa': c};
+      if (jogo != null) p.jogo = jogo;
+      _gravar(p);
+    } on FileSystemException catch (e) {
+      Registro.erro('Ficha não guardada: $e');
+    }
   }
 
   void apagar(Projeto p) {

@@ -743,6 +743,26 @@ class Mesa extends ChangeNotifier {
     ed.exportar(d.path);
   }
 
+  /// O jogo que se entrega: comeca na primeira cena, seja qual for a aberta.
+  void exportarJogo(Directory d) {
+    if (d.existsSync()) d.deleteSync(recursive: true);
+    d.createSync(recursive: true);
+    ed.exportarJogo(d.path);
+  }
+
+  /// Uma capa grande da cena aberta, para quem ainda nao escolheu outra.
+  Future<File> capaDoJogo(Directory onde) async {
+    const w = 1280, h = 720;
+    final z = max(w / telaW, h / telaH), g = ui.PictureRecorder();
+    final j = nomes.indexOf('jogador'), c = j < 0 || j >= quadro.n ? Offset(telaW / 2, telaH / 2) : Offset(quadro.x(j), quadro.y(j));
+    double eixo(double p, double vista, double tudo) => (p - vista / 2).clamp(0, max(0, tudo - vista)).toDouble();
+    final pan = Offset(eixo(c.dx, w / z, mapa.width), eixo(c.dy, h / z, mapa.height)) * -z;
+    pintor(VistaViewport(zoom: z, pan: pan), jogo: true).paint(ui.Canvas(g), Size(w.toDouble(), h.toDouble()));
+    final img = await g.endRecording().toImage(w, h), b = await img.toByteData(format: ui.ImageByteFormat.png);
+    img.dispose();
+    return File('${onde.path}/capa_do_jogo_${DateTime.now().millisecondsSinceEpoch}.png').writeAsBytes(b!.buffer.asUint8List());
+  }
+
   /// Uma fotografia do jogo a volta do jogador, com o fundo: a da cena e, se for a primeira, a do projeto.
   Future<void> fotografar() async {
     try {

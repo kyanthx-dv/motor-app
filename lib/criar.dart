@@ -135,7 +135,21 @@ class _CriarState extends State<Criar> {
       _tit(tr('Seus desenhos'), tudo: l.length > quantos ? () => abrir<void>(context, const MeusDesenhos()) : null),
       const SizedBox(height: 4),
       if (Desenhos.i.carregou && l.isEmpty)
-        Vazio(titulo_: tr('Ainda não há desenhos'), texto: tr('Comece por um item pequeno, de 16 × 16.'), acao: telaLarga(context) ? tr('Novo desenho') : null, aoTocar: novo)
+        Toque(
+          aoTocar: novo,
+          raio: 16,
+          child: Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)),
+            child: Row(children: [
+              Icone(Ic.lapis, cor: Cores.texto2),
+              const SizedBox(width: 15),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(tr('Fazer o primeiro desenho'), style: forte), Text(tr('Comece por um item pequeno, de 16 × 16.'), style: apagado.copyWith(fontSize: 14))])),
+              const SizedBox(width: 8),
+              Icone(Ic.seta, tamanho: 18, cor: Cores.texto2),
+            ]),
+          ),
+        )
       else
         GradeDesenhos(l.take(quantos).toList(), aoTocar: (d) => abrirDesenho(context, d)),
     ]);

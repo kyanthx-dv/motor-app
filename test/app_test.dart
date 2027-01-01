@@ -941,6 +941,7 @@ void main() {
       await t.tap(find.text('Comprar por 300'));
       await passar(t);
       expect(s.pedidos.where((x) => x.$2.endsWith('rpc/comprar')), isEmpty);
+      await t.ensureVisible(find.text('Comprar'));
       await t.tap(find.text('Comprar'));
       await passar(t);
       expect(s.pedidos.singleWhere((x) => x.$2.endsWith('rpc/comprar')).$3, {'item_': 'm_blocos', 'preco_': 300});
@@ -964,6 +965,7 @@ void main() {
       await t.ensureVisible(find.text('Comprar por 1 033'));
       await t.tap(find.text('Comprar por 1 033'));
       await passar(t);
+      await t.ensureVisible(find.text('Comprar'));
       await t.tap(find.text('Comprar'));
       await passar(t);
       expect(s.visual, {'moldura': 'm_lua', 'tema': 't_galaxia', 'efeito': 'e_estrelas'});

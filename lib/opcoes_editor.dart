@@ -54,6 +54,21 @@ class OpcoesDoEditor extends StatelessWidget {
                     p.mudar(() => p.sonsEditor = v);
                     Sons.tocar(Som.encaixar);
                   }, texto: tr('Ao encaixar, apagar e ligar')),
+                  if (p.sonsEditor) ...[
+                    Escolhas({for (final e in Sons.jeitos.entries) e.key: tr(e.value.$1)}, p.somJeito, (v) {
+                      p.mudar(() => p.somJeito = v);
+                      Sons.amostra();
+                    }),
+                    Linha(
+                      tr('Volume'),
+                      texto: tr(Sons.jeitos[p.somJeito]!.$2),
+                      largo: true,
+                      fim: SizedBox(
+                        width: 170,
+                        child: Slider(value: p.somVolume, activeColor: Cores.menta, label: '${(p.somVolume * 100).round()}%', semanticFormatterCallback: (v) => '${(v * 100).round()}%', onChanged: (v) => p.mudar(() => p.somVolume = v), onChangeEnd: (_) => Sons.tocar(Som.encaixar)),
+                      ),
+                    ),
+                  ],
                 ]),
                 Secao(Ch.lugar, Cx.azul, tr('Painéis'), fixa: true, [
                   Linha(tr('Voltar ao tamanho normal'), texto: tr('Para mudar um painel, puxe a barrinha dele'), aoTocar: p.paineis.isEmpty ? null : () => p.mudar(() => p.paineis = {}), fim: p.paineis.isEmpty ? null : const Icone(Ic.girar, tamanho: 19, cor: Cx.fraco)),

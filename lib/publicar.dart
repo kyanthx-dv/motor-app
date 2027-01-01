@@ -19,6 +19,7 @@ import 'nuvem.dart';
 import 'pacote.dart';
 import 'partida.dart';
 import 'pecas.dart';
+import 'projetos.dart';
 import 'registro.dart';
 import 'regras.dart';
 import 'tema.dart';
@@ -211,8 +212,13 @@ class _MeusJogosState extends State<MeusJogos> {
 
 /// Publicar um jogo novo, continuar um rascunho ou mudar um [jogo] que ja esta no ar.
 class Publicar extends StatefulWidget {
-  const Publicar({super.key, this.jogo, this.rascunho});
+  const Publicar({super.key, this.jogo, this.rascunho, this.projeto, this.arquivo, this.capa});
   final Jogo? jogo;
+
+  /// Vindo do editor deste aparelho: o arquivo ja esta feito e o que se escreve fica no projeto.
+  final Projeto? projeto;
+  final ArquivoJogo? arquivo;
+  final File? capa;
   final Map<String, dynamic>? rascunho;
 
   @override
@@ -221,20 +227,23 @@ class Publicar extends StatefulWidget {
 
 class _PublicarState extends State<Publicar> {
   late final Jogo? _j = widget.jogo;
-  late final _nome = TextEditingController(text: _j?.titulo ?? widget.rascunho?['nome'] as String?);
+  late final Map<String, dynamic> _de = widget.rascunho ?? widget.projeto?.ficha ?? const {};
+  late final _nome = TextEditingController(text: _j?.titulo ?? _de['nome'] as String? ?? widget.projeto?.nome);
   late final _novas = TextEditingController(text: _j?.novidades);
-  late final _texto = TextEditingController(text: _j?.texto ?? widget.rascunho?['descricao'] as String?);
-  late bool _publico = _j?.publico ?? widget.rascunho?['publico'] as bool? ?? true;
-  late bool _modelo = _j?.modelo ?? widget.rascunho?['modelo'] as bool? ?? false;
+  late final _texto = TextEditingController(text: _j?.texto ?? _de['descricao'] as String?);
+  late bool _publico = _j?.publico ?? _de['publico'] as bool? ?? true;
+  late bool _modelo = _j?.modelo ?? _de['modelo'] as bool? ?? false;
   ArquivoJogo? _arquivo;
   File? _capa;
   Conferido? _conferido;
-  bool _lendo = false, _enviando = false, _meu = false, _segundo = false, _publicado = false, _mexeu = false;
+  bool _minhaCapa = false, _lendo = false, _enviando = false, _meu = false, _segundo = false, _publicado = false, _mexeu = false;
 
   @override
   void initState() {
     super.initState();
     if (widget.rascunho != null) _abrirRascunho();
+    _capa = widget.capa;
+    if (widget.arquivo case final a?) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _usar(a) : null);
   }
 
   @override
@@ -290,7 +299,7 @@ class _PublicarState extends State<Publicar> {
     if (mounted) setState(() => _lendo = false);
   }
 
-  late String? _categoria = widget.jogo?.categoria ?? (categorias.containsKey(widget.rascunho?['categoria']) ? widget.rascunho!['categoria'] as String : null);
+  late String? _categoria = widget.jogo?.categoria ?? (categorias.containsKey(_de['categoria']) ? _de['categoria'] as String : null);
   bool _capaPequena = false;
 
   Future<void> _medirCapa(File f) async {
@@ -310,7 +319,7 @@ class _PublicarState extends State<Publicar> {
       if (x != null && mounted) {
         setState(() {
           _capa = File(x.path);
-          _mexeu = true;
+          _minhaCapa = _mexeu = true;
         });
         unawaited(_medirCapa(File(x.path)));
       }
@@ -384,7 +393,8 @@ class _PublicarState extends State<Publicar> {
     final f = _falta;
     if (f != null) return aviso(context, f);
     setState(() => _enviando = true);
-    final deu = await tentar(context, () => Nuvem.i.publicarJogo(
+    String? id;
+    final deu = await tentar(context, () async => id = await Nuvem.i.publicarJogo(
           id: _j?.id,
           arquivo: _arquivo,
           arquivoAtual: _j?.arquivo,
@@ -404,15 +414,28 @@ class _PublicarState extends State<Publicar> {
     setState(() => _enviando = false);
     if (!deu) return;
     _publicado = true;
-    if (_j == null) await Rascunho.apagar();
+    if (widget.projeto case final p?) {
+      Projetos.i.porFicha(p, _ficha, capa: _capaPropria, jogo: id);
+    } else if (_j == null) {
+      await Rascunho.apagar();
+    }
     unawaited(Jogos.i.carregar());
     if (!mounted) return;
     aviso(context, _j == null ? tr('Publicado.') : tr('Mudanças publicadas.'));
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(id);
   }
+
+  Map<String, dynamic> get _ficha => {'nome': _nome.text, 'descricao': _texto.text, 'publico': _publico, 'modelo': _modelo, 'categoria': _categoria};
+
+  /// A capa que a pessoa escolheu; a que se tira da cena refaz-se de cada vez.
+  File? get _capaPropria => _minhaCapa || _capa?.parent.path == widget.projeto?.pasta ? _capa : null;
 
   /// Sair a meio guarda o que ja estava feito.
   void _guardarRascunho() {
+    if (widget.projeto case final p?) {
+      if (!_publicado && _j == null) Projetos.i.porFicha(p, _ficha, capa: _capaPropria);
+      return;
+    }
     if (_publicado || _j != null) return;
     if (!_mexeu && _nome.text == (widget.rascunho?['nome'] ?? '') && _texto.text == (widget.rascunho?['descricao'] ?? '')) return;
     unawaited(Rascunho.guardar(nome: _nome.text, descricao: _texto.text, publico: _publico, modelo: _modelo, categoria: _categoria, arquivo: _arquivo, capa: _capa));
@@ -426,7 +449,7 @@ class _PublicarState extends State<Publicar> {
   Widget _doArquivo() {
     final a = _arquivo, tem = a != null || _j != null;
     return Toque(
-      aoTocar: _lendo || _enviando ? null : _procurar,
+      aoTocar: _lendo || _enviando || widget.projeto != null ? null : _procurar,
       raio: 14,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
@@ -436,12 +459,14 @@ class _PublicarState extends State<Publicar> {
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(_lendo ? tr('Conferindo o jogo…') : (a?.nome ?? (_j != null ? tr('Versão {0}, no ar', [_j.versao]) : tr('Escolher o jogo'))), maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
-              Text(a != null ? _mb(a.bytes.length) : (_j?.megas ?? tr('O arquivo .motor ou .zip exportado pelo editor')), style: TextStyle(fontSize: 14, color: Cores.texto2)),
+              Text(_lendo ? tr('Conferindo o jogo…') : (widget.projeto?.nome ?? a?.nome ?? (_j != null ? tr('Versão {0}, no ar', [_j.versao]) : tr('Escolher o jogo'))), maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
+              Text(a != null ? (widget.projeto != null ? tr('Do editor, {0}', [_mb(a.bytes.length)]) : _mb(a.bytes.length)) : (_j?.megas ?? tr('O arquivo .motor ou .zip exportado pelo editor')), style: TextStyle(fontSize: 14, color: Cores.texto2)),
             ]),
           ),
           const SizedBox(width: 10),
-          if (_lendo)
+          if (widget.projeto != null && !_lendo)
+            Icone(Ic.certo, cor: Cores.menta)
+          else if (_lendo)
             const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.5))
           else
             Flexible(flex: 0, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 110), child: Text(tem ? (a == null ? tr('Nova versão') : tr('Trocar')) : tr('Procurar'), textAlign: TextAlign.end, style: TextStyle(fontWeight: FontWeight.w800, color: Cores.menta)))),

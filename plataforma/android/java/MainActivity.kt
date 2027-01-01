@@ -83,7 +83,10 @@ class MainActivity : FlutterActivity() {
             try {
                 when (pedido.method) {
                     "carregar" -> carregar(pedido.arguments as List<String>)
-                    "tocar" -> prontos[pedido.arguments as String]?.let { sons?.play(it, 1f, 1f, 1, 0, 1f) }
+                    "tocar" -> {
+                        val v = (pedido.argument<Double>("volume") ?: 1.0).toFloat()
+                        prontos[pedido.argument<String>("nome")]?.let { sons?.play(it, v, v, 1, 0, 1f) }
+                    }
                 }
                 resposta.success(null)
             } catch (e: Exception) {

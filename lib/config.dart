@@ -22,7 +22,7 @@ import 'regras.dart';
 import 'tema.dart';
 import 'visual.dart';
 
-const versaoApp = '0.12.4';
+const versaoApp = '0.12.5';
 
 /// As paginas oficiais da Veyra. O convite do Discord nao expira; se for apagado la, muda-se aqui.
 const discordVeyra = 'https://discord.gg/rZAhG6cr5K';

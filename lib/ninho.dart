@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'cartoes.dart';
@@ -165,6 +167,66 @@ class DesenhoItem extends StatelessWidget {
   }
 }
 
+/// Antes de gastar plumas: o que e, para quem, quanto custa e quanto sobra. true = pagar.
+Future<bool> folhaPagar(BuildContext c, Item i, List<Item> outros, int custa, {ResumoConversa? para}) async =>
+    await folha<bool>(c, para == null ? tr('Comprar {0}?', [i.nome]) : tr('Dar {0} a {1}?', [i.nome, para.usuario]), (d) => _Pagar(i, outros, custa, para)) ?? false;
+
+class _Pagar extends StatefulWidget {
+  const _Pagar(this.i, this.outros, this.custa, this.para);
+  final Item i;
+  final List<Item> outros;
+  final int custa;
+  final ResumoConversa? para;
+
+  @override
+  State<_Pagar> createState() => _PagarState();
+}
+
+class _PagarState extends State<_Pagar> {
+  /// O botao acorda depois de um instante: um segundo toque por engano nao paga.
+  bool _acordado = false;
+  late final _espera = Timer(const Duration(milliseconds: 700), () => setState(() => _acordado = true));
+
+  @override
+  void initState() {
+    super.initState();
+    _espera;
+  }
+
+  @override
+  void dispose() {
+    _espera.cancel();
+    super.dispose();
+  }
+
+  Widget _linha(String nome, Widget fim) => Padding(padding: const EdgeInsets.symmetric(vertical: 9), child: Row(children: [Expanded(child: Text(nome, style: apagado.copyWith(fontSize: 15.5))), fim]));
+  Widget _plumas(int n) => Row(mainAxisSize: MainAxisSize.min, children: [const Pluma(tamanho: 20), const SizedBox(width: 6), Text(pontosBonitos(n), style: forte)]);
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.para, tenho = Nuvem.i.plumas.value;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      DesenhoItem(widget.i, outros: widget.outros, altura: 150),
+      const SizedBox(height: 14),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+        decoration: BoxDecoration(color: Cores.cartao2, borderRadius: BorderRadius.circular(16)),
+        child: Column(children: [
+          if (p != null) _linha(tr('Para'), Row(mainAxisSize: MainAxisSize.min, children: [Foto(p.usuario, p.avatar, tamanho: 30), const SizedBox(width: 9), ConstrainedBox(constraints: const BoxConstraints(maxWidth: 150), child: NomeDe(p.usuario, estilo: forte))])),
+          _linha(tr('Custa'), _plumas(widget.custa)),
+          if (tenho != null) _linha(tr('Fica na sua carteira'), _plumas(tenho - widget.custa)),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      Text(p == null ? tr('Fica seu para sempre. Comprar não se desfaz.') : tr('Fica de {0} para sempre. Dar não se desfaz.', [p.usuario]), textAlign: TextAlign.center, style: apagado),
+      const SizedBox(height: 16),
+      Botao(p == null ? tr('Comprar') : tr('Dar de presente'), enfeite: const Pluma(tamanho: 23), altura: 54, aoTocar: _acordado ? () => Navigator.pop(context, true) : null),
+      const SizedBox(height: 8),
+      Botao(tr('Cancelar'), principal: false, altura: 50, aoTocar: () => Navigator.pop(context, false)),
+    ]);
+  }
+}
+
 class Ninho extends StatefulWidget {
   const Ninho({super.key, this.meus = false});
   final bool meus;
@@ -305,7 +367,7 @@ class _ItemTelaState extends State<ItemTela> {
   }
 
   Future<void> _comprar() async {
-    if (!await confirmar(context, tr('Comprar {0}?', [_i.nome]), tr('Custa {0} plumas e fica seu para sempre. Comprar não se desfaz.', [pontosBonitos(_i.preco)]), tr('Comprar'), perigo: false) || !mounted) return;
+    if (!await folhaPagar(context, _i, _outros, _i.preco) || !mounted) return;
     setState(() => _ocupado = true);
     final deu = await tentar(context, () async {
       final r = await Nuvem.i.comprar(_i.id, _i.preco);
@@ -364,8 +426,23 @@ class _ItemTelaState extends State<ItemTela> {
     if (p == null) return aviso(context, tr('Este presente não pode ser dado agora.'));
     if (p!['tem'] == true || custa == 0) return aviso(context, tr('{0} já tem isto.', [c.usuario]));
     if (custa > tenho) return aviso(context, tr('Faltam {0} plumas.', [pontosBonitos(custa - tenho)]));
-    if (!await confirmar(context, tr('Dar {0} a {1}?', [_i.nome, c.usuario]), tr('Custa {0} plumas suas. Fica de {1} para sempre, e dar não se desfaz.', [pontosBonitos(custa), c.usuario]), tr('Dar#verbo'), perigo: false) || !mounted) return;
-    if (await tentar(context, () async => Nuvem.i.plumas.value = await Nuvem.i.presentear(_i.id, c.id, custa)) && mounted) aviso(context, tr('Presente entregue a {0}!', [c.usuario]));
+    if (!await folhaPagar(context, _i, _outros, custa, para: c) || !mounted) return;
+    setState(() => _ocupado = true);
+    final deu = await tentar(context, () async => Nuvem.i.plumas.value = await Nuvem.i.presentear(_i.id, c.id, custa));
+    if (!mounted) return;
+    setState(() => _ocupado = false);
+    if (!deu) return;
+    await folha<void>(
+      context,
+      tr('Presente entregue'),
+      (d) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        DesenhoItem(_i, outros: _outros, altura: 150),
+        const SizedBox(height: 12),
+        Text(tr('{0} já tem {1}. Chegou um aviso a contar que foi você.', [c.usuario, _i.nome]), textAlign: TextAlign.center, style: TextStyle(height: 1.4)),
+        const SizedBox(height: 18),
+        Botao(tr('Fechar'), altura: 52, aoTocar: () => Navigator.pop(d)),
+      ]),
+    );
   }
 
   @override

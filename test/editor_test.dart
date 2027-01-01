@@ -24,6 +24,7 @@ import 'package:veyra/pacote.dart';
 import 'package:veyra/pecas.dart';
 import 'package:veyra/prefs.dart';
 import 'package:veyra/projetos.dart';
+import 'package:veyra/publicar.dart';
 import 'package:veyra/sons.dart';
 import 'package:veyra/tema.dart';
 
@@ -484,6 +485,108 @@ void main() {
       m.dispose();
     }, skip: nucleo == null);
   }
+
+  testWidgets('mesa livre: soltar no vazio, levar o grupo, zoom, arrumar e desfazer', (t) async {
+    final m = await mesa(t, 'vazio');
+    m.juntar('inimigo', const Offset(400, 225));
+    final r = Roteiro(m, m.sel)
+      ..marcar('comecar', true)
+      ..marcar('quadro', true);
+    r.mudar(() => (r.de('comecar').single['corpo'] as List).addAll([novoBloco('esperar'), novoBloco('destruir')]));
+    r.ver(r.de('comecar').single);
+    await tela(t, EditorBlocos(r), cel);
+    Finder texto(String x) => find.textContaining(x).hitTestable();
+    List<Object?> corpo(Bloco g) => [for (final b in g['corpo'] as List) (b as Map)['t']];
+    String zoom() => t.widget<Text>(find.textContaining(RegExp(r'^\d+%$'))).data!;
+    // Os dois momentos ja tem lugar, sem se taparem.
+    expect([for (final g in r.naMesa) lugarDe(g)], everyElement(isNotNull));
+    expect(lugarDe(r.raizes[0]), isNot(lugarDe(r.raizes[1])));
+    // No vazio o bloco fica solto: guarda-se, mas nao vai para o jogo.
+    expect(gerarLua(r.raizes).texto, contains('destruir'));
+    final d = t.getRect(texto('destruir').first);
+    await levar(t, d.topLeft + const Offset(4, 4), const Offset(90, 430));
+    expect(corpo(r.de('comecar').single), ['esperar']);
+    expect(corpo(r.raizes.last), ['destruir']);
+    expect(solto(r.raizes.last), isTrue);
+    expect(gerarLua(r.raizes).texto, isNot(contains('destruir')));
+    r.gravar();
+    expect(lerBlocos(m.ed.lerScript(r.arquivo!))!.where(solto), hasLength(1));
+    // Levar o grupo solto por cima de um momento junta-o todo.
+    final esperar = t.getRect(texto('esperar').first);
+    await levar(t, t.getCenter(texto('Solto:').first), Offset(t.getCenter(texto('Solto:').first).dx, esperar.bottom + 14));
+    expect(corpo(r.de('comecar').single), ['esperar', 'destruir']);
+    expect(r.raizes.where(solto), isEmpty);
+    await t.tap(find.byTooltip('Desfazer'));
+    await passar(t, 3);
+    expect(r.raizes.where(solto), hasLength(1));
+    // O momento inteiro anda com o dedo e fica onde se larga.
+    final antes = lugarDe(r.de('comecar').single)!, chapeu = t.getCenter(texto('for criado').first);
+    await levar(t, chapeu, chapeu + const Offset(66, 33));
+    expect(lugarDe(r.de('comecar').single)! - antes, const Offset(66, 33));
+    // Dois dedos.
+    final a = await t.startGesture(const Offset(120, 300), pointer: 21), b = await t.startGesture(const Offset(280, 420), pointer: 22);
+    for (var i = 1; i <= 8; i++) {
+      await a.moveBy(const Offset(7, 5));
+      await b.moveBy(const Offset(-7, -5));
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    await a.up();
+    await b.up();
+    await passar(t, 12);
+    expect(zoom(), isNot('100%'));
+    // De longe, um bloco continua a encaixar onde se ve.
+    await levar(t, t.getRect(texto('destruir').first).topLeft + const Offset(3, 3), t.getRect(texto('esperar').first).bottomLeft + const Offset(-6, 14));
+    expect(corpo(r.de('comecar').single), ['esperar', 'destruir']);
+    await t.tap(find.byTooltip('Ver tudo'));
+    await passar(t, 6);
+    expect(texto('O tempo todo'), findsWidgets);
+    await t.tap(find.byTooltip('Arrumar os blocos'));
+    await passar(t, 8);
+    expect(lugarDe(r.de('comecar').single), Offset.zero);
+    await t.tap(find.byTooltip('Voltar a 100%'));
+    await passar(t, 2);
+    expect(zoom(), '100%');
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    r.dispose();
+    await t.pump(const Duration(seconds: 1));
+    m.dispose();
+  }, skip: nucleo == null);
+
+  testWidgets('publicar do editor: a ficha vem preenchida e a segunda vez e uma versao nova', (t) async {
+    final s = Servidor()..ligar();
+    Motor.conferirNoTeste = (_) async => Conferido({'ok': true, 'orientacao': 'horizontal'});
+    addTearDown(() => Motor.conferirNoTeste = null);
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    final m = await mesa(t, 'plataforma');
+    await tela(t, EditorJogo(m), cel);
+    await t.tap(find.text('Publicar'));
+    await passar(t, 30);
+    final tela1 = t.widget<Publicar>(find.byType(Publicar));
+    expect(tela1.jogo, isNull);
+    expect(tela1.capa!.existsSync(), isTrue);
+    expect(find.text('Prova'), findsWidgets);
+    expect(find.text('Procurar'), findsNothing);
+    // Sair a meio guarda o que se escreveu no projeto.
+    await t.enterText(find.widgetWithText(TextField, 'Prova'), 'Prova 2');
+    await t.pageBack();
+    await passar(t, 10);
+    expect(m.projeto.ficha['nome'], 'Prova 2');
+    expect(m.projeto.ficha['capa'], isNull);
+    Projetos.i.porFicha(m.projeto, m.projeto.ficha, jogo: '${s.jogos.first['id']}');
+    await t.runAsync(() => Projetos.i.carregar());
+    expect(Projetos.i.lista.single.jogo, '${s.jogos.first['id']}');
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+    m.dispose();
+  }, skip: nucleo == null);
+
+  test('sons: a nota sobe ao encaixar seguido e recomeca depois de uma pausa', () {
+    final t0 = DateTime(2031);
+    expect([for (var i = 0; i < 9; i++) Sons.nota(t0.add(Duration(seconds: i)))], [1, 2, 3, 4, 5, 4, 3, 2, 1]);
+    expect(Sons.nota(t0.add(const Duration(minutes: 1))), 1);
+  });
 
   testWidgets('cada categoria de blocos abre, nos dois modos, e cada bloco entra', (t) async {
     final m = await mesa(t, 'vazio');
