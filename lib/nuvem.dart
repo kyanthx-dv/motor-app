@@ -610,6 +610,13 @@ class Nuvem extends ChangeNotifier {
   // So letras, numeros, espaco e _: os outros sinais tem significado na consulta.
   static String _limpo(String t) => t.replaceAll(RegExp(r'[^\p{L}\p{N} _]', unicode: true), ' ').trim();
 
+  /// Quem segue [id] ([dele] falso) ou quem ele segue ([dele] verdadeiro), dos mais novos aos mais antigos.
+  Future<List<Map<String, dynamic>>> gente(String id, {required bool dele, int desde = 0, int limite = 50}) async {
+    final (eu, outro) = dele ? ('seguidor', 'seguido') : ('seguido', 'seguidor');
+    final l = await _req('GET', '/rest/v1/seguidores?$eu=eq.$id&select=p:perfis!seguidores_${outro}_fkey(id,usuario,nome,avatar,apagada)&order=criado_em.desc,$outro&limit=$limite&offset=$desde', auth: logado) as List;
+    return [for (final e in l) if ((e as Map)['p'] case final Map p) Map<String, dynamic>.from(p)];
+  }
+
   Future<List<Map<String, dynamic>>> pessoasNovas() async {
     final fora = {for (final b in await bloqueados()) b['id']};
     final l = await _req('GET', '/rest/v1/perfis?apagada=is.false&select=id,usuario,nome,avatar&order=criado_em.desc&limit=12', auth: logado) as List;

@@ -2287,4 +2287,12 @@ const en = <String, String>{
   'Visto de cima, anda para todos os lados': 'Top-down, moves in every direction',
   'Só nesta cena. O jogador muda junto.': 'Only in this scene. The player changes with it.',
   'Ainda sem blocos: o que ele faz no jogo': 'No blocks yet: what it does in the game',
+  'Quem {0} segue': 'People {0} follows',
+  'Seguidores de {0}': '{0}\'s followers',
+  'Ninguém por aqui ainda': 'Nobody here yet',
+  'Dá para mudar o nome 2 vezes a cada 14 dias.': 'You can change your name twice every 14 days.',
+  'Esse nome tem um palavrão. Escolha outro.': 'That name has a swear word. Choose another one.',
+  'A bio tem um palavrão. Mude e tente de novo.': 'The bio has a swear word. Change it and try again.',
+  'Você já mudou de nome 2 vezes em 14 dias. Tente mais tarde.': 'You have already changed your name twice in 14 days. Try later.',
+  'O nome do jogo tem um palavrão. Escolha outro.': 'The game name has a swear word. Choose another one.',
 };

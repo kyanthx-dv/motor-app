@@ -2287,4 +2287,12 @@ const es = <String, String>{
   'Visto de cima, anda para todos os lados': 'Visto desde arriba, se mueve en todas direcciones',
   'Só nesta cena. O jogador muda junto.': 'Solo en esta escena. El jugador cambia también.',
   'Ainda sem blocos: o que ele faz no jogo': 'Aún sin bloques: qué hace en el juego',
+  'Quem {0} segue': 'A quién sigue {0}',
+  'Seguidores de {0}': 'Seguidores de {0}',
+  'Ninguém por aqui ainda': 'Nadie por aquí todavía',
+  'Dá para mudar o nome 2 vezes a cada 14 dias.': 'Puedes cambiar el nombre 2 veces cada 14 días.',
+  'Esse nome tem um palavrão. Escolha outro.': 'Ese nombre tiene una palabrota. Elige otro.',
+  'A bio tem um palavrão. Mude e tente de novo.': 'La bio tiene una palabrota. Cámbiala e inténtalo de nuevo.',
+  'Você já mudou de nome 2 vezes em 14 dias. Tente mais tarde.': 'Ya cambiaste de nombre 2 veces en 14 días. Inténtalo más tarde.',
+  'O nome do jogo tem um palavrão. Escolha outro.': 'El nombre del juego tiene una palabrota. Elige otro.',
 };

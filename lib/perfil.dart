@@ -316,17 +316,24 @@ class _CorpoState extends State<_Corpo> {
     final jogaram = _jogos.fold<int>(0, (a, j) => a + j.jogadas), id = p['id'] as String;
     final tema = TemaPerfil.de(_visual.tema), cartao = tema?.cartao ?? Cores.cartao, cartao2 = tema?.cartao2 ?? Cores.cartao2;
     final tresNumeros = [(jogaram, jogaram == 1 ? tr('jogou') : tr('jogaram')), (_seguidores, _seguidores == 1 ? tr('seguidor') : tr('seguidores')), (_seguindo, tr('seguindo'))];
+    // Seguidores e seguindo abrem a lista; "jogaram" abre os jogos (quem jogou nao se mostra).
+    final abrirNumero = <VoidCallback?>[
+      () => setState(() => _aba = 1),
+      () => abrir<void>(context, ListaDeGente(id, widget.usuario, dele: false)),
+      () => abrir<void>(context, ListaDeGente(id, widget.usuario, dele: true)),
+    ];
+    Widget numero(int i, Widget x) => _bloqueado ? x : Toque(aoTocar: abrirNumero[i], nome: '${curto(tresNumeros[i].$1)} ${tresNumeros[i].$2}', child: ExcludeSemantics(child: x));
     final numeros = largo
         ? Wrap(spacing: 24, runSpacing: 6, children: [
-            for (final (n, t) in tresNumeros) Text.rich(TextSpan(children: [TextSpan(text: curto(n), style: titulo(19)), TextSpan(text: ' $t', style: TextStyle(fontSize: 15, color: Cores.texto2))])),
+            for (final (i, (n, t)) in tresNumeros.indexed) numero(i, Text.rich(TextSpan(children: [TextSpan(text: curto(n), style: titulo(19)), TextSpan(text: ' $t', style: TextStyle(fontSize: 15, color: Cores.texto2))]))),
           ])
         : Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(color: cartao, borderRadius: BorderRadius.circular(16)),
       child: Row(children: [
         for (final (i, (n, t)) in tresNumeros.indexed) ...[
           if (i > 0) Container(width: 1, height: 38, color: Cores.linha),
-          Expanded(child: Column(children: [Text(curto(n), maxLines: 1, style: titulo(20)), FittedBox(fit: BoxFit.scaleDown, child: Text(t, maxLines: 1, style: TextStyle(fontSize: 13.5, color: Cores.texto2)))])),
+          Expanded(child: numero(i, Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Column(children: [Text(curto(n), maxLines: 1, style: titulo(20)), FittedBox(fit: BoxFit.scaleDown, child: Text(t, maxLines: 1, style: TextStyle(fontSize: 13.5, color: Cores.texto2)))])))),
         ],
       ]),
     );
@@ -523,6 +530,61 @@ Map<String, String> redesDe(Map<String, dynamic> p) {
     for (final k in redes.keys)
       if (r is Map && r[k] is String && nomeNaRede(k, r[k] as String) == r[k]) k: r[k] as String,
   };
+}
+
+/// Quem segue alguem, ou quem essa pessoa segue. Vem de 50 em 50.
+class ListaDeGente extends StatefulWidget {
+  const ListaDeGente(this.id, this.usuario, {super.key, required this.dele});
+  final String id, usuario;
+  final bool dele;
+
+  @override
+  State<ListaDeGente> createState() => _ListaDeGenteState();
+}
+
+class _ListaDeGenteState extends State<ListaDeGente> {
+  final _l = <Map<String, dynamic>>[], _vi = <Object?>{};
+  int _desde = 0;
+  bool _lendo = false, _fim = false;
+  String? _erro;
+
+  @override
+  void initState() {
+    super.initState();
+    _ler();
+  }
+
+  Future<void> _ler() async {
+    if (_lendo) return;
+    setState(() => (_lendo = true, _erro = null));
+    try {
+      final l = await Nuvem.i.gente(widget.id, dele: widget.dele, desde: _desde);
+      if (!mounted) return;
+      _desde += 50;
+      _l.addAll(l.where((g) => g['apagada'] != true && _vi.add(g['id'])));
+      _fim = l.length < 50;
+    } on ErroNuvem catch (e) {
+      _erro = e.msg;
+    }
+    if (mounted) setState(() => _lendo = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Pagina(
+        nome: widget.dele ? tr('Quem {0} segue', [widget.usuario]) : tr('Seguidores de {0}', [widget.usuario]),
+        largura: 640,
+        child: _l.isEmpty && _erro != null
+            ? Falhou(_erro!, deNovo: _ler)
+            : _l.isEmpty && !_fim
+                ? const Align(alignment: Alignment.topCenter, child: Carregando())
+                : _l.isEmpty
+                    ? Vazio(titulo_: tr('Ninguém por aqui ainda'), texto: '')
+                    : ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 32), children: [
+                        for (final g in _l) LinhaPessoa(id: '${g['id']}', usuario: '${g['usuario']}', nome: g['nome'] as String?, foto: g['avatar'] as String?),
+                        if (_erro != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(tr(_erro!), style: TextStyle(color: Cores.texto2))),
+                        if (!_fim) Padding(padding: const EdgeInsets.only(top: 14), child: Botao(tr('Ver mais'), principal: false, aoTocar: _lendo ? null : _ler)),
+                      ]),
+      );
 }
 
 class Guardados extends StatefulWidget {

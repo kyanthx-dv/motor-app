@@ -227,6 +227,7 @@ class Servidor {
       'notificacoes' => notificacoes,
       'aceites' => aceitou || (antiga && q['versao'] == null) ? [{'versao': versaoRegras}] : const <Object>[],
       'bloqueios' => [for (final b in bloqueados) {'perfis': b}],
+      'seguidores' when q['select']?.startsWith('p:') ?? false => [for (final p in pessoas) {'p': p}],
       'seguidores' when q['seguidor'] == 'eq.$eu' => [{'seguido': nia}],
       _ => const <Object>[],
     };

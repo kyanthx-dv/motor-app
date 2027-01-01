@@ -358,6 +358,13 @@ void main() {
       await passar(t);
       expect(find.text('kyan.dev'), findsOneWidget);
       expect(find.text('11/2026'), findsOneWidget);
+      // Os numeros abrem a lista de pessoas.
+      await tela(t, const PerfilTela('nia', key: ValueKey('nia0')), tam);
+      await t.tap(find.byWidgetPredicate((w) => w is Toque && (w.nome?.endsWith('seguindo') ?? false)));
+      await passar(t);
+      expect(find.text('Quem nia segue'), findsOneWidget);
+      expect(find.byType(LinhaPessoa), findsNWidgets(Servidor.pessoas.length));
+      expect(t.takeException(), isNull);
       s.bloqueados = [Servidor.pessoas.first];
       await tela(t, const PerfilTela('nia', key: ValueKey('nia')), tam);
       expect(find.text('Você bloqueou esta pessoa'), findsOneWidget);
@@ -729,7 +736,7 @@ void main() {
   });
 
   test('numeros curtos', () {
-    expect([curto(999), curto(1000), curto(1234), curto(12400), curto(2500000)], ['999', '1 mil', '1,2 mil', '12 mil', '2,5 mi']);
+    expect([for (final n in [999, 1000, 1234, 1999, 12400, 999999, 1000000, 2500000]) curto(n)], ['999', '1K', '1,2K', '1,9K', '12K', '999K', '1M', '2,5M']);
   });
   for (final (nome, tam) in [('pc', pc), ('celular', cel)]) {
     testWidgets('o que a equipe remove sai logo das listas, e o arquivo sai da nuvem ($nome)', (t) async {

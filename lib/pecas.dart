@@ -495,8 +495,13 @@ String haQuanto(DateTime d) {
   return '${l.day.toString().padLeft(2, '0')}/${l.month.toString().padLeft(2, '0')}/${l.year}';
 }
 
-/// 1234 -> 1,2 mil
-String curto(int n) => n < 1000 ? '$n' : (n < 1000000 ? tr('{0} mil', [(n / 1000).toStringAsFixed(n < 10000 ? 1 : 0).decimal.replaceAll(',0', '')]) : tr('{0} mi', [(n / 1000000).toStringAsFixed(1).decimal]));
+/// 999, 1K, 1,9K, 12K, 1M. Corta em vez de arredondar: 1999 ainda nao e 2K.
+String curto(int n) {
+  if (n < 1000) return '$n';
+  final (d, letra) = n < 1000000 ? (1000, 'K') : n < 1000000000 ? (1000000, 'M') : (1000000000, 'B');
+  final x = n * 10 ~/ d; // decimos
+  return '${x >= 100 || x % 10 == 0 ? '${x ~/ 10}' : (x / 10).toStringAsFixed(1).decimal}$letra';
+}
 
 /// Abre uma tela com um desvanecer curto. No PC abre ao lado do menu, que fica sempre a vista;
 /// no celular, e no PC com [inteira] (editor de imagens, entrar), ocupa a janela toda.

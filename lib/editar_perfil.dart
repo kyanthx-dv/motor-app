@@ -308,6 +308,7 @@ class _EditarPerfilState extends State<EditarPerfil> {
 
   List<Widget> _textos() => [
         _campo(tr('Nome'), _nome, 40, letras: TextCapitalization.words),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 0), child: Text(tr('Dá para mudar o nome 2 vezes a cada 14 dias.'), style: TextStyle(fontSize: 13.5, color: Cores.texto2))),
         const SizedBox(height: 14),
         _campo(tr('Sobre você'), _bio, 280, linhas: 3, letras: TextCapitalization.sentences),
       ];
