@@ -191,7 +191,7 @@ class _JogoTelaState extends State<JogoTela> {
           if (!_j.retirado) o(_j.noAr ? Ic.olhoFechado : Ic.olho, _j.noAr ? tr('Tirar do ar') : tr('Pôr no ar outra vez'), () => _noAr(!_j.noAr)),
           o(Ic.fechar, tr('Apagar o jogo'), _tirar, perigo: true),
         ] else ...[
-          o(Ic.bloquear, tr('Bloquear @{0}', [_j.autor]), () async {
+          o(Ic.bloquear, tr('Bloquear {0}', [_j.autor]), () async {
             if (await bloquearPessoa(context, _j.autorId, _j.autor) && mounted) {
               unawaited(Jogos.i.carregar());
               Navigator.of(context).pop();
@@ -235,7 +235,7 @@ class _JogoTelaState extends State<JogoTela> {
             Expanded(
               child: Toque(
                 aoTocar: () => abrirPerfil(context, _j.autor),
-                nome: tr('Perfil de @{0}', [_j.autor]),
+                nome: tr('Perfil de {0}', [_j.autor]),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Foto(_j.autor, Posts.i.fotoDe(_j.autor), tamanho: 42),
                   const SizedBox(width: 11),
@@ -373,7 +373,7 @@ class _Origem extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(tr('Feito a partir de'), style: TextStyle(fontSize: 14, color: Cores.texto2)),
-              Text(sabe ? '${j.baseTitulo}${j.baseAutor == null ? '' : tr(', de @{0}', [j.baseAutor])}' : tr('Um modelo que já não está na Veyra'), style: forte),
+              Text(sabe ? '${j.baseTitulo}${j.baseAutor == null ? '' : tr(', de {0}', [j.baseAutor])}' : tr('Um modelo que já não está na Veyra'), style: forte),
             ]),
           ),
           if (sabe) Icone(Ic.seta, tamanho: 20, cor: Cores.texto2),
@@ -395,7 +395,7 @@ Future<void> usarModelo(BuildContext c, Jogo j) async {
     c,
     tr('Usar {0}', [j.titulo]),
     (d) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(tr('A Veyra cria uma pasta de projeto para você abrir no editor e mudar o que quiser.\n\nO nome de @{0} aparece no seu jogo. Ele pode ser publicado na Veyra, mas não exportado em APK ou .exe.', [j.autor]), style: const TextStyle(height: 1.45)),
+      Text(tr('A Veyra cria uma pasta de projeto para você abrir no editor e mudar o que quiser.\n\nO nome de {0} aparece no seu jogo. Ele pode ser publicado na Veyra, mas não exportado em APK ou .exe.', [j.autor]), style: const TextStyle(height: 1.45)),
       const SizedBox(height: 18),
       Botao(tr('Escolher onde guardar'), aoTocar: () => Navigator.pop(d, true)),
     ]),
@@ -457,7 +457,7 @@ class CartaoDestaque extends StatelessWidget {
       aoTocar: () => abrirJogo(context, j),
       raio: 18,
       sobe: true,
-      nome: tr('Jogo {0}, de @{1}', [j.titulo, j.autor]),
+      nome: tr('Jogo {0}, de {1}', [j.titulo, j.autor]),
       child: Moldada(
         raio: 18,
         child: ColoredBox(
@@ -491,7 +491,7 @@ class CartaoJogo extends StatelessWidget {
         aoTocar: () => abrirJogo(context, j),
         sobe: true,
         raio: 14,
-        nome: tr('Jogo {0}, de @{1}', [j.titulo, j.autor]),
+        nome: tr('Jogo {0}, de {1}', [j.titulo, j.autor]),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Moldada(child: AspectRatio(aspectRatio: 16 / 9.4, child: CapaPost(j))),
           const SizedBox(height: 9),
@@ -524,7 +524,7 @@ class LinhaJogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Toque(
         aoTocar: () => abrirJogo(context, j),
-        nome: tr('Jogo {0}, de @{1}', [j.titulo, j.autor]),
+        nome: tr('Jogo {0}, de {1}', [j.titulo, j.autor]),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 9),
           child: Row(children: [

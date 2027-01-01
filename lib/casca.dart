@@ -28,6 +28,7 @@ import 'pecas.dart';
 import 'perfil.dart';
 import 'plumas.dart';
 import 'posts.dart';
+import 'subabas.dart';
 import 'tema.dart';
 import 'visual.dart';
 
@@ -99,7 +100,14 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver, SingleTicker
 
   void _soltar(double fim, [double velocidade = 0]) => _passo.animateWith(SpringSimulation(const SpringDescription(mass: 1, stiffness: 420, damping: 41), _passo.value, fim, velocidade, tolerance: const Tolerance(distance: 0.002, velocity: 0.02)));
 
+  /// As subabas de cada secao. A que esta a ser puxada, enquanto dura o gesto.
+  final _vagas = {for (var i = 0; i < 7; i++) i: VagaSub()};
+  DeslizavelState? _sub;
+  bool _decidiu = false;
+
   void _comecarAPuxar(DragStartDetails d) {
+    _sub = null;
+    _decidiu = false;
     if (_para != null) {
       _passo.stop();
       _assentar();
@@ -111,6 +119,12 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver, SingleTicker
     final aqui = _lugar(_aba);
     if (aqui < 0) return;
     _puxei += d.delta.dx;
+    if (!_decidiu && _puxei != 0) {
+      _decidiu = true;
+      final t = _vagas[_aba]!.tela;
+      if (t != null && t.pode(_puxei < 0 ? 1 : -1)) _sub = t;
+    }
+    if (_sub != null) return _sub!.arrastar(_puxei / largura);
     final alvo = aqui + (_puxei < 0 ? 1 : -1);
     final para = _puxei == 0 || alvo < 0 || alvo >= _secoes.length ? null : _secoes[alvo].$1;
     if (para != _para) {
@@ -123,6 +137,11 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver, SingleTicker
   }
 
   void _largar(double velocidade, double largura) {
+    if (_sub case final s?) {
+      _sub = null;
+      s.largar(velocidade / largura);
+      return;
+    }
     if (_para == null) return;
     // Para a frente e no sentido em que se puxou.
     final v = velocidade * (_puxei < 0 ? -1 : 1) / largura;
@@ -304,7 +323,7 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver, SingleTicker
                                 }
                                 return false;
                               },
-                              child: _tela(i),
+                              child: CascaSub(vaga: _vagas[i]!, child: _tela(i)),
                             ),
                           ),
                         ),
@@ -429,7 +448,7 @@ class _Lateral extends StatelessWidget {
                   child: Row(children: [
                     Foto(u, Posts.i.fotoDe(u), tamanho: 38),
                     const SizedBox(width: 12),
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('@$u', overflow: TextOverflow.ellipsis, style: forte), Text(tr('Ver perfil'), style: TextStyle(color: Cores.texto2, fontSize: 13))])),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('$u', overflow: TextOverflow.ellipsis, style: forte), Text(tr('Ver perfil'), style: TextStyle(color: Cores.texto2, fontSize: 13))])),
                   ]),
                 ),
               )), BotaoIcone(Ic.trocar, tr('Trocar de conta'), cor: Cores.texto2, aoTocar: () => trocarDeConta(context))]),
@@ -456,7 +475,7 @@ class _AmigosNaApp extends StatelessWidget {
             for (final c in l)
               Toque(
                 aoTocar: () => abrir<void>(dentro.currentContext!, ConversaTela(c.id, c.usuario)),
-                nome: tr('Conversa com @{0}', [c.usuario]),
+                nome: tr('Conversa com {0}', [c.usuario]),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                   child: Row(children: [

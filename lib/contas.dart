@@ -48,7 +48,7 @@ class _ContasState extends State<_Contas> {
   }
 
   Future<void> _tirar(ContaGuardada c) async {
-    if (!await confirmar(context, tr('Tirar @{0} deste aparelho?', [c.usuario]), tr('A conta não se apaga. Para voltar a usá-la aqui, entre outra vez com a senha.'), tr('Tirar'))) return;
+    if (!await confirmar(context, tr('Tirar {0} deste aparelho?', [c.usuario]), tr('A conta não se apaga. Para voltar a usá-la aqui, entre outra vez com a senha.'), tr('Tirar'))) return;
     await Nuvem.i.esquecerConta(c);
     if (mounted) setState(() {});
   }
@@ -67,16 +67,16 @@ class _ContasState extends State<_Contas> {
               child: Toque(
                 aoTocar: () => Navigator.of(context).pop(eu ? null : c),
                 raio: 14,
-                nome: '@${c.usuario}',
+                nome: '${c.usuario}',
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(10, 9, 4, 9),
                   decoration: BoxDecoration(color: eu ? Cores.mentaFundo : null, borderRadius: BorderRadius.circular(14)),
                   child: Row(children: [
                     Foto(c.usuario, c.foto ?? Posts.i.fotoDe(c.usuario), tamanho: 46),
                     const SizedBox(width: 13),
-                    Expanded(child: Text('@${c.usuario}', maxLines: 1, overflow: TextOverflow.ellipsis, style: forte.copyWith(fontSize: 16))),
+                    Expanded(child: Text('${c.usuario}', maxLines: 1, overflow: TextOverflow.ellipsis, style: forte.copyWith(fontSize: 16))),
                     if (n > 0) Conta(n),
-                    if (eu) Padding(padding: const EdgeInsets.all(10), child: Icone(Ic.certo, tamanho: 22, cor: Cores.menta)) else BotaoIcone(Ic.fechar, tr('Tirar @{0} deste aparelho', [c.usuario]), cor: Cores.texto2, aoTocar: () => _tirar(c)),
+                    if (eu) Padding(padding: const EdgeInsets.all(10), child: Icone(Ic.certo, tamanho: 22, cor: Cores.menta)) else BotaoIcone(Ic.fechar, tr('Tirar {0} deste aparelho', [c.usuario]), cor: Cores.texto2, aoTocar: () => _tirar(c)),
                   ]),
                 ),
               ),

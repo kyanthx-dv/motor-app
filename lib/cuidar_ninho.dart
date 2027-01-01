@@ -199,7 +199,7 @@ class _MudarState extends State<_Mudar> {
       final p = await abrir<Map<String, dynamic>>(context, const PessoasTela(escolher: true));
       if (p == null || !mounted) return;
       para = ['${p['id']}'];
-      if (!await confirmar(context, tr('Dar {0}?', [widget.i.nome]), tr('Vai para @{0}, que é avisada. Dar não se desfaz.', [p['usuario']]), tr('Dar'), perigo: false)) return;
+      if (!await confirmar(context, tr('Dar {0}?', [widget.i.nome]), tr('Vai para {0}, que é avisada. Dar não se desfaz.', [p['usuario']]), tr('Dar'), perigo: false)) return;
     } else {
       if (!await confirmar(context, tr('Dar {0}?', [widget.i.nome]), tr('Cada pessoa recebe e é avisada. Dar não se desfaz.'), tr('Dar'), perigo: false)) return;
     }

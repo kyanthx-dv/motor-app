@@ -7,6 +7,7 @@ import 'lingua.dart';
 import 'novo_post.dart';
 import 'pecas.dart';
 import 'posts.dart';
+import 'subabas.dart';
 import 'tema.dart';
 import 'topo.dart';
 import 'video.dart';
@@ -62,10 +63,10 @@ class _ComunidadeState extends State<Comunidade> {
           ),
         SizedBox(width: double.infinity, child: Abas([tr('Para você'), tr('Vídeos'), tr('Imagens'), tr('Seguindo')], _filtro, (n) => setState(() => _filtro = n), margem: m)),
         Expanded(
-          child: ListenableBuilder(
+          child: Deslizavel(total: 4, atual: _filtro, mudar: (n) => setState(() => _filtro = n), child: ListenableBuilder(
             listenable: Posts.i,
             builder: (_, __) => RefreshIndicator(onRefresh: Posts.i.carregar, child: ListView(key: PageStorageKey(_filtro), padding: EdgeInsets.fromLTRB(m, largo ? 24 : 16, m, 96 + MediaQuery.paddingOf(context).bottom), children: [_lista()])),
-          ),
+          )),
         ),
       ]),
       if (!largo) Positioned(right: 16, bottom: 10 + MediaQuery.paddingOf(context).bottom, child: Toque(aoTocar: () => novoPost(context), nome: tr('Publicar'), raio: 18, child: Container(width: 58, height: 58, alignment: Alignment.center, decoration: BoxDecoration(color: Cores.menta, borderRadius: BorderRadius.circular(18), boxShadow: [BoxShadow(color: Cores.mentaEscura, offset: const Offset(0, 3))]), child: Icone(Ic.mais, tamanho: 28, cor: Cores.sobreMenta)))),

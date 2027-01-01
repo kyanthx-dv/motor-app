@@ -202,7 +202,7 @@ class _MeusJogosState extends State<MeusJogos> {
         else
           for (final j in l)
             cartaoDoMeuJogo(context, j, aoVoltar: () => mounted ? _ler() : null),
-        Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 0), child: Text(tr('O jogo é feito no editor, no PC. Aqui você publica, troca a versão ou tira do ar.'), style: apagado.copyWith(height: 1.4))),
+        Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 0), child: Text(tr('O jogo é feito no editor, no PC ou no celular. Aqui você publica, troca a versão ou tira do ar.'), style: apagado.copyWith(height: 1.4))),
       ]),
     );
   }

@@ -66,12 +66,12 @@ class _Menu extends StatelessWidget {
                     ? Text(tr('Menu'), style: titulo(20))
                     : Toque(
                         aoTocar: () => ir(trocarDeConta),
-                        nome: tr('@{0}, trocar de conta', [u]),
+                        nome: tr('{0}, trocar de conta', [u]),
                         child: ExcludeSemantics(
                           child: Row(children: [
                             Foto(u, Posts.i.fotoDe(u), tamanho: 40),
                             const SizedBox(width: 12),
-                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('@$u', maxLines: 1, overflow: TextOverflow.ellipsis, style: titulo(19)), Text(tr('Trocar de conta'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2))])),
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('$u', maxLines: 1, overflow: TextOverflow.ellipsis, style: titulo(19)), Text(tr('Trocar de conta'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2))])),
                           ]),
                         ),
                       ),

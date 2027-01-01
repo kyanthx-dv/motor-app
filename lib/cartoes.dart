@@ -143,7 +143,7 @@ class AutorPost extends StatelessWidget {
         alignment: Alignment.centerLeft,
         child: Toque(
           aoTocar: () => abrirPerfil(context, p.autor),
-          nome: tr('Perfil de @{0}', [p.autor]),
+          nome: tr('Perfil de {0}', [p.autor]),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Foto(p.autor, Posts.i.fotoDe(p.autor), tamanho: 44),
             const SizedBox(width: 12),
@@ -288,14 +288,14 @@ class CartaoPost extends StatelessWidget {
     final linha = Row(children: [
       Foto(p.autor, Posts.i.fotoDe(p.autor), tamanho: 20),
       const SizedBox(width: 7),
-      Expanded(child: AutorLinha(p.autor)),
+      Expanded(child: AutorLinha(p.autor, tamanho: 13.5)),
       Curtir(p),
     ]);
     return Toque(
       aoTocar: () => aoTocar == null ? abrirPost(context, p) : aoTocar!(p),
       sobe: true,
       raio: 16,
-      nome: tr('{0}, de @{1}', [p.titulo, p.autor]),
+      nome: tr('{0}, de {1}', [p.titulo, p.autor]),
       child: soTexto
           ? Container(
               padding: const EdgeInsets.fromLTRB(14, 14, 10, 4),
@@ -364,7 +364,7 @@ class LinhaPost extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Toque(
         aoTocar: () => abrirPost(context, p),
-        nome: tr('{0}, de @{1}', [p.titulo, p.autor]),
+        nome: tr('{0}, de {1}', [p.titulo, p.autor]),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(children: [
@@ -392,7 +392,7 @@ class LinhaPessoa extends StatelessWidget {
         Expanded(
           child: Toque(
             aoTocar: () => abrirPerfil(context, usuario),
-            nome: tr('Perfil de @{0}', [usuario]),
+            nome: tr('Perfil de {0}', [usuario]),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(children: [

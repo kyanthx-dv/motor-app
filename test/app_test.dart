@@ -21,6 +21,7 @@ import 'package:veyra/posts.dart';
 import 'package:veyra/prefs.dart';
 import 'package:veyra/privacidade.dart';
 import 'package:veyra/regras.dart';
+import 'package:veyra/subabas.dart';
 import 'package:veyra/tema.dart';
 import 'package:veyra/video.dart';
 import 'package:veyra/ninho.dart';
@@ -140,7 +141,7 @@ void main() {
       await t.ensureVisible(find.text('Responder'));
       await t.tap(find.text('Responder'));
       await passar(t);
-      expect(find.text('Respondendo a @zed'), findsOneWidget);
+      expect(find.text('Respondendo a zed'), findsOneWidget);
       await t.enterText(find.byType(TextField), 'Obrigado');
       await t.tap(find.bySemanticsLabel('Enviar comentário'));
       await passar(t);
@@ -161,10 +162,15 @@ void main() {
     Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
     // O post e da nia: so apago o meu.
     await tela(t, PostTela(Post(s.posts[0])), cel);
-    expect(find.text('Apagar'), findsOneWidget);
+    final pontos = find.byWidgetPredicate((w) => w is Toque && (w.nome ?? '').startsWith('Mais opções do comentário'));
+    await t.tap(pontos.first); // do zed
+    await passar(t);
+    expect(find.text('Apagar'), findsNothing);
+    expect(find.text('Denunciar'), findsOneWidget);
     // O post e meu: apago os dois.
     await tela(t, PostTela(Post(s.posts[2]), key: UniqueKey()), cel);
-    expect(find.text('Apagar'), findsNWidgets(2));
+    await t.tap(pontos.first);
+    await passar(t);
     await t.tap(find.text('Apagar').first);
     await passar(t);
     expect(find.textContaining('As respostas a ele (1)'), findsOneWidget);
@@ -286,7 +292,7 @@ void main() {
       expect([x['alvo_tipo'], x['alvo_id'], x['motivo']], ['post', 'p1', 'direitos']);
       await t.tap(find.byTooltip('Mais opções').hitTestable());
       await passar(t);
-      await t.tap(find.text('Bloquear @nia'));
+      await t.tap(find.text('Bloquear nia'));
       await passar(t);
       await t.tap(find.text('Bloquear'));
       await passar(t);
@@ -353,21 +359,23 @@ void main() {
       }
     }
 
-    // No topo da tela, fora das filas que ja rolam para o lado.
-    await t.dragFrom(const Offset(200, 30), const Offset(-40, 0));
-    await assenta();
-    expect(aqui(), 0);
-    await t.dragFrom(const Offset(300, 30), const Offset(-240, 0));
-    await assenta();
+    Future<void> puxar(double dx) async {
+      await t.dragFrom(Offset(dx < 0 ? 300 : 90, 30), Offset(dx, 0));
+      await assenta();
+    }
+
+    int sub() => t.widget<Deslizavel>(find.byType(Deslizavel).hitTestable().first).atual;
+    await puxar(-40); // pouco: volta
+    expect((aqui(), sub()), (0, 0));
+    await puxar(-240); // primeiro as subabas do Inicio
+    expect((aqui(), sub()), (0, 1));
+    await puxar(-240);
+    expect((aqui(), sub()), (0, 2));
+    await puxar(-240); // acabaram: a seccao seguinte
     expect(aqui(), 1);
     expect(find.text('Os gatos agora miam').hitTestable(), findsWidgets);
-    // Na primeira nao ha nada antes.
-    await t.dragFrom(const Offset(100, 30), const Offset(240, 0));
-    await assenta();
-    expect(aqui(), 0);
-    await t.dragFrom(const Offset(100, 30), const Offset(240, 0));
-    await assenta();
-    expect(aqui(), 0);
+    await puxar(240); // na primeira da Comunidade volta-se ao Inicio, onde se estava
+    expect((aqui(), sub()), (0, 2));
     // Segurar na barra: o nome aparece, segue o dedo e abre onde se larga.
     final g = await t.startGesture(t.getCenter(daBarra('Início')));
     await t.pump(const Duration(milliseconds: 700));
@@ -994,7 +1002,7 @@ void main() {
     for (final e in <Object>[...NomeEnfeitado.daCasa.keys, {'modo': 'zzz', 'cores': 3}]) {
       await tela(t, Center(child: SizedBox(width: 120, child: NomeDe('nome_bem_comprido_demais', prova: true, efeito: e, fonte: 'f_pixel', mexe: true, estilo: const TextStyle(fontSize: 26)))), cel);
       await t.pump(const Duration(seconds: 1));
-      expect(find.bySemanticsLabel('@nome_bem_comprido_demais'), findsOneWidget, reason: '$e');
+      expect(find.bySemanticsLabel('nome_bem_comprido_demais'), findsOneWidget, reason: '$e');
       expect(t.takeException(), isNull, reason: '$e');
     }
     for (final f in fontesDoNome.keys) {

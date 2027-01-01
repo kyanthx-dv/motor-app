@@ -15,13 +15,22 @@ import 'paisagem.dart';
 import 'pecas.dart';
 import 'prefs.dart';
 import 'publicar.dart';
+import 'subabas.dart';
 import 'tema.dart';
 import 'visual.dart';
 import 'topo.dart';
 
 /// Inicio: so jogos. O que esta em alta ocupa o topo; sem nenhum jogo, fica a paisagem.
-class Inicio extends StatelessWidget {
+class Inicio extends StatefulWidget {
   const Inicio({super.key});
+
+  @override
+  State<Inicio> createState() => _InicioState();
+}
+
+class _InicioState extends State<Inicio> {
+  /// Para voce, Em alta, Novos.
+  int _aba = 0;
 
   static const _sombra = [Shadow(color: Color(0xCC060B18), blurRadius: 12, offset: Offset(0, 1))];
 
@@ -29,7 +38,6 @@ class Inicio extends StatelessWidget {
     final h = DateTime.now().hour;
     final ola = h >= 5 && h < 12 ? tr('Bom dia') : (h >= 12 && h < 18 ? tr('Boa tarde') : tr('Boa noite'));
     final u = Nuvem.i.usuario;
-    void buscar() => abrir<void>(context, const Busca());
     final nome = j?.titulo ?? (u == null ? ola : '$ola, $u');
     final frase = j == null ? (u == null ? tr('Crie a sua conta para publicar e seguir pessoas.') : tr('O que você está criando hoje?')) : j.texto.split('\n').first.trim();
     final textos = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -42,28 +50,6 @@ class Inicio extends StatelessWidget {
       child: Stack(fit: StackFit.expand, children: [
         if (j == null) Paisagem(key: ValueKey(Prefs.i.hora)) else GestureDetector(onTap: () => abrirJogo(context, j), child: CapaGrande(j, largura: largo ? 1600 : 900)),
         const Align(alignment: Alignment.bottomCenter, child: FractionallySizedBox(heightFactor: 0.7, child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x000B1220), Color(0xB30B1220)])), child: SizedBox.expand())))),
-        if (largo)
-          Positioned(
-            top: 22,
-            left: 36,
-            right: 36,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 340),
-                child: Toque(
-                  aoTocar: buscar,
-                  nome: tr('Buscar jogos e pessoas'),
-                  child: Container(
-                    height: 46,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(color: Cores.vidro, borderRadius: BorderRadius.circular(12)),
-                    child: Row(children: [Icone(Ic.buscar, cor: Colors.white), SizedBox(width: 12), Expanded(child: Text(tr('Buscar jogos e pessoas'), overflow: TextOverflow.ellipsis, style: TextStyle(color: Color(0xFFC3CCDC))))]),
-                  ),
-                ),
-              ),
-            ),
-          ),
         Positioned(
           left: largo ? 36 : 16,
           right: largo ? 36 : 16,
@@ -85,8 +71,7 @@ class Inicio extends StatelessWidget {
         final g = Jogos.i;
         final destaque = g.novos.isEmpty ? null : g.novos.reduce((a, b) => _peso(b) > _peso(a) ? b : a);
         // O do topo nao se repete em baixo.
-        final novos = g.novos.where((x) => x != destaque).take(largo ? 8 : 6).toList();
-        final jogados = g.novos.length < 8 ? const <Jogo>[] : (g.novos.where((x) => x != destaque && x.jogadas > 0).toList()..sort((a, b) => b.jogadas.compareTo(a.jogadas))).take(10).toList();
+        final novos = g.novos.where((x) => x != destaque && !g.continuar.any((c) => c.id == x.id)).take(largo ? 8 : 6).toList();
         final modelos = g.modelos.take(largo ? 3 : 4).toList();
         Widget tit(String t, {VoidCallback? tudo}) => Padding(
               padding: EdgeInsets.fromLTRB(m, 0, m - 8, 6),
@@ -124,27 +109,22 @@ class Inicio extends StatelessWidget {
                 decoration: BoxDecoration(color: Cores.fundo, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
                 padding: const EdgeInsets.only(top: 16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  FilaAmigos(margem: m, titulo_: (t) => tit(t)),
                   // Fica mesmo sem internet: sao os que ja estao no aparelho.
                   if (g.continuar.isNotEmpty) ...[
                     tit(tr('Continuar jogando')),
                     fila(g.continuar, _jogou),
                     const SizedBox(height: 18),
                   ],
+                  FilaAmigos(margem: m, titulo_: (t) => tit(t)),
                   if (g.carregando && !g.carregou)
                     Padding(padding: EdgeInsets.fromLTRB(m, 10, m, 0), child: const MuralVazio())
                   else if (g.erro != null && !g.carregou)
                     Falhou(g.erro!, deNovo: g.carregar)
                   else if (g.novos.isEmpty)
-                    Vazio(titulo_: tr('Ainda não há jogos por aqui'), texto: tr('O primeiro pode ser o seu. Exporte no editor e publique aqui.'), acao: tr('Ir para a Comunidade'), aoTocar: () => Casca.irPara(context, Casca.comunidade))
+                    Vazio(titulo_: tr('Ainda não há jogos por aqui'), texto: tr('O primeiro pode ser o seu. Crie no editor, no PC ou no celular, e publique aqui.'), acao: tr('Ir para a Comunidade'), aoTocar: () => Casca.irPara(context, Casca.comunidade))
                   else ...[
-                    if (jogados.length >= 4) ...[
-                      tit(tr('Mais jogados'), tudo: () => abrir<void>(context, const ListaJogos(modelos: false))),
-                      fila(jogados, (j) => j.jogadas == 1 ? tr('1 pessoa jogou') : tr('{0} jogaram', [curto(j.jogadas)])),
-                      const SizedBox(height: 18),
-                    ],
                     if (novos.isNotEmpty) ...[
-                      tit(tr('Novos'), tudo: () => abrir<void>(context, const ListaJogos(modelos: false))),
+                      tit(tr('Descubra'), tudo: () => setState(() => _aba = 2)),
                       Padding(
                         padding: EdgeInsets.symmetric(horizontal: m),
                         // Um ou dois numa grade deixavam meia tela vazia.
@@ -161,7 +141,7 @@ class Inicio extends StatelessWidget {
                           child: Row(children: [
                             Image.asset('assets/voo.png', width: 64, excludeFromSemantics: true),
                             const SizedBox(width: 16),
-                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(tr('O próximo pode ser o seu'), style: titulo(18)), Text(tr('Exporte no editor e publique aqui.'), style: apagado)])),
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(tr('O próximo pode ser o seu'), style: titulo(18)), Text(tr('Crie no editor, no PC ou no celular, e publique aqui.'), style: apagado)])),
                             const SizedBox(width: 10),
                             BotaoIcone(Ic.mais, tr('Publicar um jogo'), aoTocar: () => meusJogos(context)),
                           ]),
@@ -184,9 +164,60 @@ class Inicio extends StatelessWidget {
             ),
           ]),
         );
-        // No celular o topo fica preso: a lista nao passa por tras das horas.
-        return largo ? lista : Column(children: [const Topo('veyra'), Expanded(child: lista)]);
+        final corpo = Deslizavel(total: 3, atual: _aba, mudar: (n) => setState(() => _aba = n), child: _aba == 0 ? lista : _ordem(context, g, m, largo));
+        final abas = Abas([tr('Para você'), tr('Em alta'), tr('Novos')], _aba, (n) => setState(() => _aba = n), margem: largo ? 0 : m);
+        // O topo fica preso: a lista nao passa por tras das horas.
+        if (!largo) return Column(children: [const Topo('veyra'), SizedBox(width: double.infinity, child: abas), Expanded(child: corpo)]);
+        return Column(children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(m, 16, m, 14),
+            child: Row(children: [
+              Expanded(child: abas),
+              const SizedBox(width: 24),
+              SizedBox(
+                width: 300,
+                child: Toque(
+                  aoTocar: () => abrir<void>(context, const Busca()),
+                  nome: tr('Buscar jogos e pessoas'),
+                  child: Container(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 15),
+                    decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(12)),
+                    child: Row(children: [Icone(Ic.buscar, cor: Cores.texto2), const SizedBox(width: 12), Expanded(child: Text(tr('Buscar jogos e pessoas'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Cores.texto2)))]),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+          Expanded(child: corpo),
+        ]);
       },
+    );
+  }
+
+  /// Em alta, com o lugar de cada um, ou os mais novos.
+  Widget _ordem(BuildContext context, Jogos g, double m, bool largo) {
+    final l = [...g.novos];
+    _aba == 1 ? l.sort((a, b) => _peso(b).compareTo(_peso(a))) : l.sort((a, b) => b.quando.compareTo(a.quando));
+    final base = EdgeInsets.fromLTRB(m, 16, m, 28 + MediaQuery.paddingOf(context).bottom);
+    return RefreshIndicator(
+      onRefresh: g.carregar,
+      child: ListView(key: PageStorageKey('inicio $_aba'), padding: base, children: [
+        if (g.carregando && !g.carregou)
+          const MuralVazio()
+        else if (g.erro != null && !g.carregou)
+          Falhou(g.erro!, deNovo: g.carregar)
+        else if (l.isEmpty)
+          Vazio(titulo_: tr('Ainda não há jogos por aqui'), texto: tr('O primeiro pode ser o seu. Crie no editor, no PC ou no celular, e publique aqui.'))
+        else if (_aba == 2)
+          GradeJogos(l)
+        else
+          for (final (i, j) in l.take(50).indexed)
+            Row(children: [
+              SizedBox(width: 34, child: Text('${i + 1}', style: titulo(20).copyWith(color: i == 0 ? Cores.ambar : Cores.texto2))),
+              Expanded(child: LinhaJogo(j)),
+            ]),
+      ]),
     );
   }
 
@@ -307,8 +338,8 @@ class _FilaAmigosState extends State<FilaAmigos> {
 
                   return _cartao(
                     nome: joga
-                        ? tr('Jogar {0} com @{1}', [c.jogando, c.usuario])
-                        : [n > 0 ? tr('Conversa com @{0}, {1} por ler', [c.usuario, n]) : tr('Conversa com @{0}', [c.usuario]), if (c.naApp) tr('Na app agora')].join(', '),
+                        ? tr('Jogar {0} com {1}', [c.jogando, c.usuario])
+                        : [n > 0 ? tr('Conversa com {0}, {1} por ler', [c.usuario, n]) : tr('Conversa com {0}', [c.usuario]), if (c.naApp) tr('Na app agora')].join(', '),
                     f: joga ? () => _jogarTambem(c.jogandoId!) : conversar,
                     foto: Stack(clipBehavior: Clip.none, children: [
                       Foto(c.usuario, c.avatar, tamanho: 54),

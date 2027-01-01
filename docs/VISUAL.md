@@ -166,3 +166,10 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - Início sem posts. `FilaAmigos` são cartões: quem está jogando vem primeiro, com "Jogar também" (`jogando`, em `ver_conversas`, `servidor/0.12.2.sql`; quem esconde a presença não aparece).
 - No PC: Criar é o botão principal, a marca desliza entre os itens e os amigos na app ficam sempre à vista.
 - Nome de quem fez: sempre `NomeDe` ou `AutorLinha`, nunca um `Text('@...')`, para o selo aparecer. Vídeos: dois toques curtem.
+
+## 0.12.3: subabas e nomes sem "@"
+
+- `subabas.dart`: `Deslizavel` envolve o conteúdo de umas `Abas`. O dedo passa pelas subabas e, na última, a casca leva à seção seguinte. Usar em toda tela com `Abas`.
+- Início: Para você, Em alta e Novos. Em "Para você": destaque, continuar, amigos, descobrir.
+- Nomes de pessoas sem "@". Só um comentário que responde a alguém o leva, para se ver que é uma pessoa.
+- Comentário: "Responder" à vista, o resto no "⋯".

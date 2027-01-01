@@ -61,7 +61,7 @@ void main() {
     expect(tr('há {0} dias', [3]), '3 days ago');
     expect(tr('Todos#quem'), 'Everyone');
     expect(tr('Guarda-Noturno Parque'), 'Guarda-Noturno Parque'); // o nome de um jogo nao muda
-    expect(tr('Jogo {0}, de @{1}', ['a {1} b', 'zed']), 'Game a {1} b, by @zed'); // um nome com {1} nao baralha
+    expect(tr('Jogo {0}, de {1}', ['a {1} b', 'zed']), 'Game a {1} b, by zed'); // um nome com {1} nao baralha
     expect('4.2'.decimal, '4.2');
     porLingua('pt', 'pt');
     expect(tr('Todos#quem'), 'Todos');

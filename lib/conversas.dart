@@ -152,7 +152,7 @@ class _ConversasTelaState extends State<ConversasTela> {
     final sim = telaLarga(context) && _aberta?.id == c.id, nova = c.novas > 0 && !sim;
     return Toque(
       aoTocar: () => _abrir(c),
-      nome: nova ? tr('Conversa com @{0}, {1} por ler', [c.usuario, c.novas]) : tr('Conversa com @{0}', [c.usuario]),
+      nome: nova ? tr('Conversa com {0}, {1} por ler', [c.usuario, c.novas]) : tr('Conversa com {0}', [c.usuario]),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
         color: sim ? Cores.cartao : null,
@@ -398,7 +398,7 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
     if (j != null && mounted) await _mandar(j);
   }
 
-  void _opcoes() => folha<void>(context, '@${widget.usuario}', (d) {
+  void _opcoes() => folha<void>(context, '${widget.usuario}', (d) {
         Widget o(String ic, String n, String? t, VoidCallback f, {bool perigo = false}) => LinhaMenu(ic, n, texto: t, margem: 2, cor: perigo ? Cores.erro : null, fim: const SizedBox.shrink(), aoTocar: () {
               Navigator.pop(d);
               f();
@@ -412,14 +412,14 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
             }
           }),
           o(Ic.lixo, tr('Apagar a conversa'), tr('Só para você'), () async {
-            if (!await confirmar(context, tr('Apagar a conversa?'), tr('As mensagens somem para você. @{0} continua a vê-las.', [widget.usuario]), tr('Apagar')) || !mounted) return;
+            if (!await confirmar(context, tr('Apagar a conversa?'), tr('As mensagens somem para você. {0} continua a vê-las.', [widget.usuario]), tr('Apagar')) || !mounted) return;
             if (await tentar(context, () => Nuvem.i.mudarConversa(widget.id, apagar: true)) && mounted) {
               widget.aoMudar?.call();
               widget.aoFechar();
             }
           }),
           o(Ic.bandeira, tr('Denunciar'), tr('Envia as últimas 20 mensagens à equipe'), () => denunciar(context, 'conversa', widget.id, tr('esta conversa')), perigo: true),
-          o(Ic.bloquear, tr('Bloquear @{0}', [widget.usuario]), tr('Deixa de poder escrever a você'), () async {
+          o(Ic.bloquear, tr('Bloquear {0}', [widget.usuario]), tr('Deixa de poder escrever a você'), () async {
             if (await bloquearPessoa(context, widget.id, widget.usuario) && mounted) {
               widget.aoMudar?.call();
               widget.aoFechar();
@@ -440,7 +440,7 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
                       if (!mounted) return;
                       x == null ? aviso(context, tr('Este jogo já não está na Veyra.')) : abrirJogo(context, x);
                     }),
-            nome: j == null ? null : tr('Jogo {0}, de @{1}', [j['titulo'], j['autor']]),
+            nome: j == null ? null : tr('Jogo {0}, de {1}', [j['titulo'], j['autor']]),
             child: Container(
               width: 250,
               clipBehavior: Clip.antiAlias,
@@ -455,7 +455,7 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
                       Padding(
                         padding: const EdgeInsets.fromLTRB(13, 10, 13, 12),
                         child: Row(children: [
-                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${j['titulo']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: forte), Text('@${j['autor']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2))])),
+                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${j['titulo']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: forte), Text('${j['autor']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2))])),
                           Icone(Ic.tocar, cor: Cores.menta, cheio: true),
                         ]),
                       ),
@@ -503,7 +503,7 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
             const SizedBox(height: 16),
             Text(tr('Agora vocês são amigos'), textAlign: TextAlign.center, style: titulo(22)),
             const SizedBox(height: 6),
-            Text(tr('Você e @{0} seguem-se um ao outro. Já podem conversar e mandar jogos.', [widget.usuario]), textAlign: TextAlign.center, style: apagado.copyWith(fontSize: 15.5, height: 1.4)),
+            Text(tr('Você e {0} seguem-se um ao outro. Já podem conversar e mandar jogos.', [widget.usuario]), textAlign: TextAlign.center, style: apagado.copyWith(fontSize: 15.5, height: 1.4)),
             const SizedBox(height: 18),
             Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 10, children: [
               Botao(tr('Dizer olá'), principal: false, altura: 46, aoTocar: () {
@@ -523,7 +523,7 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
         padding: const EdgeInsets.fromLTRB(28, 14, 28, 6),
         child: Text(
           _cargo != null && !(_porEquipe && Nuvem.i.nivel >= 1)
-              ? (_porEquipe && !_mesmoAmigos ? tr('@{0} é da equipe da Veyra e abriu esta conversa. A equipe nunca pede senhas nem códigos.', [widget.usuario]) : tr('@{0} é da equipe da Veyra. A equipe nunca pede senhas nem códigos.', [widget.usuario]))
+              ? (_porEquipe && !_mesmoAmigos ? tr('{0} é da equipe da Veyra e abriu esta conversa. A equipe nunca pede senhas nem códigos.', [widget.usuario]) : tr('{0} é da equipe da Veyra. A equipe nunca pede senhas nem códigos.', [widget.usuario]))
               : tr('Você abriu esta conversa como equipe. A pessoa vê o seu cargo.'),
           textAlign: TextAlign.center,
           style: apagado.copyWith(fontSize: 14, height: 1.4),
@@ -533,7 +533,7 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
   Widget _mensagens() {
     if (_erro != null) return Falhou(_erro!, deNovo: _ler);
     if (!_pronto) return const Center(child: Carregando());
-    if (_l.isEmpty) return _mesmoAmigos && _amigos ? _novosAmigos() : Center(child: Padding(padding: const EdgeInsets.all(30), child: Text(_amigos ? tr('Diga olá a @{0}.', [widget.usuario]) : '', textAlign: TextAlign.center, style: apagado.copyWith(fontSize: 16))));
+    if (_l.isEmpty) return _mesmoAmigos && _amigos ? _novosAmigos() : Center(child: Padding(padding: const EdgeInsets.all(30), child: Text(_amigos ? tr('Diga olá a {0}.', [widget.usuario]) : '', textAlign: TextAlign.center, style: apagado.copyWith(fontSize: 16))));
     final minha = _l.lastIndexWhere((m) => m.minha);
     return ListView.builder(
       controller: _rolo,
@@ -561,7 +561,7 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
             Expanded(
               child: Toque(
                 aoTocar: () => abrirPerfil(context, widget.usuario),
-                nome: tr('Perfil de @{0}', [widget.usuario]),
+                nome: tr('Perfil de {0}', [widget.usuario]),
                 child: Row(children: [
                   Foto(widget.usuario, Posts.i.fotoDe(widget.usuario), tamanho: 40),
                   const SizedBox(width: 12),
@@ -675,7 +675,7 @@ class _EscolherJogoState extends State<EscolherJogo> {
             child: Row(children: [
               ClipRRect(borderRadius: BorderRadius.circular(11), child: SizedBox(width: 92, height: 58, child: CapaPost(j, largura: 300, sinal: 22))),
               const SizedBox(width: 13),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(j.titulo, maxLines: 1, overflow: TextOverflow.ellipsis, style: forte), Text('@${j.autor}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2))])),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(j.titulo, maxLines: 1, overflow: TextOverflow.ellipsis, style: forte), Text('${j.autor}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2))])),
             ]),
           ),
         ),

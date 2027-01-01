@@ -104,19 +104,6 @@ class _NovoPostState extends State<NovoPost> {
           nome: tr('Novo post'),
           largura: 620,
           acao: Botao(tr('Publicar'), aoTocar: _publicar, ocupado: _enviando, altura: 42),
-          rodape: DecoratedBox(
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: Cores.linha))),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
-              child: Row(children: [
-                Expanded(child: Botao(tr('Imagem'), compacto: true, principal: false, icone: Ic.imagem, aoTocar: _enviando ? null : () => _escolher(false))),
-                const SizedBox(width: 10),
-                Expanded(child: Botao(tr('Vídeo'), compacto: true, principal: false, icone: Ic.videos, aoTocar: _enviando ? null : () => _escolher(true))),
-                const SizedBox(width: 10),
-                Expanded(child: Botao(tr('Desenho'), compacto: true, principal: false, icone: Ic.lapis, aoTocar: _enviando ? null : _desenho)),
-              ]),
-            ),
-          ),
           child: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 24), children: [
             if (_arquivo != null)
               Padding(
@@ -136,6 +123,13 @@ class _NovoPostState extends State<NovoPost> {
                   Positioned(right: 10, top: 10, child: BotaoIcone(Ic.fechar, tr('Tirar o arquivo'), sobreImagem: true, aoTocar: _enviando ? null : () => setState(() => _arquivo = null))),
                 ]),
               ),
+              Padding(padding: const EdgeInsets.only(bottom: 20), child: Row(children: [
+                Expanded(child: Botao(tr('Imagem'), compacto: true, principal: false, icone: Ic.imagem, aoTocar: _enviando ? null : () => _escolher(false))),
+                const SizedBox(width: 10),
+                Expanded(child: Botao(tr('Vídeo'), compacto: true, principal: false, icone: Ic.videos, aoTocar: _enviando ? null : () => _escolher(true))),
+                const SizedBox(width: 10),
+                Expanded(child: Botao(tr('Desenho'), compacto: true, principal: false, icone: Ic.lapis, aoTocar: _enviando ? null : _desenho)),
+              ])),
             Text(tr('Título'), style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 7),
             TextField(controller: _titulo, maxLength: 80, textCapitalization: TextCapitalization.sentences),

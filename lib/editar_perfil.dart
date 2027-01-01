@@ -258,7 +258,7 @@ class _EditarPerfilState extends State<EditarPerfil> {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     ExcludeSemantics(child: Text(redes[e.key]!.$1, style: TextStyle(fontSize: 12.5, color: Cores.texto2))),
-                    Semantics(label: redes[e.key]!.$1, child: TextField(controller: e.value, focusNode: _focos[e.key], autocorrect: false, enableSuggestions: false, style: forte.copyWith(fontSize: 16), decoration: _liso.copyWith(hintText: tr('@nome')))),
+                    Semantics(label: redes[e.key]!.$1, child: TextField(controller: e.value, focusNode: _focos[e.key], autocorrect: false, enableSuggestions: false, style: forte.copyWith(fontSize: 16), decoration: _liso.copyWith(hintText: tr('nome')))),
                   ]),
                 ),
                 BotaoIcone(Ic.fechar, tr('Tirar {0}', [redes[e.key]!.$1]), cor: Cores.texto2, aoTocar: () => _tirar(e.key)),
@@ -404,8 +404,8 @@ class _EditarPerfilState extends State<EditarPerfil> {
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 10, 18, 20),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(nome.isEmpty ? '@$_usuario' : nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(26)),
-            Wrap(spacing: 9, crossAxisAlignment: WrapCrossAlignment.center, children: [if (nome.isNotEmpty) Text('@$_usuario', style: forte), if (widget.p['numero'] != null) Text(tr('ID {0}', [widget.p['numero']]), style: TextStyle(fontSize: 13, color: Cores.texto2))]),
+            Text(nome.isEmpty ? '$_usuario' : nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(26)),
+            Wrap(spacing: 9, crossAxisAlignment: WrapCrossAlignment.center, children: [if (nome.isNotEmpty) Text('$_usuario', style: forte), if (widget.p['numero'] != null) Text(tr('ID {0}', [widget.p['numero']]), style: TextStyle(fontSize: 13, color: Cores.texto2))]),
             if (bio.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(bio, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, height: 1.45))),
             if (r.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 14), child: Wrap(spacing: 9, runSpacing: 9, children: [for (final k in r.keys) Container(width: 44, height: 44, alignment: Alignment.center, decoration: BoxDecoration(color: Cores.cartao, shape: BoxShape.circle), child: Marca(k, tamanho: 21))])),
             if (_destaque case final j?) ...[

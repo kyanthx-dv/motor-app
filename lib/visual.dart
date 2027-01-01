@@ -867,7 +867,7 @@ class NomeDe extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = texto ?? '@$usuario';
+    final t = texto ?? '$usuario';
     if (prova) return _com(NomeEnfeitado.de(efeito), t, _comFonte(estilo, fonte));
     return ListenableBuilder(listenable: Visuais.i, builder: (_, __) {
       final v = Visuais.i.de(usuario);

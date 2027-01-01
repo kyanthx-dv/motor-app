@@ -287,7 +287,7 @@ class _Folha extends StatelessWidget {
                 Flexible(
                   child: Toque(
                     aoTocar: () => abrirPerfil(context, p.autor),
-                    nome: tr('Perfil de @{0}', [p.autor]),
+                    nome: tr('Perfil de {0}', [p.autor]),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Foto(p.autor, Posts.i.fotoDe(p.autor)),
                       const SizedBox(width: 10),

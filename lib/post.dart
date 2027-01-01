@@ -42,7 +42,7 @@ class PostTela extends StatelessWidget {
             (Ic.lixo, tr('Apagar post'), () => _apagar(context), true)
           else ...[
             (Ic.bandeira, tr('Denunciar post'), () => denunciar(context, 'post', p.id, tr('este post')), false),
-            (Ic.bloquear, tr('Bloquear @{0}', [p.autor]), () async {
+            (Ic.bloquear, tr('Bloquear {0}', [p.autor]), () async {
               if (await bloquearPessoa(context, p.autorId, p.autor) && context.mounted) Navigator.of(context).pop();
             }, true),
           ],
@@ -58,7 +58,7 @@ class PostTela extends StatelessWidget {
         DecoratedBox(decoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: Cores.linha))), child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: AcoesPost(p, texto: true))),
       ]),
     );
-    if (!tem) return Pagina(nome: tr('Post'), largura: 680, acao: mais(false), child: Comentarios(p, cabeca: cabeca, topo: 8));
+    if (!tem) return Pagina(nome: tr('Post'), largura: largo ? 820 : 680, acao: mais(false), child: Comentarios(p, cabeca: cabeca, topo: 8));
     if (largo) {
       return Scaffold(
         body: Row(children: [

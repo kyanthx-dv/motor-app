@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'cartoes.dart';
 import 'icones.dart';
 import 'lingua.dart';
+import '';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'posts.dart';
@@ -118,10 +119,21 @@ class _ComentariosState extends State<Comentarios> {
         child: Padding(padding: const EdgeInsets.fromLTRB(0, 7, 16, 7), child: Text(texto, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Cores.texto2))),
       );
 
+  void _opcoes(_Comentario c) => folha<void>(context, tr('Comentário'), (d) {
+        Widget o(String icone, String nome, VoidCallback f) => LinhaMenu(icone, nome, margem: 2, cor: Cores.erro, aoTocar: () {
+              Navigator.pop(d);
+              f();
+            });
+        return Column(children: [
+          if (c.meu || widget.p.autorId == Nuvem.i.usuarioId) o(Ic.lixo, tr('Apagar'), () => _apagar(c)),
+          if (!c.meu) o(Ic.bandeira, tr('Denunciar'), () => denunciar(context, 'comentario', c.id, tr('este comentário'))),
+        ]);
+      });
+
   Widget _linha(_Comentario c, {bool resposta = false}) => Padding(
         padding: EdgeInsets.fromLTRB(widget.margem + (resposta ? 46 : 0), 14, widget.margem, 0),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Toque(aoTocar: () => abrirPerfil(context, c.autor), nome: tr('Perfil de @{0}', [c.autor]), child: Foto(c.autor, Posts.i.fotoDe(c.autor), tamanho: resposta ? 30 : 36)),
+          Toque(aoTocar: () => abrirPerfil(context, c.autor), nome: tr('Perfil de {0}', [c.autor]), child: Foto(c.autor, Posts.i.fotoDe(c.autor), tamanho: resposta ? 30 : 36)),
           const SizedBox(width: 11),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -135,13 +147,12 @@ class _ComentariosState extends State<Comentarios> {
                 TextSpan(text: haQuanto(c.quando), style: TextStyle(fontWeight: FontWeight.w400, fontSize: 13, color: Cores.texto2)),
               ])),
               Text(c.texto, style: const TextStyle(height: 1.4)),
-              Wrap(children: [
-                _acao(tr('Responder'), tr('Responder a @{0}', [c.autor]), () {
+              Row(children: [
+                _acao(tr('Responder'), tr('Responder a {0}', [c.autor]), () {
                   setState(() => _alvo = c);
                   _foco.requestFocus();
                 }),
-                if (c.meu || widget.p.autorId == Nuvem.i.usuarioId) _acao(tr('Apagar'), tr('Apagar o comentário de @{0}', [c.autor]), () => _apagar(c)),
-                if (!c.meu) _acao(tr('Denunciar'), tr('Denunciar o comentário de @{0}', [c.autor]), () => denunciar(context, 'comentario', c.id, tr('este comentário'))),
+                Toque(aoTocar: () => _opcoes(c), nome: tr('Mais opções do comentário de {0}', [c.autor]), child: Padding(padding: const EdgeInsets.fromLTRB(6, 5, 12, 5), child: Icone(Ic.pontos, tamanho: 20, cor: Cores.texto2))),
               ]),
             ]),
           ),
@@ -182,7 +193,7 @@ class _ComentariosState extends State<Comentarios> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (_alvo != null)
               Row(children: [
-                Expanded(child: Text(tr('Respondendo a @{0}', [_alvo!.autor]), style: apagado)),
+                Expanded(child: Text(tr('Respondendo a {0}', [_alvo!.autor]), style: apagado)),
                 BotaoIcone(Ic.fechar, tr('Cancelar resposta'), aoTocar: () => setState(() => _alvo = null)),
               ]),
             Row(children: [

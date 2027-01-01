@@ -13,7 +13,9 @@ import 'pecas.dart';
 import 'plumas.dart';
 import 'rankings.dart';
 import 'posts.dart';
+import 'subabas.dart';
 import 'tema.dart';
+import 'visual.dart';
 
 /// O sino: quem curtiu, comentou, respondeu ou comecou a seguir.
 class Avisos extends StatefulWidget {
@@ -129,10 +131,15 @@ class _AvisosState extends State<Avisos> {
           Foto(q, Posts.i.fotoDe(q), tamanho: 46),
           const SizedBox(width: 13),
           Expanded(
-            child: Text.rich(TextSpan(text: '@$q ', style: forte, children: [
-              TextSpan(text: '$outros$oque  ', style: const TextStyle(fontWeight: FontWeight.w400)),
-              TextSpan(text: haQuanto(DateTime.tryParse('${n['criado_em']}') ?? DateTime.now()), style: TextStyle(fontWeight: FontWeight.w400, fontSize: 14, color: Cores.texto2)),
-            ])),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Flexible(child: NomeDe(q, estilo: forte)),
+                const SizedBox(width: 10),
+                const Spacer(),
+                Text(haQuanto(DateTime.tryParse('${n['criado_em']}') ?? DateTime.now()), style: TextStyle(fontSize: 13, color: Cores.texto2)),
+              ]),
+              Text('$outros$oque'),
+            ]),
           ),
           if (n['tipo'] == 'doacao' || n['tipo'] == 'plumas') const Padding(padding: EdgeInsets.only(left: 12), child: Pluma(tamanho: 34)) else if (p != null && p.midia != null) Padding(padding: const EdgeInsets.only(left: 12), child: ClipRRect(borderRadius: BorderRadius.circular(10), child: SizedBox.square(dimension: 46, child: CapaPost(p, largura: 150, sinal: 20)))),
         ]),
@@ -144,7 +151,7 @@ class _AvisosState extends State<Avisos> {
     if (!Nuvem.i.logado) return Vazio(titulo_: tr('Entre para ver o que há de novo'), texto: tr('Curtidas, comentários e novos seguidores aparecem aqui.'), acao: tr('Entrar ou criar conta'), aoTocar: () => entrarNaConta(context));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Abas([tr('Tudo'), tr('Curtidas'), tr('Comentários'), tr('Seguidores'), tr('Plumas')], _aba, (n) => setState(() => _aba = n), junto: true),
-      Expanded(child: _avisos()),
+      Expanded(child: Deslizavel(total: 5, atual: _aba, mudar: (n) => setState(() => _aba = n), child: _avisos())),
     ]);
   }
 

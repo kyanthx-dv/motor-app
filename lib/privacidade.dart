@@ -113,13 +113,13 @@ class _PedidoState extends State<_Pedido> {
 /// Pergunta e bloqueia. true = ficou bloqueada.
 Future<bool> bloquearPessoa(BuildContext context, String id, String usuario) async {
   if (!comConta(context, tr('bloquear'))) return false;
-  if (!await confirmar(context, tr('Bloquear @{0}?', [usuario]), tr('Você deixa de ver os jogos, posts e comentários desta pessoa, e ela não pode comentar, curtir nem seguir você. Ela não é avisada. Pode desfazer em Configurações.'), tr('Bloquear')) || !context.mounted) return false;
+  if (!await confirmar(context, tr('Bloquear {0}?', [usuario]), tr('Você deixa de ver os jogos, posts e comentários desta pessoa, e ela não pode comentar, curtir nem seguir você. Ela não é avisada. Pode desfazer em Configurações.'), tr('Bloquear')) || !context.mounted) return false;
   final deu = await tentar(context, () => Nuvem.i.bloquear(id, true));
   if (deu) {
     Posts.i.sigo.remove(id);
     Posts.i.carregar();
     Jogos.i.carregar();
-    if (context.mounted) aviso(context, tr('@{0} foi bloqueada.', [usuario]));
+    if (context.mounted) aviso(context, tr('{0} foi bloqueada.', [usuario]));
   }
   return deu;
 }
@@ -167,7 +167,7 @@ class _BloqueadosState extends State<Bloqueados> {
                             child: Row(children: [
                               Foto(g['usuario'] as String, g['avatar'] as String?, tamanho: 46),
                               const SizedBox(width: 12),
-                              Expanded(child: Text('@${g['usuario']}', overflow: TextOverflow.ellipsis, style: forte)),
+                              Expanded(child: Text('${g['usuario']}', overflow: TextOverflow.ellipsis, style: forte)),
                               Botao(tr('Desbloquear'), principal: false, altura: 44, aoTocar: () async {
                                 if (!await tentar(context, () => Nuvem.i.bloquear(g['id'] as String, false))) return;
                                 Posts.i.carregar();

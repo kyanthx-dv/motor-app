@@ -99,7 +99,7 @@ class LinhaPosto extends StatelessWidget {
           const SizedBox(width: 12),
           Foto(usuario, avatar, tamanho: 34),
           const SizedBox(width: 12),
-          Expanded(child: Text(eu ? tr('Você') : '@$usuario', maxLines: 1, overflow: TextOverflow.ellipsis, style: forte)),
+          Expanded(child: Text(eu ? tr('Você') : '$usuario', maxLines: 1, overflow: TextOverflow.ellipsis, style: forte)),
           const SizedBox(width: 8),
           Text(pontosBonitos(pontos), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, fontFeatures: [FontFeature.tabularFigures()])),
           if (fim != null) fim!,
@@ -233,7 +233,7 @@ class _CuidarRankingsState extends State<CuidarRankings> {
   Future<void> _tirar(Ranking r, Posto? p) async {
     final sim = p == null
         ? await confirmar(context, tr('Recomeçar “{0}”?', [r.nome]), tr('Todos os resultados somem. Não dá para desfazer.'), tr('Recomeçar'))
-        : await confirmar(context, tr('Apagar o resultado de @{0}?', [p.nome]), tr('Esta pessoa só volta a este ranking se você o recomeçar do zero.'), tr('Apagar'));
+        : await confirmar(context, tr('Apagar o resultado de {0}?', [p.nome]), tr('Esta pessoa só volta a este ranking se você o recomeçar do zero.'), tr('Apagar'));
     if (!sim || !mounted) return;
     if (await tentar(context, () => Nuvem.i.apagarPontos(r.id, p?.usuarioId))) await _ler();
   }
@@ -281,7 +281,7 @@ class _CuidarRankingsState extends State<CuidarRankings> {
         Text(tr('Resultados'), style: titulo(20)),
         const SizedBox(height: 6),
         if (r.postos.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(tr('Ainda ninguém. O primeiro lugar está livre.'), style: apagado)),
-        for (final p in r.postos) LinhaPosto.de(p, fim: BotaoIcone(Ic.lixo, tr('Apagar o resultado de @{0}', [p.nome]), aoTocar: () => _tirar(r, p))),
+        for (final p in r.postos) LinhaPosto.de(p, fim: BotaoIcone(Ic.lixo, tr('Apagar o resultado de {0}', [p.nome]), aoTocar: () => _tirar(r, p))),
         if (r.postos.isNotEmpty) ...[
           const SizedBox(height: 20),
           Align(

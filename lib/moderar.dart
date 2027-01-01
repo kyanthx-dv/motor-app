@@ -50,7 +50,7 @@ class _ModeracaoState extends State<Moderacao> {
   }
 
   Future<void> _fazer(Map<String, dynamic> d, String acao) async {
-    final u = '@${d['dono_nome'] ?? '?'}';
+    final u = '${d['dono_nome'] ?? '?'}';
     if (acao != 'bem') {
       final (t, x, s) = acao == 'suspender'
           ? (tr('Suspender {0} por 7 dias?', [u]), tr('O que foi denunciado sai, e a pessoa não pode publicar, comentar nem conversar durante 7 dias. Ela é avisada.'), tr('Suspender'))
@@ -139,8 +139,8 @@ class _ModeracaoState extends State<Moderacao> {
         ]),
         const SizedBox(height: 10),
         Row(children: [
-          if (u != null) ...[Toque(aoTocar: () => abrirPerfil(context, u), nome: tr('Perfil de @{0}', [u]), child: Foto(u, d['dono_avatar'] as String?, tamanho: 38)), const SizedBox(width: 11)],
-          Expanded(child: Text.rich(TextSpan(text: ajuda ? '@${d['autor'] ?? '?'} ' : '@${u ?? '?'} ', style: forte, children: [TextSpan(text: _onde(d['alvo_tipo']), style: TextStyle(fontWeight: FontWeight.w400, color: Cores.texto2))]))),
+          if (u != null) ...[Toque(aoTocar: () => abrirPerfil(context, u), nome: tr('Perfil de {0}', [u]), child: Foto(u, d['dono_avatar'] as String?, tamanho: 38)), const SizedBox(width: 11)],
+          Expanded(child: Text.rich(TextSpan(text: ajuda ? '${d['autor'] ?? '?'} ' : '${u ?? '?'} ', style: forte, children: [TextSpan(text: _onde(d['alvo_tipo']), style: TextStyle(fontWeight: FontWeight.w400, color: Cores.texto2))]))),
         ]),
         if (antes > 0) Padding(padding: const EdgeInsets.only(top: 6), child: Text(antes == 1 ? tr('Já teve 1 caso antes.') : tr('Já teve {0} casos antes.', [antes]), style: const TextStyle(fontWeight: FontWeight.w700))),
         if (d['suspenso_ate'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('Está suspenso.'), style: TextStyle(fontWeight: FontWeight.w700, color: Cores.erro))),

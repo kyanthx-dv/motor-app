@@ -164,13 +164,13 @@ class _BuscaState extends State<Busca> {
           ]),
           const SizedBox(height: 24),
         ],
-        if (_vivos.isNotEmpty) ...[Text(tr('Com gente jogando'), style: titulo(19)), for (final j in _vivos) LinhaJogo(j, agora: _gentes[j.id] ?? 0), const SizedBox(height: 22)],
+        if ([for (final j in _vivos) if (!_mais.any((x) => x.id == j.id)) j] case final vivos when vivos.isNotEmpty) ...[Text(tr('Com gente jogando'), style: titulo(19)), for (final j in vivos) LinhaJogo(j, agora: _gentes[j.id] ?? 0), const SizedBox(height: 22)],
         if (_mais.isNotEmpty) ...[
           Text(tr('Mais jogados'), style: titulo(19)),
           for (final (i, j) in _mais.indexed)
             Row(children: [
               SizedBox(width: 34, child: Text('${i + 1}', style: titulo(20).copyWith(color: i == 0 ? Cores.ambar : Cores.texto2))),
-              Expanded(child: LinhaJogo(j)),
+              Expanded(child: LinhaJogo(j, agora: _gentes[j.id] ?? 0)),
             ]),
           const SizedBox(height: 22),
         ],
@@ -211,7 +211,7 @@ class _BuscaState extends State<Busca> {
                         onSubmitted: (_) => _lembrar(),
                         onChanged: _mudou,
                         textInputAction: TextInputAction.search,
-                        decoration: InputDecoration(hintText: tr('Jogo, @usuário, ID ou código'), prefixIcon: Padding(padding: const EdgeInsets.all(12), child: Icone(Ic.buscar, cor: Cores.texto2))),
+                        decoration: InputDecoration(hintText: tr('Jogo, pessoa, ID ou código'), prefixIcon: Padding(padding: const EdgeInsets.all(12), child: Icone(Ic.buscar, cor: Cores.texto2))),
                       ),
                     ),
                   ]),

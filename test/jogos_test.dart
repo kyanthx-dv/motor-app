@@ -113,7 +113,7 @@ void main() {
     testWidgets('pagina do jogo: curtir, credito do modelo e opcoes ($nome)', (t) async {
       Nuvem.i.entrarNoTeste(Servidor.zed, 'zed');
       await tela(t, JogoTela(Jogo(s.jogos[2])), tam);
-      expect(find.text('Labirinto, de @zed'), findsOneWidget);
+      expect(find.text('Labirinto, de zed'), findsOneWidget);
       await t.tap(find.bySemanticsLabel('Curtir, 0'));
       await passar(t);
       expect(s.pedidos.where((x) => x.$1 == 'POST' && x.$2.contains('curtidas')).last.$3, containsPair('alvo_tipo', 'jogo'));
@@ -279,7 +279,7 @@ void main() {
     s.jogos = [s.jogos.first];
     await tela(t, const Casca(), cel);
     expect(find.byType(CartaoDestaque), findsOneWidget);
-    expect(find.text('Novos'), findsNothing);
+    expect(find.text('Descubra'), findsNothing);
     expect(find.text('O próximo pode ser o seu'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
@@ -418,8 +418,8 @@ void main() {
       s.aoVivo = {id3: {'jogando': 12, 'rankings': [Servidor.ranking('Recorde', muitos, eu: (27, 612)), Servidor.ranking('Tempo', [(Servidor.eu, 'kyan', 8.25)], maior: false, eu: (1, 8.25))]}};
       await tela(t, JogoTela(Jogo(s.jogos[2])), tam);
       expect(find.text('12 jogando agora'), findsOneWidget);
-      expect(find.text('@pessoa4'), findsOneWidget);
-      expect(find.text('@pessoa5'), findsNothing);
+      expect(find.text('pessoa4'), findsOneWidget);
+      expect(find.text('pessoa5'), findsNothing);
       expect(find.text('27'), findsOneWidget);
       expect(find.text('1 899,5'), findsOneWidget);
       await t.ensureVisible(find.text('Tempo'));
@@ -436,7 +436,7 @@ void main() {
       await t.tap(find.text('Apagar'));
       await passar(t);
       expect(s.pedidos.singleWhere((x) => x.$2.endsWith('rpc/limite_do_ranking')).$3, {'id_': 'r-Recorde', 'limite_': 1850});
-      await t.tap(find.byTooltip('Apagar o resultado de @pessoa0'));
+      await t.tap(find.byTooltip('Apagar o resultado de pessoa0'));
       await passar(t);
       await t.tap(find.text('Apagar'));
       await passar(t);
@@ -500,7 +500,7 @@ void main() {
       await tela(t, const CarteiraTela(), tam);
       expect(find.text('120'), findsOneWidget);
       expect(find.textContaining('Você pode doar 90.'), findsOneWidget);
-      expect(find.text('@nia doou ao seu jogo'), findsOneWidget);
+      expect(find.text('nia doou ao seu jogo'), findsOneWidget);
       expect(find.text('+45'), findsOneWidget);
       expect(find.text('Você doou a Alguém'), findsOneWidget);
       expect(find.text('Dar plumas'), findsNothing);
@@ -543,7 +543,7 @@ void main() {
       addTearDown(() => Nuvem.i.chegou.value = null);
       Nuvem.i.chegou.value = {'tipo': 'doacao', 'alvo_tipo': 'jogo', 'quanto': 50, 'perfis': {'usuario': 'nia'}};
       await passar(t);
-      expect(find.text('@nia doou 50 plumas').first, findsOneWidget);
+      expect(find.text('nia doou 50 plumas').first, findsOneWidget);
       await t.pump(const Duration(seconds: 6));
       await passar(t);
       expect(t.takeException(), isNull);
@@ -566,7 +566,7 @@ void main() {
       await tela(t, const ConversasTela(), tam);
       expect(find.text('Agora vocês são amigos'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
-      await t.tap(find.text('@nia'));
+      await t.tap(find.text('nia').first);
       await passar(t);
       expect(find.text('Oi! Já saiu?'), findsOneWidget);
       expect(find.text('Vila dos gatos'), findsOneWidget);

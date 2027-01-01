@@ -109,7 +109,7 @@ class _PainelEquipeState extends State<PainelEquipe> {
 
 /// O que se fez, em palavras. O servidor guarda so o essencial.
 String fraseDoRegistro(Map r) {
-  final s = '@${r['sobre'] ?? '?'}', d = '${r['detalhe'] ?? ''}'.split(' ');
+  final s = '${r['sobre'] ?? '?'}', d = '${r['detalhe'] ?? ''}'.split(' ');
   final coisa = switch (d.first) { 'post' => tr('um post'), 'jogo' => tr('um jogo'), 'comentario' => tr('um comentário'), 'conversa' => tr('mensagens'), 'perfil' => tr('coisas do perfil'), _ => '' };
   final cargo = tr(Cargo.todos[d.first]?.nome ?? '');
   return switch (r['acao']) {
@@ -149,7 +149,7 @@ class LinhaRegistro extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text.rich(TextSpan(text: por == null ? 'Veyra ' : '@$por ', style: forte, children: [TextSpan(text: fraseDoRegistro(r), style: const TextStyle(fontWeight: FontWeight.w400))])),
+              Text.rich(TextSpan(text: por == null ? 'Veyra ' : '$por ', style: forte, children: [TextSpan(text: fraseDoRegistro(r), style: const TextStyle(fontWeight: FontWeight.w400))])),
               Text([haQuanto(DateTime.tryParse('${r['em']}') ?? DateTime.now()), if (motivo != null) tr(motivo)].join(', '), style: TextStyle(fontSize: 13.5, color: Cores.texto2)),
             ]),
           ),
@@ -282,13 +282,13 @@ class _PessoasTelaState extends State<PessoasTela> {
                 _t.text = '${p['usuario']}';
                 _ler();
               },
-              nome: '@${p['usuario']}',
+              nome: '${p['usuario']}',
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(children: [
                   Foto('${p['usuario']}', p['avatar'] as String?, tamanho: 46),
                   const SizedBox(width: 13),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('@${p['usuario']}', style: forte), if (p['nome'] != null) Text('${p['nome']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2))])),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${p['usuario']}', style: forte), if (p['nome'] != null) Text('${p['nome']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2))])),
                 ]),
               ),
             ),
@@ -353,7 +353,7 @@ class FichaPessoa extends StatelessWidget {
   }
 
   Future<void> _livrar(BuildContext context) async {
-    if (!await confirmar(context, tr('Tirar a suspensão de @{0}?', [_u]), tr('A pessoa volta a poder publicar, comentar e conversar, e é avisada.'), tr('Tirar')) || !context.mounted) return;
+    if (!await confirmar(context, tr('Tirar a suspensão de {0}?', [_u]), tr('A pessoa volta a poder publicar, comentar e conversar, e é avisada.'), tr('Tirar')) || !context.mounted) return;
     if (await tentar(context, () => Nuvem.i.agir(_id, 'livrar')) && context.mounted) await _feito(context, tr('Feito. A pessoa foi avisada.'));
   }
 
@@ -372,13 +372,13 @@ class FichaPessoa extends StatelessWidget {
       Toque(
         aoTocar: () => abrirPerfil(context, _u),
         raio: 14,
-        nome: tr('Perfil de @{0}', [_u]),
+        nome: tr('Perfil de {0}', [_u]),
         child: Row(children: [
           Foto(_u, p['avatar'] as String?, tamanho: 66),
           const SizedBox(width: 15),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('@$_u', maxLines: 1, overflow: TextOverflow.ellipsis, style: titulo(20)),
+              Text('$_u', maxLines: 1, overflow: TextOverflow.ellipsis, style: titulo(20)),
               Text([tr('ID {0}', [p['numero']]), if (desde != null) tr('desde {0}', ['${desde.month.toString().padLeft(2, '0')}/${desde.year}'])].join(', '), style: TextStyle(fontSize: 14.5, color: Cores.texto2)),
               Text('${a == 1 ? tr('1 aviso') : tr('{0} avisos', [a])}, ${s == 1 ? tr('1 suspensão') : tr('{0} suspensões', [s])}', style: TextStyle(fontSize: 14.5, color: Cores.texto2)),
             ]),
@@ -387,7 +387,7 @@ class FichaPessoa extends StatelessWidget {
       ),
       if (cargos.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Wrap(spacing: 8, runSpacing: 8, children: [for (final x in cargos) EtiquetaCargo(x)])),
       if (banido || ate != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(banido ? tr('Esta conta está banida.') : tr('Suspensa até {0}.', [dia(ate!)]), style: TextStyle(fontWeight: FontWeight.w800, color: Cores.erro))),
-      if (pedido != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(pedido['meu'] == true ? tr('Você pediu para banir. Falta outro ADM confirmar.') : tr('@{0} pediu para banir. Confirme ou tire o pedido.', [pedido['por'] ?? '?']), style: const TextStyle(fontWeight: FontWeight.w800))),
+      if (pedido != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(pedido['meu'] == true ? tr('Você pediu para banir. Falta outro ADM confirmar.') : tr('{0} pediu para banir. Confirme ou tire o pedido.', [pedido['por'] ?? '?']), style: const TextStyle(fontWeight: FontWeight.w800))),
       if (eu || oficial)
         Padding(padding: const EdgeInsets.only(top: 18), child: Text(eu ? tr('Esta é a sua conta.') : tr('Esta é a conta oficial: não conversa nem se modera.'), style: apagado))
       else ...[
@@ -399,9 +399,9 @@ class FichaPessoa extends StatelessWidget {
         if (nivel < n.nivel) ...[
           TituloCaixa(tr('Agir')),
           CaixaLinhas([
-            LinhaMenu(Ic.aviso, tr('Avisar'), cor: ouroDoAviso, texto: tr('Fica na ficha da pessoa'), aoTocar: () => _agir(context, 'aviso', tr('Avisar @{0}', [_u]), tr('A pessoa pode contestar.'))),
-            LinhaMenu(Ic.relogio, tr('Suspender'), cor: Cores.erro, texto: n.nivel >= 2 ? tr('1 dia, 7 dias ou 30 dias') : tr('1 dia ou 7 dias'), aoTocar: () => _agir(context, 'suspender', tr('Suspender @{0}', [_u]), tr('Não pode publicar, comentar nem conversar durante esse tempo.'))),
-            if (n.nivel >= 2 && !n.oficial && !banido) LinhaMenu(Ic.bloquear, tr('Banir'), cor: Cores.erro, texto: n.nivel >= 3 ? tr('Para sempre') : tr('Pede a confirmação de outro ADM'), aoTocar: () => _agir(context, 'banir', tr('Banir @{0}', [_u]), n.nivel >= 3 ? tr('A pessoa não pode voltar a publicar, comentar nem conversar.') : tr('Só acontece quando outro ADM também confirmar.'))),
+            LinhaMenu(Ic.aviso, tr('Avisar'), cor: ouroDoAviso, texto: tr('Fica na ficha da pessoa'), aoTocar: () => _agir(context, 'aviso', tr('Avisar {0}', [_u]), tr('A pessoa pode contestar.'))),
+            LinhaMenu(Ic.relogio, tr('Suspender'), cor: Cores.erro, texto: n.nivel >= 2 ? tr('1 dia, 7 dias ou 30 dias') : tr('1 dia ou 7 dias'), aoTocar: () => _agir(context, 'suspender', tr('Suspender {0}', [_u]), tr('Não pode publicar, comentar nem conversar durante esse tempo.'))),
+            if (n.nivel >= 2 && !n.oficial && !banido) LinhaMenu(Ic.bloquear, tr('Banir'), cor: Cores.erro, texto: n.nivel >= 3 ? tr('Para sempre') : tr('Pede a confirmação de outro ADM'), aoTocar: () => _agir(context, 'banir', tr('Banir {0}', [_u]), n.nivel >= 3 ? tr('A pessoa não pode voltar a publicar, comentar nem conversar.') : tr('Só acontece quando outro ADM também confirmar.'))),
             if (n.nivel >= 2 && (banido || ate != null || pedido != null)) LinhaMenu(Ic.certo, pedido != null && !banido && ate == null ? tr('Tirar o pedido para banir') : tr('Tirar a suspensão'), aoTocar: () => _livrar(context)),
             if (n.nivel >= 3) LinhaMenu(Ic.coroa, tr('Cargos'), texto: tr('Dar ou tirar'), aoTocar: () => mudarCargos(context, p, aoMudar)),
           ]),
@@ -441,7 +441,7 @@ class Escolhas extends StatelessWidget {
 
 // ------------------------------------------------------------------ cargos
 Future<void> mudarCargos(BuildContext context, Map p, Future<void> Function() aoMudar) async {
-  await folha<void>(context, tr('Cargos de @{0}', [p['usuario']]), (_) => _MudarCargos(p));
+  await folha<void>(context, tr('Cargos de {0}', [p['usuario']]), (_) => _MudarCargos(p));
   await aoMudar();
 }
 
@@ -460,7 +460,7 @@ class _MudarCargosState extends State<_MudarCargos> {
   Future<void> _virar(String id) async {
     final dar = !_tem.contains(id), c = Cargo.todos[id]!;
     // Dar poder sobre as outras pessoas pergunta sempre antes.
-    if (dar && Cargo.daEquipe.contains(id) && !await confirmar(context, tr('Dar o cargo {0} a @{1}?', [tr(c.nome), widget.p['usuario']]), id == 'adm' ? tr('Vai poder ver denúncias, suspender pessoas e mandar avisos a todos.') : tr('Vai poder ver denúncias, remover conteúdo e suspender pessoas.'), tr('Dar'))) return;
+    if (dar && Cargo.daEquipe.contains(id) && !await confirmar(context, tr('Dar o cargo {0} a {1}?', [tr(c.nome), widget.p['usuario']]), id == 'adm' ? tr('Vai poder ver denúncias, suspender pessoas e mandar avisos a todos.') : tr('Vai poder ver denúncias, remover conteúdo e suspender pessoas.'), tr('Dar'))) return;
     if (!mounted) return;
     setState(() => _ocupado = id);
     final deu = await tentar(context, () => Nuvem.i.darCargo('${widget.p['id']}', id, dar));
@@ -540,10 +540,10 @@ class _CargosTelaState extends State<CargosTela> {
                         for (final p in quem)
                           Toque(
                             aoTocar: () => manda ? mudarCargos(context, p, _ler) : abrirPerfil(context, '${p['usuario']}'),
-                            nome: '@${p['usuario']}',
+                            nome: '${p['usuario']}',
                             child: Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                              child: Row(children: [Foto('${p['usuario']}', p['avatar'] as String?), const SizedBox(width: 13), Expanded(child: Text('@${p['usuario']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: forte)), Icone(e.value.icone, tamanho: 20, cor: e.value.cor)]),
+                              child: Row(children: [Foto('${p['usuario']}', p['avatar'] as String?), const SizedBox(width: 13), Expanded(child: Text('${p['usuario']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: forte)), Icone(e.value.icone, tamanho: 20, cor: e.value.cor)]),
                             ),
                           ),
                       ]),
@@ -609,7 +609,7 @@ class _AvisosMandadosState extends State<AvisosMandados> {
                         decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16)),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text('${a['titulo']}', style: titulo(18)),
-                          Text('${_grupo(a['grupo'])}, ${haQuanto(DateTime.tryParse('${a['em']}') ?? DateTime.now())}${a['por'] == null ? '' : ', @${a['por']}'}', style: TextStyle(fontSize: 14, color: Cores.texto2)),
+                          Text('${_grupo(a['grupo'])}, ${haQuanto(DateTime.tryParse('${a['em']}') ?? DateTime.now())}${a['por'] == null ? '' : ', ${a['por']}'}', style: TextStyle(fontSize: 14, color: Cores.texto2)),
                           const SizedBox(height: 8),
                           Text([tr('{0} viram', [_pessoas((a['vistos'] as num?)?.toInt() ?? 0)]), for (final r in (a['respostas'] as Map? ?? const {}).entries) '${r.key}: ${r.value}'].join('  '), style: forte),
                         ]),
@@ -715,8 +715,8 @@ class _NovoAvisoState extends State<NovoAviso> {
               Row(children: [
                 Foto('${p['usuario']}', p['avatar'] as String?, tamanho: 36),
                 const SizedBox(width: 12),
-                Expanded(child: Text('@${p['usuario']}', style: forte)),
-                BotaoIcone(Ic.fechar, tr('Tirar {0}', ['@${p['usuario']}']), cor: Cores.texto2, aoTocar: () {
+                Expanded(child: Text('${p['usuario']}', style: forte)),
+                BotaoIcone(Ic.fechar, tr('Tirar {0}', ['${p['usuario']}']), cor: Cores.texto2, aoTocar: () {
                   _gente.remove(p);
                   _contar();
                 }),

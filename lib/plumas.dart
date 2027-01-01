@@ -103,7 +103,7 @@ class Movimento {
   final DateTime em;
   final String? nome, avatar, jogo;
 
-  String get _quem => nome == null ? tr('Alguém') : '@$nome';
+  String get _quem => nome == null ? tr('Alguém') : '$nome';
   String get titulo_ => switch (motivo) {
         'recebeu' => jogo == null ? tr('{0} doou a você', [_quem]) : tr('{0} doou ao seu jogo', [_quem]),
         'doou' => tr('Você doou a {0}', [jogo ?? _quem]),
@@ -241,7 +241,7 @@ class _CarteiraTelaState extends State<CarteiraTela> {
 /// Doar a um jogo ([jogo]) ou a uma pessoa. [aoDoar] corre depois de dar certo.
 Future<void> doar(BuildContext c, {Jogo? jogo, required String pessoaId, required String usuario, VoidCallback? aoDoar}) async {
   if (!comConta(c, tr('doar'))) return;
-  final r = await folha<(int, int, Agradecimento)>(c, tr('Doar a {0}', [jogo?.titulo ?? '@$usuario']), (_) => _Doar(jogo: jogo?.id, pessoaId: pessoaId, usuario: usuario));
+  final r = await folha<(int, int, Agradecimento)>(c, tr('Doar a {0}', [jogo?.titulo ?? '$usuario']), (_) => _Doar(jogo: jogo?.id, pessoaId: pessoaId, usuario: usuario));
   if (r == null) return;
   aoDoar?.call();
   if (c.mounted) await agradecer(c, r.$3, usuario: usuario, pessoaId: pessoaId, quanto: r.$1);
@@ -374,7 +374,7 @@ class _DoarState extends State<_Doar> {
       const SizedBox(height: 18),
       _conta(tr('Você dá'), q),
       _conta(tr('Taxa da Veyra, 10%'), taxaDe(q), leve: true),
-      _conta(tr('@{0} recebe', [widget.usuario]), q - taxaDe(q), f: true),
+      _conta(tr('{0} recebe', [widget.usuario]), q - taxaDe(q), f: true),
       const SizedBox(height: 6),
       if ((_erro ?? porque) case final m?) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(tr(m), style: TextStyle(color: _erro != null ? Cores.erro : Cores.texto, fontWeight: FontWeight.w700, height: 1.35))),
       Botao(q == 0 ? tr('Doar') : tr('Doar {0} plumas', [pontosBonitos(q)]), altura: 54, ocupado: _ocupado || (d == null && _erro == null), aoTocar: d == null || porque != null || q < 10 ? null : _vai),
@@ -477,7 +477,7 @@ class _DoadoresFlutuantesState extends State<DoadoresFlutuantes> with SingleTick
               child: Toque(
                 aoTocar: widget.aoTocar,
                 raio: 22,
-                nome: tr('{0} doou {1} plumas', ['@${p.nome}', p.pontos]),
+                nome: tr('{0} doou {1} plumas', ['${p.nome}', p.pontos]),
                 child: ExcludeSemantics(
                   child: Container(
                     padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
@@ -547,7 +547,7 @@ class CartaoObrigado extends StatelessWidget {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Foto(usuario, Posts.i.fotoDe(usuario), tamanho: 76),
         const SizedBox(height: 10),
-        Text('@$usuario', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, color: branco)),
+        Text('$usuario', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, color: branco)),
         const SizedBox(height: 14),
         Text(a.texto.isEmpty ? tr('Obrigado pelo apoio!') : a.texto, textAlign: TextAlign.center, style: titulo(23).copyWith(color: letra)),
         const SizedBox(height: 16),
@@ -751,13 +751,13 @@ class _DarPlumasState extends State<DarPlumas> {
   Future<void> _dar() async {
     final u = _quem.text.trim().replaceFirst('@', '').toLowerCase(), q = int.tryParse(_quanto.text) ?? 0;
     if (u.isEmpty || q < 1) return aviso(context, tr('Escreva o nome e quantas plumas.'));
-    if (!await confirmar(context, tr('Dar {0} plumas a @{1}?', [pontosBonitos(q), u]), tr('Não dá para desfazer. Fica registrado.'), tr('Dar#verbo')) || !mounted) return;
+    if (!await confirmar(context, tr('Dar {0} plumas a {1}?', [pontosBonitos(q), u]), tr('Não dá para desfazer. Fica registrado.'), tr('Dar#verbo')) || !mounted) return;
     setState(() => _ocupado = true);
     final deu = await tentar(context, () => Nuvem.i.darPlumas(_pedido, u, q, _texto.text.trim()));
     if (!mounted) return;
     setState(() => _ocupado = false);
     if (!deu) return;
-    aviso(context, tr('@{0} recebeu {1} plumas.', [u, pontosBonitos(q)]));
+    aviso(context, tr('{0} recebeu {1} plumas.', [u, pontosBonitos(q)]));
     _novo();
     _quem.clear();
     _quanto.clear();
@@ -772,7 +772,7 @@ class _DarPlumasState extends State<DarPlumas> {
         child: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 36), children: [
           Text(tr('Para eventos e testes. Estas plumas podem ser doadas e gastas, mas nunca viram dinheiro.'), style: apagado.copyWith(height: 1.4)),
           const SizedBox(height: 16),
-          TextField(key: const ValueKey('quem'), controller: _quem, autocorrect: false, onChanged: (_) => _novo(), decoration: InputDecoration(hintText: tr('@nome'))),
+          TextField(key: const ValueKey('quem'), controller: _quem, autocorrect: false, onChanged: (_) => _novo(), decoration: InputDecoration(hintText: tr('nome'))),
           const SizedBox(height: 10),
           TextField(key: const ValueKey('quantas'), controller: _quanto, keyboardType: TextInputType.number, onChanged: (_) => _novo(), inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)], decoration: InputDecoration(hintText: tr('Quantas plumas?'))),
           const SizedBox(height: 10),
@@ -867,7 +867,7 @@ class _FaixaDeAvisoState extends State<FaixaDeAviso> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                            Text(msg ? '@$q' : n['tipo'] == 'plumas' ? tr('Você ganhou {0} plumas', [quanto]) : tr('{0} doou {1} plumas', ['@$q', quanto]), maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
+                            Text(msg ? '$q' : n['tipo'] == 'plumas' ? tr('Você ganhou {0} plumas', [quanto]) : tr('{0} doou {1} plumas', ['$q', quanto]), maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
                             Text(msg ? '${n['texto']}' : n['tipo'] == 'plumas' ? tr('Um presente da Veyra') : (n['alvo_tipo'] == 'jogo' ? tr('A um jogo seu') : tr('A você')), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2)),
                           ]),
                         ),

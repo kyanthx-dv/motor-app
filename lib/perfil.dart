@@ -23,6 +23,7 @@ import 'pecas.dart';
 import 'plumas.dart';
 import 'posts.dart';
 import 'publicar.dart';
+import 'subabas.dart';
 import 'privacidade.dart';
 import 'tema.dart';
 import 'topo.dart';
@@ -178,7 +179,7 @@ class _CorpoState extends State<_Corpo> {
   }
 
   Future<void> _partilhar() async {
-    final abriu = await Motor.compartilhar(tr('Veja o perfil de @{0} na Veyra! Na app, toque em Buscar e escreva o ID {1}', [widget.usuario, _p?['numero'] ?? '']));
+    final abriu = await Motor.compartilhar(tr('Veja o perfil de {0} na Veyra! Na app, toque em Buscar e escreva o ID {1}', [widget.usuario, _p?['numero'] ?? '']));
     if (!abriu && mounted) aviso(context, tr('Convite copiado. É só colar numa conversa.'));
   }
 
@@ -237,7 +238,8 @@ class _CorpoState extends State<_Corpo> {
           ),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (bio.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 22), child: SelectableText(bio, style: const TextStyle(fontSize: 16, height: 1.5))),
+      // Em cima ela ja aparece; aqui so quando la ficou cortada.
+      if (bio.length > 140) Padding(padding: const EdgeInsets.only(bottom: 22), child: SelectableText(bio, style: const TextStyle(fontSize: 16, height: 1.5))),
       if (r.isNotEmpty) ...[
         _tit(tr('Redes')),
         for (final e in r.entries)
@@ -355,12 +357,12 @@ class _CorpoState extends State<_Corpo> {
     final cargos = EtiquetasCargos.de(p);
     final identidade = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Flexible(child: _visual.nome == null && _visual.fonte == null ? Text(nome.isEmpty ? '@${widget.usuario}' : nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(largo ? 34 : 26)) : NomeDe(widget.usuario, texto: nome.isEmpty ? null : nome, linhas: 2, mexe: true, prova: true, efeito: _visual.nome, fonte: _visual.fonte, estilo: titulo(largo ? 34 : 26))),
+        Flexible(child: _visual.nome == null && _visual.fonte == null ? Text(nome.isEmpty ? '${widget.usuario}' : nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(largo ? 34 : 26)) : NomeDe(widget.usuario, texto: nome.isEmpty ? null : nome, linhas: 2, mexe: true, prova: true, efeito: _visual.nome, fonte: _visual.fonte, estilo: titulo(largo ? 34 : 26))),
         if (cargos.contains('verificado') && widget.usuario != contaVeyra) const Padding(padding: EdgeInsets.only(left: 8), child: Selo()),
         if (widget.usuario == contaVeyra) Padding(padding: const EdgeInsets.only(left: 8), child: Tooltip(message: tr('Conta oficial'), child: SeloCheio(tamanho: 22, cor: Cores.menta, certo: Cores.sobreMenta))),
       ]),
       Wrap(spacing: 9, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        if (nome.isNotEmpty) Text('@${widget.usuario}', maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
+        if (nome.isNotEmpty) Text('${widget.usuario}', maxLines: 1, overflow: TextOverflow.ellipsis, style: forte),
         if (p['numero'] != null) Toque(aoTocar: () => _copiarId(p), nome: tr('Copiar o ID {0}', [p['numero']]), child: Text(tr('ID {0}', [p['numero']]), style: TextStyle(fontSize: 13, color: Cores.texto2))),
       ]),
     ]);
@@ -375,7 +377,7 @@ class _CorpoState extends State<_Corpo> {
     final vazio = widget.meu
         ? Vazio(titulo_: _aba <= 1 ? tr('Você ainda não publicou') : tr('Nada por aqui'), texto: tr('Mostre o que está criando.'), acao: _aba <= 1 ? tr('Publicar um jogo') : tr('Publicar'), aoTocar: () => _aba <= 1 ? meusJogos(context) : novoPost(context))
         : Vazio(titulo_: tr('Nada por aqui'), texto: tr('Esta pessoa ainda não publicou nada disto.'));
-    final conteudo = _bloqueado
+    final dentro = _bloqueado
         ? Vazio(titulo_: tr('Você bloqueou esta pessoa'), texto: tr('O que ela publica não aparece para você.'))
         : switch (_aba) {
             1 => _jogos.isEmpty ? vazio : GradeJogos(_jogos),
@@ -390,6 +392,7 @@ class _CorpoState extends State<_Corpo> {
                     if (_posts.isNotEmpty) ...[const SizedBox(height: 20), _tit(tr('Posts')), Mural(_posts.take(6).toList())],
                   ]),
           };
+    final conteudo = Deslizavel(total: _bloqueado ? 1 : 4, atual: _bloqueado ? 0 : _aba, mudar: (n) => setState(() => _aba = n), child: SizedBox(width: double.infinity, child: dentro));
     final abas = Abas([tr('Início'), tr('Jogos'), tr('Posts'), tr('Sobre')], _aba, (n) => setState(() => _aba = n), margem: largo ? 0 : m, cor: tema?.destaque);
     final efeito = EfeitoPerfil.de(_visual.efeito);
     final corpo = CenarioPerfil(visual: _visual, child: RefreshIndicator(
@@ -437,7 +440,7 @@ class _CorpoState extends State<_Corpo> {
         ],
       ]),
     ));
-    return largo ? corpo : BarraAoRolar(nome: nome.isEmpty ? '@${widget.usuario}' : nome, desde: capa, voltar: widget.solto, cor: tema?.fundo, child: corpo);
+    return largo ? corpo : BarraAoRolar(nome: nome.isEmpty ? '${widget.usuario}' : nome, desde: capa, voltar: widget.solto, cor: tema?.fundo, child: corpo);
   }
 }
 
@@ -479,7 +482,7 @@ class _EscolherDestaquesState extends State<EscolherDestaques> {
         child: Row(children: [
           ClipRRect(borderRadius: BorderRadius.circular(11), child: SizedBox(width: 104, height: 64, child: CapaPost(j, largura: 320, sinal: 22))),
           const SizedBox(width: 13),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(j.titulo, maxLines: 1, overflow: TextOverflow.ellipsis, style: forte), Text('@${j.autor}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2))])),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(j.titulo, maxLines: 1, overflow: TextOverflow.ellipsis, style: forte), Text('${j.autor}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Cores.texto2))])),
           BotaoIcone(Ic.fechar, tr('Tirar {0}', [j.titulo]), cor: Cores.texto2, aoTocar: tirar),
         ]),
       );
