@@ -68,8 +68,24 @@ class Secao extends StatefulWidget {
   State<Secao> createState() => _SecaoState();
 }
 
-class _SecaoState extends State<Secao> {
+class _SecaoState extends State<Secao> with SingleTickerProviderStateMixin {
   late bool _aberta = widget.fixa || (Secao._ficou[widget.nome] ?? widget.aberta);
+
+  /// Abre e fecha devagarinho: o que esta em baixo acompanha em vez de saltar.
+  late final _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 230), reverseDuration: const Duration(milliseconds: 180), value: _aberta ? 1 : 0);
+  late final _curva = CurvedAnimation(parent: _a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+
+  void _trocar() {
+    setState(() => Secao._ficou[widget.nome] = _aberta = !_aberta);
+    Prefs.i.menosAnimacoes ? _a.value = _aberta ? 1 : 0 : (_aberta ? _a.forward() : _a.reverse());
+  }
+
+  @override
+  void dispose() {
+    _curva.dispose();
+    _a.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +99,7 @@ class _SecaoState extends State<Secao> {
         const SizedBox(width: 11),
         Expanded(child: Text(widget.nome, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Fredoka', fontWeight: FontWeight.w500, fontSize: 16.5, color: Cx.texto))),
         if (widget.resumo != null) ...[const SizedBox(width: 8), Flexible(flex: 0, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 140), child: Text(widget.resumo!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Cx.fraco))))],
-        if (!widget.fixa) ...[const SizedBox(width: 8), Icone(_aberta ? Ic.baixo : Ic.seta, tamanho: 18, cor: Cx.fraco)],
+        if (!widget.fixa) ...[const SizedBox(width: 8), RotationTransition(turns: Tween(begin: -0.25, end: 0.0).animate(_curva), child: const Icone(Ic.baixo, tamanho: 18, cor: Cx.fraco))],
       ]),
     );
     return Padding(
@@ -94,9 +110,12 @@ class _SecaoState extends State<Secao> {
         else
           Semantics(
             expanded: _aberta,
-            child: Toque(raio: 7, nome: widget.nome, aoTocar: () => setState(() => Secao._ficou[widget.nome] = _aberta = !_aberta), child: ExcludeSemantics(child: cabeca)),
+            child: Toque(raio: 7, nome: widget.nome, aoTocar: _trocar, child: ExcludeSemantics(child: cabeca)),
           ),
-        if (_aberta) ...[
+        AnimatedBuilder(
+          animation: _a,
+          builder: (_, filho) => _a.isDismissed ? const SizedBox.shrink() : SizeTransition(sizeFactor: _curva, alignment: Alignment.topCenter, child: FadeTransition(opacity: _curva, child: IgnorePointer(ignoring: !_aberta, child: filho))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           Container(
             decoration: const BoxDecoration(border: Border(left: BorderSide(color: Cx.cabeca, width: 12))),
             padding: const EdgeInsets.fromLTRB(3, 3, 0, 3),
@@ -108,7 +127,8 @@ class _SecaoState extends State<Secao> {
             alignment: Alignment.centerLeft,
             child: Container(width: 146, height: 11, decoration: const BoxDecoration(color: Cx.cabeca, borderRadius: BorderRadius.only(topRight: r, bottomLeft: r, bottomRight: r))),
           ),
-        ],
+          ]),
+        ),
       ]),
     );
   }

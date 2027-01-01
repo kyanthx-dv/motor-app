@@ -2280,4 +2280,10 @@ const en = <String, String>{
   'Modelo': 'Template',
   'Guardar para usar outra vez': 'Save to use again',
   'Veio de {0}': 'Made from {0}',
+  'O jogador já tem blocos seus: junte a ele os de andar e pular.': 'The player already has your own blocks: add walking and jumping ones to it.',
+  'RPG': 'RPG',
+  'Visto de cima, andar para todos os lados': 'Top-down, move in every direction',
+  'De lado, com queda e pulo': 'Side view, with falling and jumping',
+  'Visto de cima, anda para todos os lados': 'Top-down, moves in every direction',
+  'Só nesta cena. O jogador muda junto.': 'Only in this scene. The player changes with it.',
 };

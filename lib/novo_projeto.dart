@@ -26,8 +26,8 @@ class _NovoProjetoState extends State<NovoProjeto> {
 
   static const _ordem = ['plataforma', 'cima', 'guarda', 'vazio'];
   static const _textos = {
-    'plataforma': ('De lado', 'Correr, pular e juntar moedas'),
-    'cima': ('Visto de cima', 'Andar para todos os lados'),
+    'plataforma': ('Plataforma', 'Correr, pular e juntar moedas'),
+    'cima': ('RPG', 'Visto de cima, andar para todos os lados'),
     'guarda': ('Guarda-Noturno', 'Jogo pronto: lanterna, lobos e moedas'),
     'vazio': ('Vazio', 'Você põe tudo'),
   };

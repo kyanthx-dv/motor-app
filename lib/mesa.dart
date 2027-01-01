@@ -899,6 +899,43 @@ class Mesa extends ChangeNotifier {
         }
       });
 
+  static const _scriptDoJogador = 'scripts/jogador.luau';
+
+  /// Plataforma (com queda) ou visto de cima, so nesta cena. O jogador muda com ela: a travagem e os comandos de um modo
+  /// nao servem no outro. Devolve false se ha um jogador com blocos proprios, que fica com os dele.
+  bool comoSeJoga(bool deLado) {
+    var todos = true;
+    fazer(() {
+      ed
+        ..definirEstado('tipo', deLado ? '"plataforma"' : '"rpg"')
+        ..definirEstado('gravidade', deLado ? '{"x": 0, "y": 1000}' : '');
+      estado = Json.from(jsonDecode(ed.estadoJson()) as Map);
+      for (final e in comps.entries) {
+        final id = e.key, c = e.value, s = (c['Script'] as Map?)?['arquivo'];
+        final etiquetas = c['Etiquetas'];
+        if (!c.containsKey('Controller') && !(etiquetas is List && etiquetas.contains('jogador')) && nomeDe(id) != 'jogador') continue;
+        final corpo = {...?comp(id, 'Body')};
+        if (deLado) {
+          // Sem isto a queda era travada como o andar e parecia que nao havia gravidade.
+          if (corpo.isNotEmpty) definir(id, 'Body', corpo..remove('amortecimento'));
+          if (s == null) {
+            _comandos(id);
+          } else if (s != _scriptDoJogador) {
+            todos = false;
+          }
+        } else if (s == _scriptDoJogador) {
+          definir(id, 'Script', null);
+          if (corpo.isNotEmpty) definir(id, 'Body', corpo..['amortecimento'] = 12);
+          definir(id, 'Controller', {'aceleracao': 3600, 'velMax': 280});
+          ed
+            ..velocidade(id, 0, 0)
+            ..definirEstado('interface', jsonEncode([for (final x in estado['interface'] as List? ?? const []) if (x is! Map || x['id'] != 'pular') x]));
+        }
+      }
+    });
+    return todos;
+  }
+
   /// No celular um jogador precisa de comandos na tela; numa cena de plataforma, tambem de pular.
   void _comandos(int id) {
     final ui = [...?(estado['interface'] as List?)];
@@ -906,16 +943,18 @@ class Mesa extends ChangeNotifier {
     if (!tem('tipo', 'joystick')) ui.add({'id': 'joystick', 'tipo': 'joystick', 'ancora': 'base_esq', 'x': 30, 'y': -30, 'w': 120, 'h': 120, 'mover': true, 'so_em': 'celular'});
     if (plataforma) {
       if (!tem('id', 'pular')) ui.add({'id': 'pular', 'tipo': 'botao', 'texto': 'Pular', 'ancora': 'base_dir', 'x': -30, 'y': -30, 'w': 84, 'h': 60, 'fonte': 'motor/padrao.ttf', 'so_em': 'celular'});
-      const script = 'scripts/jogador.luau';
+      const script = _scriptDoJogador;
       if (!File('${projeto.raiz}/assets/$script').existsSync()) {
         final m = modelosDeProjeto.firstWhere((m) => m.id == 'plataforma');
         File('${projeto.raiz}/assets/$script')
           ..parent.createSync(recursive: true)
           ..writeAsStringSync(m.textos(false)['assets/$script']!);
       }
-      ed.removerComponente(id, 'Controller');
+      final ja = jsonDecode(ed.componentesJson(id)) as Map, corpo = ja['Body'];
+      if (ja.containsKey('Controller')) ed.removerComponente(id, 'Controller');
       definir(id, 'Script', {'arquivo': script});
-      definir(id, 'Body', {...?_json('{"w": 32, "h": 48, "massa": 1, "elasticidade": 0}') as Json?});
+      // O tamanho do corpo fica o que o Dev escolheu.
+      definir(id, 'Body', {...(corpo is Map ? Json.from(corpo) : const {'w': 32, 'h': 48, 'massa': 1}), 'elasticidade': 0}..remove('amortecimento'));
     }
     ed.definirEstado('interface', jsonEncode(ui));
   }

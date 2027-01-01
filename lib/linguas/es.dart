@@ -2280,4 +2280,10 @@ const es = <String, String>{
   'Modelo': 'Modelo',
   'Guardar para usar outra vez': 'Guardar para usar otra vez',
   'Veio de {0}': 'Viene de {0}',
+  'O jogador já tem blocos seus: junte a ele os de andar e pular.': 'El jugador ya tiene tus propios bloques: agrégale los de caminar y saltar.',
+  'RPG': 'RPG',
+  'Visto de cima, andar para todos os lados': 'Visto desde arriba, moverse en todas direcciones',
+  'De lado, com queda e pulo': 'De lado, con caída y salto',
+  'Visto de cima, anda para todos os lados': 'Visto desde arriba, se mueve en todas direcciones',
+  'Só nesta cena. O jogador muda junto.': 'Solo en esta escena. El jugador cambia también.',
 };

@@ -420,6 +420,13 @@ class _Cena extends StatelessWidget {
           final telas = {1: tr('1 tela'), 2: tr('{0} telas', [2]), 5: tr('{0} telas', [5])};
           final blocos = m.estado['scripts'] is List && (m.estado['scripts'] as List).isNotEmpty;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Secao(Ch.comando, Cx.verde, tr('Como se joga'), resumo: tr(lados ? 'Plataforma' : 'RPG'), [
+              Escolhas({false: tr('RPG'), true: tr('Plataforma')}, lados, (v) {
+                if (!m.comoSeJoga(v)) aviso(context, tr('O jogador já tem blocos seus: junte a ele os de andar e pular.'));
+              }),
+              Linha(tr(lados ? 'De lado, com queda e pulo' : 'Visto de cima, anda para todos os lados'), texto: tr('Só nesta cena. O jogador muda junto.')),
+              if (lados) Linha(tr('Gravidade'), fim: Numero(gy, nome: tr('Gravidade'), (v) => m.mudarEstado('gravidade', {'x': 0, 'y': v}), min: 0, max: 5000)),
+            ]),
             Secao(Ch.cubo, Cx.barro, tr('Tamanho do mapa'), [
               Escolhas(telas, telas.keys.where((n) => s.width.round() == (m.telaW * n).round()).firstOrNull, (n) => m.tamanhoDoMapa(Size(m.telaW * n, s.height))),
               Linha(tr('Medidas'),
@@ -437,12 +444,6 @@ class _Cena extends StatelessWidget {
               DuasImagens((f) => _imagem(context, f)),
               if (imagem != null) Linha(tr('Tirar a imagem do fundo'), aoTocar: () => m.porImagemDoFundo(null), fim: Icone(Ic.lixo, tamanho: 20, cor: Cores.erro)),
               LinhaSim(tr('Cena escura'), m.estado['luz'] is Map, (v) => m.mudarEstado('luz', v ? {'escuro': 0.85} : null), texto: tr('Só se vê onde há luz')),
-            ]),
-            Secao(Ch.comando, Cx.verde, tr('Como se joga'), aberta: false, resumo: tr(lados ? 'De lado' : 'Visto de cima'), [
-              Escolhas({false: tr('Visto de cima'), true: tr('De lado')}, lados, (v) => m.fazer(() => m.ed
-                ..definirEstado('tipo', v ? '"plataforma"' : '"rpg"')
-                ..definirEstado('gravidade', v ? '{"x": 0, "y": 1000}' : ''))),
-              if (lados) Linha(tr('Gravidade'), fim: Numero(gy, nome: tr('Gravidade'), (v) => m.mudarEstado('gravidade', {'x': 0, 'y': v}), min: 0, max: 5000)),
             ]),
             Linha(tr('Sons do jogo'), texto: m.sons.isEmpty ? tr('Moeda, pulo, explosão… ou os seus') : m.sons.keys.join(', '), inicio: const IconeCheio(Ch.som, cor: Cx.rosa), fim: const Icone(Ic.seta, tamanho: 18, cor: Cx.fraco), aoTocar: () => folhaSons(context, m)),
             const SizedBox(height: 7),

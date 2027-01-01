@@ -360,7 +360,7 @@ void main() {
     await t.tap(find.text('Jogo'));
     await passar(t);
     await t.enterText(find.byType(TextField), 'Ilha');
-    await t.tap(find.text('Visto de cima'));
+    await t.tap(find.text('RPG'));
     await passar(t, 2);
     await t.tap(find.text('Criar').last);
     await passar(t, 14);
@@ -631,6 +631,33 @@ void main() {
     final d = Directory('${pasta.path}/saida');
     m.exportarJogo(d);
     if (Platform.environment['JOGOS'] case final String s) File('$s/tela.motor').writeAsBytesSync(lerJogo(d.path).bytes);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+    m.dispose();
+  }, skip: nucleo == null);
+
+  testWidgets('trocar de visto de cima para de lado muda tambem o jogador, e volta', (t) async {
+    final m = await mesa(t, 'vazio');
+    if (m.plataforma) m.comoSeJoga(false);
+    m.juntar('jogador', const Offset(200, 100));
+    final j = m.sel!;
+    m.fazer(() => m.definir(j, 'Body', {...m.comp(j, 'Body')!, 'w': 20}));
+    expect(m.comp(j, 'Body')!['amortecimento'], 12);
+    expect(m.comoSeJoga(true), isTrue);
+    expect(m.plataforma, isTrue);
+    expect(m.comp(j, 'Body')!.containsKey('amortecimento'), isFalse);
+    expect(m.comp(j, 'Body')!['w'], 20);
+    expect(m.comp(j, 'Controller'), isNull);
+    expect(m.comp(j, 'Script'), isNotNull);
+    expect('${m.estado['interface']}', contains('pular'));
+    m.juntar('chao', const Offset(200, 420));
+    final d = Directory('${pasta.path}/saida_queda');
+    m.exportarJogo(d);
+    if (Platform.environment['JOGOS'] case final String s) File('$s/queda.motor').writeAsBytesSync(lerJogo(d.path).bytes);
+    expect(m.comoSeJoga(false), isTrue);
+    expect(m.comp(j, 'Controller'), isNotNull);
+    expect(m.comp(j, 'Script'), isNull);
+    expect('${m.estado['interface']}', isNot(contains('pular')));
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 1));
     m.dispose();
