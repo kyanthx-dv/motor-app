@@ -561,6 +561,8 @@ void main() {
     Finder junta(String n) => find.byWidgetPredicate((w) => w is Toque && w.nome == 'Juntar $n');
     Future<void> por(String n) async {
       await t.scrollUntilVisible(junta(n), 90, scrollable: find.byType(Scrollable).last);
+      await t.ensureVisible(junta(n));
+      await passar(t, 2);
       await t.tap(junta(n));
       await passar(t, 4);
     }
@@ -674,6 +676,7 @@ void main() {
     await t.dragFrom(em(t, m, const Offset(110, 120)), em(t, m, const Offset(290, 300)) - em(t, m, const Offset(110, 120)));
     await passar(t, 2);
     expect(m.varios, ids.toSet());
+    await passar(t, 70); // o aviso de ha pouco tapa a barra
     await t.tap(find.byTooltip('Deixar de escolher vários'));
     await passar(t, 2);
     expect(m.varios, isEmpty);
