@@ -23,6 +23,7 @@ import 'package:veyra/privacidade.dart';
 import 'package:veyra/regras.dart';
 import 'package:veyra/subabas.dart';
 import 'package:veyra/tema.dart';
+import 'package:veyra/ver_imagem.dart';
 import 'package:veyra/video.dart';
 import 'package:veyra/ninho.dart';
 import 'package:veyra/cargos.dart';
@@ -513,6 +514,33 @@ void main() {
     for (final x in ['Faço jogos. Gosto de gatos', 'versão 2.5D', 'fim...', 'Dr.Comédia']) {
       expect(temLink(x), isFalse, reason: x);
     }
+  });
+
+  testWidgets('a imagem aberta: dois toques aproximam, puxar para baixo fecha', (t) async {
+    s.posts = exemplos();
+    await tela(t, Builder(builder: (c) => Center(child: TextButton(onPressed: () => verImagem(c, '${Nuvem.pastaPublica}x.png', nome: 'Meu desenho', texto: 'kyan'), child: const Text('abre')))), cel);
+    await t.tap(find.text('abre'));
+    await passar(t);
+    expect(find.text('Meu desenho'), findsOneWidget);
+    double zoom() => t.widget<InteractiveViewer>(find.byType(InteractiveViewer)).transformationController!.value.getMaxScaleOnAxis();
+    final meio = t.getCenter(find.byType(InteractiveViewer));
+    Future<void> dois() async {
+      await t.tapAt(meio);
+      await t.pump(const Duration(milliseconds: 80));
+      await t.tapAt(meio);
+      await passar(t);
+    }
+    await dois();
+    expect(zoom(), closeTo(2.5, 0.01));
+    await t.dragFrom(meio, const Offset(0, 200));
+    await passar(t);
+    expect(find.byType(VerImagem), findsOneWidget, reason: 'de perto, puxar so move');
+    await dois();
+    expect(zoom(), closeTo(1, 0.01));
+    await t.dragFrom(meio, const Offset(0, 200));
+    await passar(t);
+    expect(find.byType(VerImagem), findsNothing);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('o ? explica so a quem toca nele', (t) async {

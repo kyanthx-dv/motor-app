@@ -11,6 +11,7 @@ import 'pecas.dart';
 import 'posts.dart';
 import 'privacidade.dart';
 import 'tema.dart';
+import 'ver_imagem.dart';
 import 'video.dart';
 
 /// Um post aberto. No celular a imagem vai ate ao topo; no PC fica ao lado dos comentarios.
@@ -28,11 +29,14 @@ class PostTela extends StatelessWidget {
 
   Widget _midia(BuildContext context, {bool largo = false}) => p.video
       ? ColoredBox(color: const Color(0xFF05080F), child: TocaVideo(p.midia!))
-      : Image(
+      : GestureDetector(
+          onTap: () => verImagem(context, p.midia!, nome: p.titulo, texto: p.autor),
+          child: Image(
           image: ImagemNuvem(p.midia!),
           fit: BoxFit.contain,
           semanticLabel: tr('Imagem de {0}', [p.titulo]),
           errorBuilder: (_, __, ___) => SizedBox(height: 200, child: Center(child: Text(tr('A imagem não abriu.'), style: apagado))),
+          ),
         );
 
   @override

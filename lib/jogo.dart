@@ -24,6 +24,7 @@ import 'publicar.dart';
 import 'rankings.dart';
 import 'regras.dart';
 import 'tema.dart';
+import 'ver_imagem.dart';
 import 'visual.dart';
 
 void abrirJogo(BuildContext c, Jogo j) => abrir<void>(c, JogoTela(j));
@@ -128,6 +129,11 @@ class _JogoTelaState extends State<JogoTela> {
   void _doar() => doar(context, jogo: _j, pessoaId: _j.autorId, usuario: _j.autor, aoDoar: _verAgora);
   void _quemDoou() => quemDoou(context, jogo: _j.id, doar_: _meu || !_podeDoar ? null : _doar);
   bool get _podeDoar => !_saiu && !_j.retirado && _j.noAr;
+
+  Widget _capaQueAbre(int largura) => GestureDetector(
+        onTap: _j.midia == null ? null : () => verImagem(context, _j.midia!, nome: _j.titulo, texto: _j.autor),
+        child: CapaGrande(_j, largura: largura),
+      );
 
   /// Os que mais doaram, por cima da capa.
   Widget _flutuantes() => _agora == null || _agora!.doadores.postos.isEmpty ? const SizedBox.shrink() : DoadoresFlutuantes(_agora!.doadores, aoTocar: _quemDoou);
@@ -313,7 +319,7 @@ class _JogoTelaState extends State<JogoTela> {
         body: Row(children: [
           Expanded(
             child: Stack(fit: StackFit.expand, children: [
-              CapaGrande(_j, largura: 1400),
+              _capaQueAbre(1400),
               _flutuantes(),
               Positioned(left: 18, top: 18, child: voltar),
               Positioned(right: 18, top: 18, child: mais),
@@ -336,7 +342,7 @@ class _JogoTelaState extends State<JogoTela> {
             titulo_: _comentarios,
             topo: 0,
             cabeca: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              SizedBox(height: 250 + alto, child: Stack(fit: StackFit.expand, children: [CapaGrande(_j, largura: 900), Padding(padding: EdgeInsets.only(top: alto), child: _flutuantes())])),
+              SizedBox(height: 250 + alto, child: Stack(fit: StackFit.expand, children: [_capaQueAbre(900), Padding(padding: EdgeInsets.only(top: alto), child: _flutuantes())])),
               Transform.translate(offset: const Offset(0, -22), child: DecoratedBox(decoration: BoxDecoration(color: Cores.fundo, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))), child: _corpo())),
             ]),
           )),

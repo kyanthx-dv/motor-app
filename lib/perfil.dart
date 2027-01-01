@@ -27,6 +27,7 @@ import 'subabas.dart';
 import 'privacidade.dart';
 import 'tema.dart';
 import 'topo.dart';
+import 'ver_imagem.dart';
 import 'visual.dart';
 
 /// A secao Perfil: o meu, ou o convite para entrar.
@@ -309,6 +310,13 @@ class _CorpoState extends State<_Corpo> {
   }
 
   Widget _perfil(BuildContext context, Map<String, dynamic> p, bool largo, double alto, double espaco) {
+    // A foto abre em grande; a moldura, que era o que abria, fica num botao la dentro.
+    final foto_ = _daNuvem(p['avatar']) && !_bloqueado, moldura_ = _visual.moldura;
+    final VoidCallback? verMoldura = moldura_ == null ? null : () => verItem(context, 'moldura', moldura_);
+    final n_ = (p['nome'] as String?)?.trim() ?? '';
+    final VoidCallback? verFoto = foto_
+        ? () => verImagem(context, p['avatar'] as String, nome: n_.isEmpty ? widget.usuario : n_, texto: n_.isEmpty ? null : widget.usuario, acao: verMoldura == null ? null : tr('Ver a moldura'), aoTocar: verMoldura)
+        : verMoldura;
     final nome = (p['nome'] as String?)?.trim() ?? '', bio = (p['bio'] as String?)?.trim() ?? '';
     final asRedes = redesDe(p);
     // No PC tudo fica numa coluna ao meio, uma coisa por baixo da outra.
@@ -408,8 +416,8 @@ class _CorpoState extends State<_Corpo> {
           SizedBox(
             height: capa,
             child: Stack(fit: StackFit.expand, children: [
-              Banner_(p['banner'] as String?),
-              const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.center, end: Alignment.bottomCenter, colors: [Color(0x00060B18), Color(0x99060B18)]))),
+              GestureDetector(onTap: _daNuvem(p['banner']) ? () => verImagem(context, p['banner'] as String, nome: widget.usuario, texto: tr('Capa')) : null, child: Banner_(p['banner'] as String?)),
+              const IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.center, end: Alignment.bottomCenter, colors: [Color(0x00060B18), Color(0x99060B18)])))),
               Positioned(left: 12, right: 12, top: alto + 10, child: _botoes(context)),
             ]),
           ),
@@ -420,9 +428,9 @@ class _CorpoState extends State<_Corpo> {
               Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
                 if (efeito?.modo == 'asas') Positioned(left: -foto * 0.75, top: -foto * 0.95, child: AsasPerfil(efeito!, tamanho: foto * 2.5)),
                 Toque(
-                  aoTocar: _visual.moldura == null ? null : () => verItem(context, 'moldura', _visual.moldura!),
+                  aoTocar: verFoto,
                   raio: foto / 2,
-                  nome: _visual.moldura == null ? null : tr('Ver a moldura'),
+                  nome: verFoto == null ? null : foto_ ? tr('Ver a foto') : tr('Ver a moldura'),
                   child: Container(
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(color: _visual.moldura == null ? tema?.fundo ?? Cores.fundo : null, shape: BoxShape.circle),
@@ -584,6 +592,8 @@ class _ListaDeGenteState extends State<ListaDeGente> {
                       ]),
       );
 }
+
+bool _daNuvem(Object? u) => u is String && u.startsWith(Nuvem.pastaPublica);
 
 class Guardados extends StatefulWidget {
   const Guardados({super.key});
