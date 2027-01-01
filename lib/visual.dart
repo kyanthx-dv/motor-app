@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import 'icones.dart';
 import 'nuvem.dart';
@@ -875,7 +876,56 @@ class NomeDe extends StatelessWidget {
     });
   }
 
-  Widget _com(NomeEnfeitado? n, String t, TextStyle estilo) => n == null ? Text(t, maxLines: linhas, overflow: TextOverflow.ellipsis, style: estilo) : _NomeVivo(n, t, estilo, linhas, mexe);
+  Widget _com(NomeEnfeitado? n, String t, TextStyle estilo) {
+    final x = n == null ? Text(t, maxLines: linhas, overflow: TextOverflow.ellipsis, style: estilo) : _NomeVivo(n, t, estilo, linhas, mexe);
+    return linhas == 1 ? _Caber(x) : x;
+  }
+}
+
+/// Um nome que nao cabe encolhe, ate [minimo]; so dai para baixo se corta. As letras compradas sao mais largas que a normal.
+class _Caber extends SingleChildRenderObjectWidget {
+  const _Caber(Widget filho) : super(child: filho);
+  static const minimo = 0.6;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderCaber();
+}
+
+class _RenderCaber extends RenderProxyBox {
+  double _escala = 1;
+  BoxConstraints _largo(BoxConstraints c) => BoxConstraints(maxWidth: c.maxWidth / _Caber.minimo, maxHeight: c.maxHeight);
+  double _quanto(Size s, BoxConstraints c) => s.width > c.maxWidth ? c.maxWidth / s.width : 1;
+
+  @override
+  void performLayout() {
+    final f = child!..layout(_largo(constraints), parentUsesSize: true);
+    _escala = _quanto(f.size, constraints);
+    size = constraints.constrain(f.size * _escala);
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final s = child!.getDryLayout(_largo(constraints));
+    return constraints.constrain(s * _quanto(s, constraints));
+  }
+
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) {
+    final d = child!.getDistanceToActualBaseline(baseline);
+    return d == null ? null : d * _escala;
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) => transform.scaleByDouble(_escala, _escala, 1, 1);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) => result.addWithPaintTransform(transform: Matrix4.diagonal3Values(_escala, _escala, 1), position: position, hitTest: (r, p) => child!.hitTest(r, position: p));
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (_escala == 1) return super.paint(context, offset);
+    layer = context.pushTransform(needsCompositing, offset, Matrix4.diagonal3Values(_escala, _escala, 1), super.paint, oldLayer: layer as TransformLayer?);
+  }
 }
 
 class _NomeVivo extends StatefulWidget {

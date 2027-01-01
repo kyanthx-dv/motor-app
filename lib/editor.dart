@@ -479,10 +479,18 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
                     width: 64,
                     decoration: BoxDecoration(border: Border(right: BorderSide(color: Cores.linha))),
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Column(children: [_sair(), const SizedBox(height: 10), _mais(48, 48), const SizedBox(height: 10), for (final (ic, n, f) in [..._abas, (Ic.videos, tr('Cenas'), _cenas)]) BotaoIcone(ic, n, aoTocar: f), _desfazer(), _refazer()]),
+                    child: SingleChildScrollView(child: Column(children: [_sair(), const SizedBox(height: 8), _mais(48, 48), const SizedBox(height: 8), for (final (ic, n, f) in [..._abas, (Ic.videos, tr('Cenas'), _cenas)]) BotaoIcone(ic, n, aoTocar: f)])),
                   ),
                   Expanded(
-                    child: Stack(children: [Positioned.fill(child: _mapa()), Positioned(right: 12, top: 12, child: SizedBox(width: 104, child: _botaoTestar()))]),
+                    child: Stack(children: [Positioned.fill(child: _mapa()), Positioned(
+                        right: 12,
+                        top: 12,
+                        child: Row(children: [
+                          DecoratedBox(decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(12)), child: Row(children: [_desfazer(), _refazer()])),
+                          const SizedBox(width: 8),
+                          SizedBox(width: 104, child: _botaoTestar()),
+                        ]),
+                      )]),
                   ),
                   if (_painel) Puxavel('ajustes_lado', total: c.maxWidth, inicial: 0.44, min: 0.36, max: 0.6, deLado: true, child: _ajustes()),
                 ]);

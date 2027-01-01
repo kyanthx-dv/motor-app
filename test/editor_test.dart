@@ -569,7 +569,7 @@ void main() {
     expect(find.text('Procurar'), findsNothing);
     // Sair a meio guarda o que se escreveu no projeto.
     await t.enterText(find.widgetWithText(TextField, 'Prova'), 'Prova 2');
-    await t.pageBack();
+    await t.tap(find.byTooltip('Voltar').hitTestable().first);
     await passar(t, 10);
     expect(m.projeto.ficha['nome'], 'Prova 2');
     expect(m.projeto.ficha['capa'], isNull);
@@ -767,6 +767,9 @@ void main() {
     // O que se juntou a caverna ficou guardado ao trocar de cena.
     await t.tap(find.byWidgetPredicate((w) => w is Toque && w.nome == 'Abrir a cena principal'));
     await passar(t, 14);
+    for (var i = 0; i < 8 && m.cena != 'principal'; i++) {
+      await passar(t);
+    }
     expect(m.cena, 'principal');
     expect(m.ed.cenas(), hasLength(2));
     m.ed.cenaAbrir('caverna');
