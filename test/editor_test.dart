@@ -624,6 +624,8 @@ void main() {
     });
     expect([m.porSom(som!), m.porSom(som)], ['moeda', 'moeda_2']);
     m.tirarSom('moeda_2');
+    expect(m.porSom(som), 'moeda_2'); // tirado, pode voltar
+    m.tirarSom('moeda_2');
     expect(m.sons, {'moeda': 'sons/moeda.wav'});
     expect(t.takeException(), isNull);
     final d = Directory('${pasta.path}/saida');

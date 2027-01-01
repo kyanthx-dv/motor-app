@@ -542,12 +542,22 @@ class Mesa extends ChangeNotifier {
 
   /// Copia o som para o projeto; devolve o nome com que ficou.
   String? porSom(File f) {
-    final base = arrumarNome(f.uri.pathSegments.last.split('.').first);
-    var n = base.isEmpty ? 'som' : base;
-    for (var i = 2; sons.containsKey(n); i++) {
-      n = '${base}_$i';
+    final ext = f.path.split('.').last, b = arrumarNome(f.uri.pathSegments.last.split('.').first), base = b.isEmpty ? 'som' : b, bytes = f.readAsBytesSync();
+    // O projeto nao aceita dois ficheiros com o mesmo nome, e um som tirado deixa la o seu: o igual usa-se outra vez.
+    for (var i = 1;; i++) {
+      final n = i == 1 ? base : '${base}_$i', ja = File('${projeto.raiz}/assets/sons/$n.$ext');
+      if (sons.containsKey(n)) continue;
+      if (ja.existsSync() && !listEquals(ja.readAsBytesSync(), bytes)) continue;
+      final deu = fazer(() {
+        var rel = 'sons/$n.$ext';
+        if (!ja.existsSync()) {
+          final c = '$n.$ext' == f.uri.pathSegments.last ? f : (File('${f.parent.path}/$n.$ext')..writeAsBytesSync(bytes));
+          rel = ed.importarArquivo('sons', c.path);
+        }
+        ed.definirEstado('sons', jsonEncode({...sons, n: rel}));
+      });
+      return deu ? n : null;
     }
-    return fazer(() => ed.definirEstado('sons', jsonEncode({...sons, n: ed.importarArquivo('sons', f.path)}))) ? n : null;
   }
 
   void tirarSom(String n) => fazer(() {
