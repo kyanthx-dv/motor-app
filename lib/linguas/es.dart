@@ -2112,7 +2112,7 @@ const es = <String, String>{
   'Categoria': 'Categoría',
   'Falta a categoria': 'Falta la categoría',
   'Sem ela, menos gente encontra o jogo': 'Sin ella, menos gente encuentra el juego',
-  'Ponha até 5 hashtags, como #terror, para mais gente encontrar.': 'Pon hasta 5 hashtags, como #terror, para que más gente lo encuentre.',
+  'Ponha até 5 hashtags, como {0}, para mais gente encontrar.': 'Pon hasta 5 hashtags, como {0}, para que más gente lo encuentre.',
   'Seja a primeira pessoa a usar esta hashtag.': 'Sé la primera persona en usar este hashtag.',
   'Porque você joga {0}': 'Porque juegas {0}',
   'Curtir o comentário de {0}, {1}': 'Dar me gusta al comentario de {0}, {1}',

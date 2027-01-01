@@ -139,7 +139,7 @@ class _SugereEtiquetasState extends State<SugereEtiquetas> {
     return Padding(
       padding: const EdgeInsets.only(top: 9),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(tr('Ponha até 5 hashtags, como #terror, para mais gente encontrar.'), style: TextStyle(fontSize: 14, color: Cores.texto2)),
+        Text(tr('Ponha até 5 hashtags, como {0}, para mais gente encontrar.', ['#${tr('Terror').toLowerCase()}']), style: TextStyle(fontSize: 14, color: Cores.texto2)),
         if (l.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 9),

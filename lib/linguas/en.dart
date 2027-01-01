@@ -2112,7 +2112,7 @@ const en = <String, String>{
   'Categoria': 'Category',
   'Falta a categoria': 'No category yet',
   'Sem ela, menos gente encontra o jogo': 'Without one, fewer people will find the game',
-  'Ponha até 5 hashtags, como #terror, para mais gente encontrar.': 'Add up to 5 hashtags, like #horror, so more people find it.',
+  'Ponha até 5 hashtags, como {0}, para mais gente encontrar.': 'Add up to 5 hashtags, like {0}, so more people find it.',
   'Seja a primeira pessoa a usar esta hashtag.': 'Be the first to use this hashtag.',
   'Porque você joga {0}': 'Because you play {0}',
   'Curtir o comentário de {0}, {1}': 'Like {0}\'s comment, {1}',
