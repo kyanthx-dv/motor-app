@@ -2286,4 +2286,5 @@ const es = <String, String>{
   'De lado, com queda e pulo': 'De lado, con caída y salto',
   'Visto de cima, anda para todos os lados': 'Visto desde arriba, se mueve en todas direcciones',
   'Só nesta cena. O jogador muda junto.': 'Solo en esta escena. El jugador cambia también.',
+  'Ainda sem blocos: o que ele faz no jogo': 'Aún sin bloques: qué hace en el juego',
 };

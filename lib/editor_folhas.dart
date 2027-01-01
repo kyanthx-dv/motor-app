@@ -625,6 +625,14 @@ class _PainelAjustesState extends State<PainelAjustes> {
               child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(12, 2, 12, 16 + MediaQuery.paddingOf(context).bottom),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Linha(
+                    tr('Blocos'),
+                    texto: tr(m.comp(id, 'Script') != null ? 'Já tem blocos: ver e mudar' : 'Ainda sem blocos: o que ele faz no jogo'),
+                    inicio: const IconeCheio(Ch.blocos, cor: Cx.anil),
+                    fim: const Icone(Ic.seta, tamanho: 18, cor: Cx.fraco),
+                    aoTocar: () => abrirBlocos(context, m, id),
+                  ),
+                  const SizedBox(height: 13),
                   _lugar(),
                   _aparencia(),
                   _faz(),

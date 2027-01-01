@@ -610,11 +610,12 @@ class Mesa extends ChangeNotifier {
       }
       definir(id, 'CopiaDe', {'nome': n});
       final copias = {for (final e in comps.entries) if (todos && e.key != id && (e.value['CopiaDe'] as Map?)?['nome'] == n) e.key: raiz(e.key)};
+      final bases = {for (final x in copias.keys) x: (comps[x]!['CopiaDe'] as Map)['base']};
       ed.modeloGravar(id, n, trocar: true);
       if (copias.isEmpty) return;
       ed.modeloAtualizar(n);
       copias.forEach((x, minha) {
-        final b0 = (minha['CopiaDe'] as Map)['base'], antes = b0 is Map ? b0 : modelo;
+        final b0 = bases[x], antes = b0 is Map ? b0 : modelo;
         if (antes == null) return;
         final nova = raiz(x);
         for (final k in minha.keys) {
