@@ -2091,7 +2091,7 @@ const en = <String, String>{
   'Fora da app': 'Offline',
   'Jogar também': 'Play too',
   'Jogar {0} com @{1}': 'Play {0} with @{1}',
-  '1 mensagem nova': '1 new message',
-  '{0} mensagens novas': '{0} new messages',
   'Conversar': 'Chat',
+  '1 nova': '1 new',
+  '{0} novas': '{0} new',
 };

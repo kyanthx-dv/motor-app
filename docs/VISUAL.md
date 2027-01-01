@@ -157,3 +157,12 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - Página do jogo: nome, autor, jogar, ações, texto, novidades, ranking e comentários, por esta ordem. `BarraAoRolar` põe o nome no topo depois de a capa subir (também no perfil).
 - Perfil no PC: uma coluna ao meio (até 1040), sem coluna lateral. O que só o dono vê (Guardados) é um botão, não uma caixa no perfil.
 - Vídeos: no Android a capa é um quadro do próprio vídeo (`QuadroNuvem`, tirado no aparelho). No Windows fica o fundo com o sinal de tocar.
+
+## 0.12.2: barra que segue o dedo
+
+- `barra.dart`: cápsula solta, só com ícones (como o Instagram); encolhe ao rolar para baixo. Segurar ou puxar nela leva a marca atrás do dedo, com o nome num balão, e abre onde se larga. Cor sólida: nada de desfoque por trás, que pesa nos celulares fracos.
+- `casca.dart`: no celular desliza-se entre as seções; a marca da barra anda com a tela (`_passo`). Uma fila que já rola para o lado ganha o gesto. Tocar na seção aberta volta ao topo.
+- O corpo passa por trás da barra (`extendBody`): toda lista de uma seção soma `MediaQuery.paddingOf(context).bottom` no fim.
+- Início sem posts. `FilaAmigos` são cartões: quem está jogando vem primeiro, com "Jogar também" (`jogando`, em `ver_conversas`, `servidor/0.12.2.sql`; quem esconde a presença não aparece).
+- No PC: Criar é o botão principal, a marca desliza entre os itens e os amigos na app ficam sempre à vista.
+- Nome de quem fez: sempre `NomeDe` ou `AutorLinha`, nunca um `Text('@...')`, para o selo aparecer. Vídeos: dois toques curtem.

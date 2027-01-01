@@ -2091,7 +2091,7 @@ const es = <String, String>{
   'Fora da app': 'Fuera de la app',
   'Jogar também': 'Jugar también',
   'Jogar {0} com @{1}': 'Jugar a {0} con @{1}',
-  '1 mensagem nova': '1 mensaje nuevo',
-  '{0} mensagens novas': '{0} mensajes nuevos',
   'Conversar': 'Conversar',
+  '1 nova': '1 nuevo',
+  '{0} novas': '{0} nuevos',
 };

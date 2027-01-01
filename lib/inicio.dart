@@ -316,7 +316,7 @@ class _FilaAmigosState extends State<FilaAmigos> {
                       if (n > 0) Positioned(right: -6, top: -4, child: Conta(n)),
                     ]),
                     titulo_: NomeDe(c.usuario, texto: c.usuario, estilo: forte),
-                    estado: joga ? c.jogando! : (n > 0 ? (n == 1 ? tr('1 mensagem nova') : tr('{0} mensagens novas', [n])) : (c.naApp ? tr('Na app agora') : tr('Fora da app'))),
+                    estado: joga ? c.jogando! : (n > 0 ? (n == 1 ? tr('1 nova') : tr('{0} novas', [n])) : (c.naApp ? tr('Na app agora') : tr('Fora da app'))),
                     vivo: joga || c.naApp || n > 0,
                     acao: joga ? tr('Jogar também') : tr('Conversar'),
                     forte_: joga,

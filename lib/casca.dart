@@ -92,7 +92,7 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver, SingleTicker
     });
     _moverMarca();
     if (fica) {
-      _encolhida.value = false;
+      _descendo = _encolhida.value = false;
       _renovar(10);
     }
   }
@@ -132,18 +132,17 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver, SingleTicker
   }
 
   void _aoTopo() {
-    _encolhida.value = false;
+    _descendo = _encolhida.value = false;
     for (final p in _rolos[_aba]!.positions) {
       if (p.axis == Axis.vertical && p.pixels > 0) semMovimento(context) ? p.jumpTo(0) : p.animateTo(0, duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic);
     }
   }
 
+  bool _descendo = false;
   void _verRolar(ScrollNotification r) {
-    if (r is UserScrollNotification && r.metrics.maxScrollExtent > 140) {
-      if (r.direction == ScrollDirection.reverse) _encolhida.value = true;
-      if (r.direction == ScrollDirection.forward) _encolhida.value = false;
-    }
-    if (r.metrics.pixels <= 30) _encolhida.value = false;
+    // Sem mais nada para ler nao vale a pena encolher.
+    if (r is UserScrollNotification && r.direction != ScrollDirection.idle) _descendo = r.direction == ScrollDirection.reverse && r.metrics.maxScrollExtent > 140;
+    _encolhida.value = _descendo && r.metrics.pixels > 30;
   }
 
   @override
