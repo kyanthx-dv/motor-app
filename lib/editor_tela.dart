@@ -290,7 +290,6 @@ class _EditorTelaState extends State<EditorTela> {
       final n = arrumarNome(r.substring(1));
       if (!u.criarInterface(n)) return aviso(context, tr('Já há uma tela com esse nome, ou ele não serve.'));
       m.porUi(u);
-      aviso(context, tr('Tela criada. Para a abrir, use um botão (Ao tocar) ou o bloco "abrir a interface".'));
     }
     setState(() {
       _sel = null;
@@ -557,7 +556,7 @@ class _EditorTelaState extends State<EditorTela> {
                   margin: const EdgeInsets.all(30),
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                   decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(14)),
-                  child: Text(tr('Esta tela está vazia. Junte um botão ou um texto em baixo.'), textAlign: TextAlign.center),
+                  child: Text(u.atual == null ? tr('Esta tela está vazia. Junte um botão ou um texto em baixo.') : tr('Tela criada. Para a abrir, use um botão (Ao tocar) ou o bloco "abrir a interface".'), textAlign: TextAlign.center),
                 ),
               ),
             ),
