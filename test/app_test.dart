@@ -364,6 +364,8 @@ void main() {
       await passar(t);
       expect(find.text('Quem nia segue'), findsOneWidget);
       expect(find.byType(LinhaPessoa), findsNWidgets(Servidor.pessoas.length));
+      Navigator.of(t.element(find.text('Quem nia segue'))).pop();
+      await passar(t);
       expect(t.takeException(), isNull);
       s.bloqueados = [Servidor.pessoas.first];
       await tela(t, const PerfilTela('nia', key: ValueKey('nia')), tam);
