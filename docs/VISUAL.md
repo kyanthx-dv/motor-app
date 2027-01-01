@@ -192,3 +192,11 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - Telas vazias: só a silhueta pequena do Vey (`Vazio`). A cores e grande, só na abertura e no login.
 - Cargos: só o símbolo cheio, colado ao nome (`SimboloCheio`, `SimbolosDaPessoa`), nunca uma etiqueta com texto. Um toque diz o que é; nos seus, liga e desliga cada um (`mostrar_cargo`: o servidor só muda os que a pessoa tem).
 - Um nome que não cabe encolhe (`_Caber`), não se corta.
+
+## 0.12.6: tela do jogo, sons e escolher vários
+
+- `editor_tela.dart` (botão Tela, no editor): os botões, textos e comandos por cima do jogo. Usa o `ModeloUi` e o `PintorUi` do PC sobre uma cópia, e só ao largar o dedo passa para o projeto (`Mesa.porUi`). A tela mostrada é a de um celular comprido (20:9), porque no jogo cada coisa fica presa ao seu canto (`ancoraPerto`).
+- "Blocos deste botão" abre os blocos da cena já no momento dele (`abrirBlocos(antes:)`). Telas com nome são as `interfaces` do motor.
+- `sons_do_jogo.dart` (Cena, ou no bloco de som): 16 sons prontos feitos por `ferramentas/sons_jogo.py` (nossos, livres) e WAV/OGG do aparelho. Ouvir passa pelo canal `veyra/som` (`ouvir`, `calar`).
+- Escolher vários (`Mesa.varios`): segurar um objeto começa, tocar junta ou tira, um dedo no vazio faz um laço. Quem tem o pai escolhido não se move duas vezes.
+- Cena passou para as fichas do mapa; a barra de baixo é Objetos, Tela, +, Blocos e Publicar.

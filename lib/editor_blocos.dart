@@ -22,10 +22,11 @@ import 'sons.dart';
 import 'tema.dart';
 
 /// Abre os blocos de um objeto ou da cena (sem [id]). Sem nenhum momento marcado, comeca por perguntar qual.
-Future<void> abrirBlocos(BuildContext c, Mesa m, int? id) async {
+Future<void> abrirBlocos(BuildContext c, Mesa m, int? id, {void Function(Roteiro)? antes}) async {
   final r = Roteiro(m, id);
   try {
     if (r.lua != null) return await folhaLua(c, r.lua!, aviso: true);
+    antes?.call(r);
     if (r.acordados.isEmpty && !await folhaMomentos(c, r, abrir: true)) return;
     if (c.mounted) await abrir<void>(c, EditorBlocos(r), inteira: true);
   } finally {

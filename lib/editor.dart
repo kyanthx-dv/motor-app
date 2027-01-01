@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'caixas.dart';
@@ -10,6 +11,7 @@ import 'carregar_jogo.dart';
 import 'editor_blocos.dart';
 import 'editor_cenas.dart';
 import 'editor_folhas.dart';
+import 'editor_tela.dart';
 import 'cartoes.dart';
 import 'icones.dart';
 import 'jogo.dart';
@@ -120,7 +122,7 @@ Future<void> publicarProjeto(BuildContext context, Mesa m) async {
   if (feito != null && context.mounted) await abrir<void>(context, JogoTela(feito));
 }
 
-enum _Gesto { nada, mapa, mover, puxar, borda }
+enum _Gesto { nada, mapa, mover, puxar, borda, varios, laco }
 
 /// O mapa com o dedo: tocar escolhe, arrastar o escolhido move, puxar um canto muda o tamanho, dois dedos aproximam.
 class EditorJogo extends StatefulWidget {
@@ -211,9 +213,49 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
     return r == null ? null : Rect.fromPoints(_vista.tela(r.topLeft), _vista.tela(r.bottomRight));
   }
 
+  Rect _noEcra(Rect r) => Rect.fromPoints(_vista.tela(r.topLeft), _vista.tela(r.bottomRight));
+
+  /// Com varios escolhidos, um dedo no vazio faz um laco.
+  Rect? _laco;
+
+  /// Segurar um objeto comeca a escolher varios.
+  void _segurar(LongPressStartDetails d) {
+    final w = _vista.mundo(d.localPosition);
+    int? id;
+    try {
+      id = m.ed.escolher(w.dx, w.dy);
+    } on ErroEditor {
+      id = null;
+    }
+    if (id == null) return;
+    HapticFeedback.mediumImpact();
+    Sons.tocar(Som.pegar);
+    final sel = m.sel;
+    m.varios.isEmpty ? m.trocarVarios({if (sel != null) sel, id}) : m.juntarAosVarios(id);
+  }
+
+  void _tocarMapa(Offset p) {
+    if (m.varios.isEmpty) return m.tocar(_vista.mundo(p));
+    final w = _vista.mundo(p);
+    try {
+      final id = m.ed.escolher(w.dx, w.dy);
+      if (id != null) m.juntarAosVarios(id);
+    } on ErroEditor {
+      // tocou no vazio
+    }
+  }
+
   void _comecar(ScaleStartDetails d) {
     _escala = 1;
     _gesto = _Gesto.mapa;
+    if (m.varios.isNotEmpty) {
+      if (d.pointerCount > 1) return;
+      _inicio = _vista.mundo(d.localFocalPoint);
+      final emCima = m.varios.any((id) => m.caixa(id) != null && _noEcra(m.caixa(id)!).inflate(10).contains(d.localFocalPoint));
+      _gesto = emCima ? _Gesto.varios : _Gesto.laco;
+      if (emCima) m.comecarVarios();
+      return;
+    }
     final r = _caixaNaTela, p = d.localFocalPoint;
     if (d.pointerCount > 1) return;
     if (r == null) {
@@ -250,7 +292,15 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
 
   void _andar(ScaleUpdateDetails d) {
     if (d.pointerCount > 1 && _gesto != _Gesto.mapa) {
-      _gesto == _Gesto.borda ? m.acabarBorda() : m.acabarGesto();
+      _laco = null;
+      switch (_gesto) {
+        case _Gesto.borda:
+          m.acabarBorda();
+        case _Gesto.varios:
+          m.acabarVarios();
+        default:
+          m.acabarGesto();
+      }
       _gesto = _Gesto.mapa;
       _escala = d.scale;
     }
@@ -267,6 +317,10 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
           if (d.scale != _escala) _vista.zoomEm(d.localFocalPoint, d.scale / _escala);
           _escala = d.scale;
         });
+      case _Gesto.varios:
+        m.arrastarVarios(_vista.mundo(d.localFocalPoint) - _inicio);
+      case _Gesto.laco:
+        setState(() => _laco = Rect.fromPoints(_inicio, _vista.mundo(d.localFocalPoint)));
       case _Gesto.nada:
         break;
     }
@@ -275,6 +329,11 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
   void _acabar(ScaleEndDetails d) {
     if (_gesto == _Gesto.mover || _gesto == _Gesto.puxar) m.acabarGesto();
     if (_gesto == _Gesto.borda) m.acabarBorda();
+    if (_gesto == _Gesto.varios) m.acabarVarios();
+    if (_laco case final l?) {
+      m.trocarVarios({...m.varios, ...m.dentroDe(l)});
+      _laco = null;
+    }
     _gesto = _Gesto.nada;
   }
 
@@ -343,11 +402,12 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
               label: tr('Mapa do jogo'),
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTapUp: (d) => m.tocar(_vista.mundo(d.localPosition)),
+                onTapUp: (d) => _tocarMapa(d.localPosition),
+                onLongPressStart: _segurar,
                 onScaleStart: _comecar,
                 onScaleUpdate: _andar,
                 onScaleEnd: _acabar,
-                child: ClipRect(child: CustomPaint(size: Size.infinite, painter: m.pintor(_vista), foregroundPainter: _Marca(r, r == null ? _bordas : null, _gesto == _Gesto.borda ? m.mapa : null))),
+                child: ClipRect(child: CustomPaint(size: Size.infinite, painter: m.pintor(_vista), foregroundPainter: m.varios.isNotEmpty ? _MarcaVarios([for (final id in m.varios) if (m.caixa(id) case final c?) _noEcra(c)], _laco == null ? null : _noEcra(_laco!)) : _Marca(r, r == null ? _bordas : null, _gesto == _Gesto.borda ? m.mapa : null))),
               ),
             ),
           ),
@@ -358,6 +418,8 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
               _ficha(Text('${(_vista.zoom * 100).round()}%', style: forte), tr('Ver a tela toda'), _enquadrar),
               const SizedBox(width: 8),
               _ficha(const Icone(Ic.pontos, tamanho: 21), tr('Opções do editor'), () => abrir<void>(context, OpcoesDoEditor(m), inteira: true)),
+              const SizedBox(width: 8),
+              _ficha(Row(mainAxisSize: MainAxisSize.min, children: [const Icone(Ic.config, tamanho: 20), const SizedBox(width: 8), Text(tr('Cena'), style: forte.copyWith(fontSize: 15))]), tr('Cena'), () => folhaCena(context, m)),
             ]),
           ),
           if (m.quadro.n == 0)
@@ -436,7 +498,7 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
         child: Toque(aoTocar: _juntar, nome: tr('Juntar'), raio: 16, child: Container(width: w, height: h, alignment: Alignment.center, decoration: BoxDecoration(color: Cores.menta, borderRadius: BorderRadius.circular(16)), child: Icone(Ic.mais, tamanho: 27, cor: Cores.sobreMenta))),
       );
 
-  List<(String, String, VoidCallback)> get _abas => [(Ic.camadas, tr('Objetos'), _objetos), (Ic.config, tr('Cena'), () => folhaCena(context, m)), (Ic.blocos, tr('Blocos'), _blocos), (Ic.compartilhar, tr('Publicar'), _publicar)];
+  List<(String, String, VoidCallback)> get _abas => [(Ic.camadas, tr('Objetos'), _objetos), (Ic.controle, tr('Tela'), () => abrir<void>(context, EditorTela(m), inteira: true)), (Ic.blocos, tr('Blocos'), _blocos), (Ic.compartilhar, tr('Publicar'), _publicar)];
 
   Widget _barra() => DecoratedBox(
         decoration: BoxDecoration(color: Cores.cartao, border: Border(top: BorderSide(color: Cores.linha))),
@@ -460,13 +522,42 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
         ),
       );
 
+  /// Em vez da barra, enquanto ha varios escolhidos.
+  Widget _barraVarios() => DecoratedBox(
+        decoration: BoxDecoration(color: Cores.cartao, border: Border(top: BorderSide(color: Cores.linha))),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 68,
+            child: Row(children: [
+              const SizedBox(width: 16),
+              Expanded(child: Text(m.varios.length == 1 ? tr('1 escolhido') : tr('{0} escolhidos', [m.varios.length]), maxLines: 1, overflow: TextOverflow.ellipsis, style: forte)),
+              TextButton(onPressed: () => m.trocarVarios(m.comOMesmoNome), child: Text(tr('Todos iguais'))),
+              BotaoIcone(Ic.copiar, tr('Duplicar todos'), aoTocar: () {
+                m.duplicarVarios();
+                Sons.tocar(Som.encaixar);
+              }),
+              BotaoIcone(Ic.lixo, tr('Apagar todos'), cor: Cores.erro, aoTocar: () {
+                m.apagarVarios();
+                Sons.tocar(Som.apagar);
+                aviso(context, tr('Apagados. Toque em Desfazer para os trazer de volta.'));
+              }),
+              BotaoIcone(Ic.fechar, tr('Deixar de escolher vários'), aoTocar: m.sairDosVarios),
+              const SizedBox(width: 6),
+            ]),
+          ),
+        ),
+      );
+
   Widget _ajustes() => PainelAjustes(m, key: ValueKey(m.sel), aoFechar: () => setState(() => _painel = false));
 
   @override
   Widget build(BuildContext context) => PopScope(
-        canPop: !_painel,
+        canPop: !_painel && m.varios.isEmpty,
         onPopInvokedWithResult: (saiu, _) {
-          if (!saiu) setState(() => _painel = false);
+          if (saiu) return;
+          if (m.varios.isNotEmpty) return m.sairDosVarios();
+          setState(() => _painel = false);
         },
         child: Scaffold(
           backgroundColor: Cores.cartao,
@@ -482,7 +573,7 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
                     child: SingleChildScrollView(child: Column(children: [_sair(), const SizedBox(height: 8), _mais(48, 48), const SizedBox(height: 8), for (final (ic, n, f) in [..._abas, (Ic.videos, tr('Cenas'), _cenas)]) BotaoIcone(ic, n, aoTocar: f)])),
                   ),
                   Expanded(
-                    child: Stack(children: [Positioned.fill(child: _mapa()), Positioned(
+                    child: Stack(children: [Positioned.fill(child: _mapa()), if (m.varios.isNotEmpty) Positioned(left: 12, right: 12, bottom: 0, child: _barraVarios()), Positioned(
                         right: 12,
                         top: 12,
                         child: Row(children: [
@@ -498,7 +589,7 @@ class _EditorJogoState extends State<EditorJogo> with WidgetsBindingObserver {
               return Column(children: [
                 _cimeira(),
                 Expanded(child: _mapa()),
-                if (_painel) Puxavel('ajustes', total: c.maxHeight, inicial: 0.54, min: 0.2, max: 0.8, child: _ajustes()) else _barra(),
+                if (_painel) Puxavel('ajustes', total: c.maxHeight, inicial: 0.54, min: 0.2, max: 0.8, child: _ajustes()) else if (m.varios.isNotEmpty) _barraVarios() else _barra(),
               ]);
             }),
           ),
@@ -556,6 +647,33 @@ class _Marca extends CustomPainter {
 
   @override
   bool shouldRepaint(_Marca o) => o.r != r || o.bordas != bordas || o.medida != medida;
+}
+
+class _MarcaVarios extends CustomPainter {
+  _MarcaVarios(this.l, this.laco);
+  final List<Rect> l;
+  final Rect? laco;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final linha = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..color = Cores.menta;
+    for (final r in l) {
+      c
+        ..drawRect(r.inflate(4), Paint()..color = Cores.menta.withValues(alpha: 0.16))
+        ..drawRect(r.inflate(4), linha);
+    }
+    if (laco != null) {
+      c
+        ..drawRect(laco!, Paint()..color = Cores.menta.withValues(alpha: 0.1))
+        ..drawRect(laco!, linha..strokeWidth = 1.5);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MarcaVarios o) => true;
 }
 
 /// O jogo como capa, enquanto o teste abre.

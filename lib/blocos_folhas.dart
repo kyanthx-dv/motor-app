@@ -2,13 +2,17 @@ import 'package:flutter/material.dart';
 
 import 'caixas.dart';
 import 'editor_folhas.dart';
+import 'editor_tela.dart';
 import 'frases.dart';
 import 'icones.dart';
 import 'lingua.dart';
+import 'mesa.dart';
 import 'momentos.dart';
 import 'nucleo/blocos.dart';
+import 'nucleo/ui_modelo.dart' show arrumarNome;
 import 'pecas.dart';
 import 'sons.dart';
+import 'sons_do_jogo.dart';
 import 'tema.dart';
 
 Color corDeHex(String h) => Color(0xFF000000 | (int.tryParse(h.replaceFirst('#', ''), radix: 16) ?? 0xFFFFFF));
@@ -329,8 +333,8 @@ Future<String?> folhaNome(BuildContext context, Roteiro r, String fonte, String 
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (l.isEmpty && !livre)
           _nota(switch (fonte) {
-            'som' => 'Este jogo ainda não tem sons. Por agora juntam-se no editor do PC.',
-            'botao' => 'Este jogo ainda não tem botões na tela. Por agora juntam-se no editor do PC.',
+            'som' => 'Este jogo ainda não tem sons.',
+            'botao' => 'Este jogo ainda não tem botões na tela.',
             _ => 'Este jogo ainda não tem nenhum. Por agora faz-se no editor do PC.',
           }),
         if (l.isNotEmpty || vazio != null)
@@ -338,7 +342,36 @@ Future<String?> folhaNome(BuildContext context, Roteiro r, String fonte, String 
             if (vazio != null) _Ficha(Cabe.lista, vazio, () => Navigator.pop(d, '')),
             for (final n in l) _Ficha(Cabe.objeto, traduz ? tr(nomesBonitos[n] ?? n) : n, () => por(n)),
           ]),
+        if (fonte == 'som') ...[
+          const SizedBox(height: 12),
+          Botao(tr('Juntar um som'), icone: Ic.mais, principal: l.isEmpty, compacto: true, aoTocar: () async {
+            final n = await folhaSons(d, r.m, escolher: true);
+            if (n != null && d.mounted) Navigator.pop(d, n);
+          }),
+        ],
+        if (fonte == 'botao') ...[
+          const SizedBox(height: 12),
+          Botao(tr('Criar na tela do jogo'), icone: Ic.mais, principal: l.isEmpty, compacto: true, aoTocar: () async {
+            final n = await abrir<String>(d, EditorTela(r.m, juntar: 'botao'), inteira: true);
+            if (n != null && d.mounted) Navigator.pop(d, n);
+          }),
+        ],
         if (livre) ...[const SizedBox(height: 14), _Escrever(traduz ? '' : agora, l.isEmpty ? 'Escreva um nome' : 'Ou escreva outro', por, foco: l.isEmpty && vazio == null)],
+      ]);
+    });
+
+/// Uma variavel do jogo inteiro, que a tela pode mostrar: uma que ja ha ou uma nova. So letras sem acento, numeros e _.
+Future<String?> folhaVarDaTela(BuildContext context, Mesa m) => folhaEd<String>(context, tr('Qual variável?'), (d) {
+      final l = m.nomesPara('variavel');
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (l.isNotEmpty) ...[
+          _fichas([for (final n in l) _Ficha(Cabe.variavel, n, () => Navigator.pop(d, n))]),
+          const SizedBox(height: 14),
+        ],
+        _Escrever('', l.isEmpty ? 'Pontos, vidas, moedas…' : 'Ou escreva outra', (t) {
+          final n = arrumarNome(t).replaceFirst(RegExp(r'^[0-9]+'), '');
+          if (n.isNotEmpty) Navigator.pop(d, n);
+        }, foco: l.isEmpty),
       ]);
     });
 

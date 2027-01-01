@@ -15,6 +15,7 @@ import 'mesa.dart';
 import 'nucleo/hitbox.dart';
 import 'pecas.dart';
 import 'registro.dart';
+import 'sons_do_jogo.dart';
 import 'tema.dart';
 
 /// Uma imagem escolhida, ja em PNG (o motor so le PNG): o arquivo, o lado maior e um nome para o objeto.
@@ -359,6 +360,8 @@ class _Cena extends StatelessWidget {
                 ..definirEstado('gravidade', v ? '{"x": 0, "y": 1000}' : ''))),
               if (lados) Linha(tr('Gravidade'), fim: Numero(gy, nome: tr('Gravidade'), (v) => m.mudarEstado('gravidade', {'x': 0, 'y': v}), min: 0, max: 5000)),
             ]),
+            Linha(tr('Sons do jogo'), texto: m.sons.isEmpty ? tr('Moeda, pulo, explosão… ou os seus') : m.sons.keys.join(', '), inicio: const IconeCheio(Ch.som, cor: Cx.rosa), fim: const Icone(Ic.seta, tamanho: 18, cor: Cx.fraco), aoTocar: () => folhaSons(context, m)),
+            const SizedBox(height: 7),
             Linha(tr('Blocos da cena'), texto: tr(blocos ? 'Já tem blocos: ver e mudar' : 'Quando ela começa, acaba e mais'), inicio: const IconeCheio(Ch.blocos, cor: Cx.anil), fim: const Icone(Ic.seta, tamanho: 18, cor: Cx.fraco), aoTocar: () => abrirBlocos(context, m, null)),
           ]);
         },

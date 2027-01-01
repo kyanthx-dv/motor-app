@@ -8,7 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Offset, Rect, Size;
 import 'package:flutter/services.dart';
 
-import 'nucleo/ui_modelo.dart' show ModeloUi, imagemPronta;
+import 'nucleo/ui_modelo.dart' show ModeloUi, arrumarNome, imagemPronta;
 import 'nucleo/blocos.dart' show lerBlocos, particulasProntas, usados;
 import 'nucleo/camadas.dart';
 import 'nucleo/ffi.dart';
@@ -340,6 +340,9 @@ class Mesa extends ChangeNotifier {
         if (a != null) _imagem(a);
       }
     }
+    varios.removeWhere((id) => indice(id) == null);
+    _imagensDaUi(estado['interface']);
+    _imagensDaUi(estado['interfaces']);
     if (!_fechada) notifyListeners();
   }
 
@@ -440,6 +443,123 @@ class Mesa extends ChangeNotifier {
     } on ErroEditor {
       escolher(null);
     }
+  }
+
+  // ------------------------------------------------------------ varios ao mesmo tempo
+  /// Com alguem aqui, tocar junta ou tira, e mover leva todos.
+  final varios = <int>{};
+
+  void trocarVarios(Set<int> ids) {
+    varios
+      ..clear()
+      ..addAll(ids);
+    sel = null;
+    notifyListeners();
+  }
+
+  void juntarAosVarios(int id) => trocarVarios(varios.contains(id) ? ({...varios}..remove(id)) : {...varios, id});
+  void sairDosVarios() => trocarVarios(const {});
+
+  /// Sem os que tem o pai escolhido: esses ja vao com ele.
+  List<int> get _osVarios {
+    bool comPai(int id) {
+      for (var p = ed.pai(id); p != 0; p = ed.pai(p)) {
+        if (varios.contains(p)) return true;
+      }
+      return false;
+    }
+
+    return [for (final id in varios) if (indice(id) != null && !comPai(id)) id];
+  }
+
+  Set<int> dentroDe(Rect r) => {for (var i = 0; i < quadro.n; i++) if (caixa(quadro.id(i))!.overlaps(r)) quadro.id(i)};
+  Set<int> get comOMesmoNome {
+    final n = {for (final id in varios) nomeDe(id)};
+    return {for (var i = 0; i < quadro.n; i++) if (n.contains(nomeDe(quadro.id(i)))) quadro.id(i)};
+  }
+
+  void apagarVarios() {
+    final l = _osVarios;
+    varios.clear();
+    fazer(() => l.forEach(ed.apagar));
+  }
+
+  void duplicarVarios() {
+    final l = _osVarios, novos = <int>{};
+    final r = l.map((id) => caixa(id)!).reduce((a, b) => a.expandToInclude(b)), dx = (r.width / 8).ceil() * 8.0 + 8;
+    fazer(() {
+      for (final id in l) {
+        novos.add(ed.pai(id) == 0 ? ed.duplicar(id, dx: dx, dy: 0) : ed.duplicarComoIrmao(id, dx: dx, dy: 0));
+      }
+    });
+    if (novos.length == l.length) trocarVarios(novos);
+  }
+
+  Map<int, Offset>? _partida;
+  late Offset _cantoDeles;
+  void comecarVarios() {
+    final l = _osVarios;
+    if (l.isEmpty || _gesto || _partida != null) return;
+    _partida = {for (final id in l) id: Offset(ed.propriedades(id).x, ed.propriedades(id).y)};
+    _cantoDeles = l.map((id) => caixa(id)!).reduce((a, b) => a.expandToInclude(b)).topLeft;
+    ed.iniciarHistorico();
+  }
+
+  void arrastarVarios(Offset d) {
+    final p = _partida;
+    if (p == null) return;
+    final x = _prender(_cantoDeles.dx + d.dx) - _cantoDeles.dx, y = _prender(_cantoDeles.dy + d.dy) - _cantoDeles.dy;
+    try {
+      p.forEach((id, o) => ed.mover(id, o.dx + x, o.dy + y));
+      _lerPosicoes();
+    } on ErroEditor catch (e) {
+      aoFalhar?.call(e.mensagem);
+    }
+  }
+
+  void acabarVarios() {
+    if (_partida == null) return;
+    _partida = null;
+    ed.concluirHistorico();
+    ler();
+    _guardarLogo();
+  }
+
+  // ------------------------------------------------------------ botoes e textos da tela, e sons
+  /// Passa para o projeto o que se mudou numa copia da interface.
+  bool porUi(ModeloUi u) {
+    final mud = u.mudancas(estado);
+    return mud.isEmpty || fazer(() => mud.forEach((k, v) => ed.definirEstado(k, v == null ? '' : jsonEncode(v))));
+  }
+
+  void _imagensDaUi(Object? v) {
+    if (v is List) v.forEach(_imagensDaUi);
+    if (v is Map) v.values.forEach(_imagensDaUi);
+    if (v is String && v.endsWith('.png')) _imagem(v);
+  }
+
+  Map<String, String> get sons => estado['sons'] is Map ? {for (final e in (estado['sons'] as Map).entries) if (e.value is String) '${e.key}': '${e.value}'} : const {};
+
+  /// Copia o som para o projeto; devolve o nome com que ficou.
+  String? porSom(File f) {
+    final base = arrumarNome(f.uri.pathSegments.last.split('.').first);
+    var n = base.isEmpty ? 'som' : base;
+    for (var i = 2; sons.containsKey(n); i++) {
+      n = '${base}_$i';
+    }
+    return fazer(() => ed.definirEstado('sons', jsonEncode({...sons, n: ed.importarArquivo('sons', f.path)}))) ? n : null;
+  }
+
+  void tirarSom(String n) => fazer(() {
+        final l = {...sons}..remove(n);
+        ed.definirEstado('sons', l.isEmpty ? '' : jsonEncode(l));
+      });
+
+  /// Uma imagem para a interface: fica no projeto e devolve o nome dela.
+  String? porImagemNaUi(File png) {
+    String? a;
+    fazer(() => a = ed.importarAsset(png.path));
+    return a;
   }
 
   bool get podeDesfazer => ed.podeDesfazer;

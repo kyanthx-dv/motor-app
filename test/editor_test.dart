@@ -12,6 +12,7 @@ import 'package:veyra/desenhos.dart';
 import 'package:veyra/editor.dart';
 import 'package:veyra/editor_blocos.dart';
 import 'package:veyra/editor_cenas.dart';
+import 'package:veyra/editor_tela.dart';
 import 'package:veyra/frases.dart';
 import 'package:veyra/main.dart';
 import 'package:veyra/mesa.dart';
@@ -19,6 +20,7 @@ import 'package:veyra/momentos.dart';
 import 'package:veyra/motor.dart';
 import 'package:veyra/nucleo/blocos.dart';
 import 'package:veyra/nucleo/modelos_projeto.dart';
+import 'package:veyra/nucleo/ui_modelo.dart' show ModeloUi;
 import 'package:veyra/nuvem.dart';
 import 'package:veyra/pacote.dart';
 import 'package:veyra/pecas.dart';
@@ -553,6 +555,132 @@ void main() {
     m.dispose();
   }, skip: nucleo == null);
 
+  testWidgets('tela do jogo: juntar de tudo, mover, mudar, telas com nome e sons, e o jogo abre', (t) async {
+    final m = await mesa(t, 'vazio');
+    await tela(t, EditorTela(m), cel);
+    Finder junta(String n) => find.byWidgetPredicate((w) => w is Toque && w.nome == 'Juntar $n');
+    Future<void> por(String n) async {
+      await t.scrollUntilVisible(junta(n), 90, scrollable: find.byType(Scrollable).last);
+      await t.tap(junta(n));
+      await passar(t, 4);
+    }
+
+    Future<void> fechar() async {
+      await t.tap(find.byTooltip('Fechar').last);
+      await passar(t, 3);
+    }
+
+    List<Map> ui() => [for (final e in m.estado['interface'] as List? ?? const []) e as Map];
+    await por('Botão');
+    expect(ui().single['ancora'], 'base_dir');
+    // O texto do botao.
+    await t.tap(find.text('Botão').hitTestable().last);
+    await passar(t, 5);
+    await t.enterText(find.byType(TextField).hitTestable().last, 'Pular');
+    await t.tap(find.text('Certo'));
+    await passar(t, 5);
+    expect(ModeloUi.textoDe(ui().single.cast())!['texto'], 'Pular');
+    // O que faz ao tocar.
+    await t.tap(find.text('Só o que os blocos mandarem'));
+    await passar(t, 5);
+    await t.tap(find.text('Pausar o jogo'));
+    await passar(t, 5);
+    expect('${m.estado['regras']}', contains('pausar'));
+    // Levar para o outro canto: fica preso a esse.
+    final quadro = t.getRect(find.bySemanticsLabel('Tela do jogo'));
+    final z = (quadro.width - 32) / 1000, botao = Offset(quadro.left + 16 + (1000 - 105) * z, quadro.center.dy + (225 - 55) * z);
+    await t.dragFrom(botao, Offset(-700 * z, 0));
+    await passar(t, 4);
+    expect(ui().single['ancora'], 'base_esq');
+    await t.tap(find.byTooltip('Desfazer'));
+    await passar(t, 3);
+    expect(ui().single['ancora'], 'base_dir');
+    await fechar();
+    for (final n in ['Texto', 'Barra', 'Joystick', 'Analógico', 'Interruptor', 'Deslizante', 'Painel']) {
+      await por(n);
+      expect(t.takeException(), isNull, reason: n);
+      await fechar();
+    }
+    expect(ui(), hasLength(8));
+    // Uma tela com nome.
+    await t.tap(find.byWidgetPredicate((w) => w is Toque && w.nome == 'Trocar de tela'));
+    await passar(t, 5);
+    await t.tap(find.text('Nova tela'));
+    await passar(t, 5);
+    await t.enterText(find.byType(TextField).hitTestable().last, 'Fim do jogo');
+    await t.tap(find.text('Certo'));
+    await passar(t, 8);
+    expect((m.estado['interfaces'] as Map).keys, ['fim_do_jogo']);
+    await por('Botão');
+    expect(((m.estado['interfaces'] as Map)['fim_do_jogo'] as Map)['elementos'], hasLength(1));
+    // Um som pronto.
+    final som = await t.runAsync(() async {
+      final f = File('${pasta.path}/moeda.wav');
+      return f.writeAsBytes(File('assets/jogo_sons/moeda.wav').readAsBytesSync());
+    });
+    expect([m.porSom(som!), m.porSom(som)], ['moeda', 'moeda_2']);
+    m.tirarSom('moeda_2');
+    expect(m.sons, {'moeda': 'sons/moeda.wav'});
+    expect(t.takeException(), isNull);
+    final d = Directory('${pasta.path}/saida');
+    m.exportarJogo(d);
+    if (Platform.environment['JOGOS'] case final String s) File('$s/tela.motor').writeAsBytesSync(lerJogo(d.path).bytes);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+    m.dispose();
+  }, skip: nucleo == null);
+
+  testWidgets('escolher varios: segurar, laco, mover juntos, duplicar e apagar', (t) async {
+    final m = await mesa(t, 'vazio');
+    for (final x in [160.0, 260.0, 360.0]) {
+      m.juntar('coletavel', Offset(x, 200));
+    }
+    final ids = [for (var i = 0; i < m.quadro.n; i++) m.quadro.id(i)];
+    m.escolher(null);
+    await tela(t, EditorJogo(m), cel);
+    await t.tap(find.byTooltip('Ver a tela toda'));
+    await passar(t, 2);
+    await t.longPressAt(em(t, m, const Offset(160, 200)));
+    await passar(t, 2);
+    expect(m.varios, {ids[0]});
+    await t.tapAt(em(t, m, const Offset(260, 200)));
+    await passar(t, 2);
+    expect(find.text('2 escolhidos'), findsOneWidget);
+    // Os dois andam o mesmo; o outro fica.
+    final antes = {for (final id in ids) id: m.caixa(id)!.topLeft};
+    await t.dragFrom(em(t, m, const Offset(160, 200)), em(t, m, const Offset(160, 280)) - em(t, m, const Offset(160, 200)));
+    await passar(t, 3);
+    final foi = m.caixa(ids[0])!.topLeft - antes[ids[0]]!;
+    expect(foi.dy, greaterThan(30));
+    expect(m.caixa(ids[1])!.topLeft - antes[ids[1]]!, foi);
+    expect(m.caixa(ids[2])!.topLeft, antes[ids[2]]);
+    await t.tap(find.byTooltip('Desfazer'));
+    await passar(t, 2);
+    expect(m.caixa(ids[0])!.topLeft, antes[ids[0]]);
+    await t.tap(find.text('Todos iguais'));
+    await passar(t, 2);
+    expect(m.varios, ids.toSet());
+    await t.tap(find.byTooltip('Duplicar todos'));
+    await passar(t, 2);
+    expect(m.quadro.n, 6);
+    expect(m.varios, hasLength(3));
+    await t.tap(find.byTooltip('Apagar todos'));
+    await passar(t, 2);
+    expect(m.quadro.n, 3);
+    // O laco apanha os que toca.
+    await t.longPressAt(em(t, m, const Offset(360, 200)));
+    await t.dragFrom(em(t, m, const Offset(110, 120)), em(t, m, const Offset(290, 300)) - em(t, m, const Offset(110, 120)));
+    await passar(t, 2);
+    expect(m.varios, ids.toSet());
+    await t.tap(find.byTooltip('Deixar de escolher vários'));
+    await passar(t, 2);
+    expect(m.varios, isEmpty);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+    m.dispose();
+  }, skip: nucleo == null);
+
   testWidgets('publicar do editor: a ficha vem preenchida e a segunda vez e uma versao nova', (t) async {
     final s = Servidor()..ligar();
     Motor.conferirNoTeste = (_) async => Conferido({'ok': true, 'orientacao': 'horizontal'});
@@ -712,7 +840,7 @@ void main() {
     await t.tap(find.byTooltip('Desfazer'));
     await passar(t, 3);
     expect(m.mapa, const Size(800, 450));
-    await t.tap(find.text('Cena'));
+    await t.tap(find.byTooltip('Cena'));
     await passar(t);
     await t.tap(find.text('2 telas'));
     await passar(t, 3);

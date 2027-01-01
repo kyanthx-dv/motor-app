@@ -48,6 +48,20 @@ class Sons {
     _mandar(s == Som.encaixar ? 'encaixar${nota(DateTime.now())}' : s.name);
   }
 
+  /// Ouvir um som do jogo, do principio. Um de cada vez.
+  static Future<void> ouvir(File f) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _canal.invokeMethod<void>('ouvir', f.path);
+    } catch (e) {
+      Registro.erro('Ouvir som: $e');
+    }
+  }
+
+  static void calar() {
+    if (Platform.isAndroid) _canal.invokeMethod<void>('calar').catchError((Object _) {});
+  }
+
   /// Para escolher: tres encaixes seguidos do jeito que esta marcado.
   static Future<void> amostra() async {
     for (var i = 1; i <= 3; i++) {

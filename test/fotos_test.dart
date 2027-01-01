@@ -27,6 +27,7 @@ import 'package:veyra/visual.dart';
 import 'package:veyra/editar_perfil.dart';
 import 'package:veyra/editor.dart';
 import 'package:veyra/editor_cenas.dart';
+import 'package:veyra/editor_tela.dart';
 import 'package:veyra/editor_blocos.dart';
 import 'package:veyra/mesa.dart';
 import 'package:veyra/momentos.dart';
@@ -218,6 +219,11 @@ void main() {
       await doEditor('ed_cena', tocar: 'Cena', antes: (m) => m.verFundo = true);
       await doEditor('ed_objetos', tocar: 'Objetos', antes: (m) => m.verFundo = false);
       await doEditor('ed_borda', antes: (m) => m.escolher(null));
+      await foto(t, 'ed_tela', EditorTela(m));
+      await foto(t, 'ed_tela_botao', EditorTela(m, juntar: 'botao'));
+      await foto(t, 'ed_varios', EditorJogo(m..trocarVarios({for (var i = 0; i < m.quadro.n && i < 3; i++) m.quadro.id(i)})));
+      m.sairDosVarios();
+      await foto(t, 'ed_sons_jogo', EditorJogo(m), tocar: 'Cena');
       final jogador = m.quadro.id(m.nomes.indexOf('jogador'));
       final r = Roteiro(m, jogador);
       r

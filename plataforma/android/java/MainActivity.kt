@@ -4,6 +4,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.media.AudioAttributes
 import android.media.MediaMetadataRetriever
+import android.media.MediaPlayer
 import android.media.SoundPool
 import io.flutter.FlutterInjector
 import io.flutter.embedding.android.FlutterActivity
@@ -21,6 +22,24 @@ class MainActivity : FlutterActivity() {
     /** Os sons curtos do editor. Seguem o volume do sistema: com o celular em silencio, calam-se. */
     private var sons: SoundPool? = null
     private val prontos = HashMap<String, Int>()
+
+    /** O som do jogo que se esta a ouvir no editor. */
+    private var ouvindo: MediaPlayer? = null
+
+    private fun calar() {
+        ouvindo?.release()
+        ouvindo = null
+    }
+
+    private fun ouvir(caminho: String) {
+        calar()
+        val p = MediaPlayer()
+        ouvindo = p
+        p.setDataSource(caminho)
+        p.setOnCompletionListener { if (ouvindo === it) calar() }
+        p.prepare()
+        p.start()
+    }
 
     private fun carregar(nomes: List<String>) {
         if (sons != null) return
@@ -55,6 +74,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        calar()
         sons?.release()
         sons = null
         super.onDestroy()
@@ -83,6 +103,8 @@ class MainActivity : FlutterActivity() {
             try {
                 when (pedido.method) {
                     "carregar" -> carregar(pedido.arguments as List<String>)
+                    "ouvir" -> ouvir(pedido.arguments as String)
+                    "calar" -> calar()
                     "tocar" -> {
                         val v = (pedido.argument<Double>("volume") ?: 1.0).toFloat()
                         prontos[pedido.argument<String>("nome")]?.let { sons?.play(it, v, v, 1, 0, 1f) }
