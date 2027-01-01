@@ -2295,4 +2295,5 @@ const en = <String, String>{
   'A bio tem um palavrão. Mude e tente de novo.': 'The bio has a swear word. Change it and try again.',
   'Você já mudou de nome 2 vezes em 14 dias. Tente mais tarde.': 'You have already changed your name twice in 14 days. Try later.',
   'O nome do jogo tem um palavrão. Escolha outro.': 'The game name has a swear word. Choose another one.',
+  'O que é: {0}': 'What is this: {0}',
 };

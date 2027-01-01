@@ -203,16 +203,16 @@ class _EditarPerfilState extends State<EditarPerfil> {
     );
   }
 
-  Widget _campo(String nome, TextEditingController c, int max, {int linhas = 1, required TextCapitalization letras}) => Container(
+  Widget _campo(String nome, TextEditingController c, int max, {int linhas = 1, String? duvida, required TextCapitalization letras}) => Container(
         padding: const EdgeInsets.fromLTRB(16, 11, 16, 12),
         decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(16), border: Border.all(color: Cores.linha)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          ExcludeSemantics(
-            child: Row(children: [
-              Expanded(child: Text(nome, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Cores.texto2))),
-              Text('${c.text.characters.length}/$max', style: TextStyle(fontSize: 13.5, color: Cores.texto2)),
-            ]),
-          ),
+          Row(children: [
+            ExcludeSemantics(child: Text(nome, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Cores.texto2))),
+            if (duvida != null) Duvida(nome, duvida, altura: 28),
+            const Spacer(),
+            ExcludeSemantics(child: Text('${c.text.characters.length}/$max', style: TextStyle(fontSize: 13.5, color: Cores.texto2))),
+          ]),
           const SizedBox(height: 4),
           Semantics(label: nome, child: TextField(controller: c, maxLength: max, minLines: linhas, maxLines: linhas == 1 ? 1 : 6, textCapitalization: letras, style: const TextStyle(fontSize: 16.5, height: 1.4), decoration: _liso)),
         ]),
@@ -307,8 +307,7 @@ class _EditarPerfilState extends State<EditarPerfil> {
   }
 
   List<Widget> _textos() => [
-        _campo(tr('Nome'), _nome, 40, letras: TextCapitalization.words),
-        Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 0), child: Text(tr('Dá para mudar o nome 2 vezes a cada 14 dias.'), style: TextStyle(fontSize: 13.5, color: Cores.texto2))),
+        _campo(tr('Nome'), _nome, 40, letras: TextCapitalization.words, duvida: tr('Dá para mudar o nome 2 vezes a cada 14 dias.')),
         const SizedBox(height: 14),
         _campo(tr('Sobre você'), _bio, 280, linhas: 3, letras: TextCapitalization.sentences),
       ];

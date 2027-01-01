@@ -515,6 +515,15 @@ void main() {
     }
   });
 
+  testWidgets('o ? explica so a quem toca nele', (t) async {
+    await tela(t, const Material(child: Duvida('Nome', 'So 2 vezes.')), cel);
+    expect(find.text('So 2 vezes.'), findsNothing);
+    await t.tap(find.byType(Duvida));
+    await passar(t);
+    expect(find.text('So 2 vezes.'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('guardar um post e ver em Guardados', (t) async {
     s.posts = exemplos();
     Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');

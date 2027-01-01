@@ -22,7 +22,7 @@ import 'regras.dart';
 import 'tema.dart';
 import 'visual.dart';
 
-const versaoApp = '0.12.8';
+const versaoApp = '0.12.9';
 
 /// As paginas oficiais da Veyra. O convite do Discord nao expira; se for apagado la, muda-se aqui.
 const discordVeyra = 'https://discord.gg/rZAhG6cr5K';
@@ -226,13 +226,11 @@ class _ConfigState extends State<Config> {
   List<Widget> _avisos() {
     final p = Prefs.i;
     return [
-      _titulo(tr('Que avisos receber')),
+      Row(children: [Flexible(child: _titulo(tr('Que avisos receber'))), Duvida(tr('Que avisos receber'), tr('Desligar só tira a faixa: continua tudo em Notificações e em Conversas. Para calar uma pessoa, use Silenciar na conversa dela.'))]),
       _caixa([
         Semantics(toggled: p.avisoMensagens, child: LinhaMenu(Ic.conversa, tr('Mensagens dos amigos'), texto: tr('Uma faixa no topo, com a app aberta'), aoTocar: () => p.mudar(() => p.avisoMensagens = !p.avisoMensagens), fim: _chave(p.avisoMensagens))),
         Semantics(toggled: p.avisoPlumas, child: LinhaMenu(Ic.pluma, tr('Plumas que recebo'), texto: tr('Uma faixa no topo, com a app aberta'), aoTocar: () => p.mudar(() => p.avisoPlumas = !p.avisoPlumas), fim: _chave(p.avisoPlumas))),
       ]),
-      const SizedBox(height: 12),
-      Text(tr('Desligar só tira a faixa: continua tudo em Notificações e em Conversas. Para calar uma pessoa, use Silenciar na conversa dela.'), style: apagado),
     ];
   }
 

@@ -424,7 +424,7 @@ class _Cena extends StatelessWidget {
               Escolhas({false: tr('RPG'), true: tr('Plataforma')}, lados, (v) {
                 if (!m.comoSeJoga(v)) aviso(context, tr('O jogador já tem blocos seus: junte a ele os de andar e pular.'));
               }),
-              Linha(tr(lados ? 'De lado, com queda e pulo' : 'Visto de cima, anda para todos os lados'), texto: tr('Só nesta cena. O jogador muda junto.')),
+              Linha(tr(lados ? 'De lado, com queda e pulo' : 'Visto de cima, anda para todos os lados'), fim: Duvida(tr('Como se joga'), tr('Só nesta cena. O jogador muda junto.'), abre: folhaEd<void>)),
               if (lados) Linha(tr('Gravidade'), fim: Numero(gy, nome: tr('Gravidade'), (v) => m.mudarEstado('gravidade', {'x': 0, 'y': v}), min: 0, max: 5000)),
             ]),
             Secao(Ch.cubo, Cx.barro, tr('Tamanho do mapa'), [

@@ -516,6 +516,35 @@ Future<T?> abrir<T>(BuildContext c, Widget tela, {bool inteira = false}) => Navi
     ));
 
 /// Tela aberta por cima: voltar, titulo e conteudo centrado no PC.
+/// O "?" ao lado de um nome: a explicacao so aparece a quem a pede.
+/// Avisos que mudam uma decisao (publicar, apagar, dinheiro) ficam sempre a vista, sem isto.
+class Duvida extends StatelessWidget {
+  const Duvida(this.nome, this.texto, {super.key, this.abre, this.altura = 40});
+  final String nome, texto;
+  final double altura;
+
+  /// Por onde se abre: o editor usa a folha dele.
+  final Future<void> Function(BuildContext, String, Widget Function(BuildContext))? abre;
+
+  @override
+  Widget build(BuildContext context) => Toque(
+        nome: tr('O que é: {0}', [nome]),
+        raio: 20,
+        aoTocar: () => (abre ?? folha<void>)(context, nome, (_) => Padding(padding: const EdgeInsets.fromLTRB(2, 2, 2, 10), child: Text(texto, style: const TextStyle(fontSize: 16, height: 1.5)))),
+        child: SizedBox(width: 40, height: altura, child: Center(child: Icone(Ic.ajuda, tamanho: 19, cor: Cores.texto2))),
+      );
+}
+
+/// Um titulo com o "?" logo a seguir.
+class TituloComDuvida extends StatelessWidget {
+  const TituloComDuvida(this.nome, this.texto, {super.key, this.estilo});
+  final String nome, texto;
+  final TextStyle? estilo;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [Flexible(child: Semantics(header: true, child: Text(nome, style: estilo ?? titulo(20)))), Duvida(nome, texto)]);
+}
+
 class Pagina extends StatelessWidget {
   const Pagina({super.key, required this.nome, required this.child, this.largura = 720, this.acao, this.rodape});
   final String nome;

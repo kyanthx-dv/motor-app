@@ -259,8 +259,7 @@ class _CuidarRankingsState extends State<CuidarRankings> {
         const SizedBox(height: 14),
         Text(r.maior ? tr('Ganha o maior número. Isto muda-se no editor, com o jogo.') : tr('Ganha o menor número. Isto muda-se no editor, com o jogo.'), style: apagado),
         const SizedBox(height: 20),
-        Text(r.maior ? tr('O máximo possível no jogo') : tr('O mínimo possível no jogo'), style: forte),
-        const SizedBox(height: 8),
+        TituloComDuvida(r.maior ? tr('O máximo possível no jogo') : tr('O mínimo possível no jogo'), tr('Quem mandar um resultado melhor do que este é recusado. Ajuda contra trapaças, mas não apanha todas.'), estilo: forte),
         Row(children: [
           Expanded(
             child: TextField(
@@ -275,8 +274,6 @@ class _CuidarRankingsState extends State<CuidarRankings> {
           const SizedBox(width: 10),
           Botao(tr('Guardar'), principal: false, aoTocar: () => _guardarLimite(r)),
         ]),
-        const SizedBox(height: 8),
-        Text(tr('Quem mandar um resultado melhor do que este é recusado. Ajuda contra trapaças, mas não apanha todas.'), style: apagado),
         const SizedBox(height: 26),
         Text(tr('Resultados'), style: titulo(20)),
         const SizedBox(height: 6),

@@ -499,18 +499,16 @@ class _EscolherDestaquesState extends State<EscolherDestaques> {
         largura: 620,
         acao: Botao(tr('Guardar'), altura: 42, ocupado: _ocupado, aoTocar: _guardar),
         child: ListView(padding: const EdgeInsets.fromLTRB(18, 10, 18, 32), children: [
-          Text(tr('Em destaque'), style: titulo(20)),
-          Text(tr('O jogo grande no topo do seu perfil. Sem escolha, fica o mais jogado.'), style: apagado),
-          const SizedBox(height: 10),
+          TituloComDuvida(tr('Em destaque'), tr('O jogo grande no topo do seu perfil. Sem escolha, fica o mais jogado.')),
+          const SizedBox(height: 4),
           if (_jogo case final j?) _linha(j, () => setState(() => _jogo = null)),
           Botao(_jogo == null ? tr('Escolher um jogo seu') : tr('Trocar'), principal: false, aoTocar: () async {
             final j = await folha<Jogo>(context, tr('Escolher um jogo seu'), (_) => const EscolherJogo(soMeus: true));
             if (j != null && mounted) setState(() => _jogo = j);
           }),
           const SizedBox(height: 30),
-          Text(tr('Joga muito'), style: titulo(20)),
-          Text(tr('Até 3 jogos de que você gosta, seus ou de outras pessoas.'), style: apagado),
-          const SizedBox(height: 10),
+          TituloComDuvida(tr('Joga muito'), tr('Até 3 jogos de que você gosta, seus ou de outras pessoas.')),
+          const SizedBox(height: 4),
           for (final j in _favoritos) _linha(j, () => setState(() => _favoritos.remove(j))),
           if (_favoritos.length < 3)
             Botao(tr('Juntar um jogo'), icone: Ic.mais, principal: false, aoTocar: () async {

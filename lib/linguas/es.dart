@@ -2295,4 +2295,5 @@ const es = <String, String>{
   'A bio tem um palavrão. Mude e tente de novo.': 'La bio tiene una palabrota. Cámbiala e inténtalo de nuevo.',
   'Você já mudou de nome 2 vezes em 14 dias. Tente mais tarde.': 'Ya cambiaste de nombre 2 veces en 14 días. Inténtalo más tarde.',
   'O nome do jogo tem um palavrão. Escolha outro.': 'El nombre del juego tiene una palabrota. Elige otro.',
+  'O que é: {0}': 'Qué es: {0}',
 };
