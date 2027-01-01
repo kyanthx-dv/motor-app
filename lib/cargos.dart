@@ -99,9 +99,9 @@ class SimbolosDaPessoa extends StatelessWidget {
         raio: 8,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
+          child: ExcludeSemantics(child: Row(mainAxisSize: MainAxisSize.min, children: [
             for (final (i, x) in [if (ids.contains('verificado')) 'verificado', ...ids.where((x) => x != 'verificado')].indexed) ...[if (i > 0) const SizedBox(width: 6), SimboloCheio(x, tamanho: tamanho)],
-          ]),
+          ])),
         ),
       );
 }

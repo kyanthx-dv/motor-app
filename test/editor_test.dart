@@ -556,7 +556,11 @@ void main() {
   testWidgets('publicar do editor: a ficha vem preenchida e a segunda vez e uma versao nova', (t) async {
     final s = Servidor()..ligar();
     Motor.conferirNoTeste = (_) async => Conferido({'ok': true, 'orientacao': 'horizontal'});
-    addTearDown(() => Motor.conferirNoTeste = null);
+    Nuvem.midiaNoTeste = (f) => 'https://x/${f.uri.pathSegments.last}';
+    addTearDown(() {
+      Motor.conferirNoTeste = null;
+      Nuvem.midiaNoTeste = null;
+    });
     Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
     final m = await mesa(t, 'plataforma');
     await tela(t, EditorJogo(m), cel);

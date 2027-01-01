@@ -1000,7 +1000,12 @@ class Nuvem extends ChangeNotifier {
   static const limiteMidia = 50 * 1024 * 1024;
 
   /// Envia foto/video para a pasta do usuario no bucket `midia` e devolve a URL publica.
+  /// Nos testes nao ha rede: o endereco que o envio teria dado.
+  @visibleForTesting
+  static String Function(File)? midiaNoTeste;
+
   Future<String> enviarMidia(File arq) async {
+    if (midiaNoTeste != null) return midiaNoTeste!(arq);
     if (!logado) throw ErroNuvem('Entre na sua conta para enviar arquivos.');
     final tipo = lookupMimeType(arq.path) ?? '';
     if (!_tiposMidia.contains(tipo)) throw ErroNuvem('Formato não aceito. Use JPG, PNG, WebP, MP4, MOV ou WebM.');
