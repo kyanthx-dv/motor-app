@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'cartoes.dart';
 import 'icones.dart';
 import 'lingua.dart';
-import '';
+import 'regras.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'posts.dart';
