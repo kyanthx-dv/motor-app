@@ -923,8 +923,13 @@ void main() {
     expect(find.text('Painel da equipe'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     await tela(t, const PerfilTela('nia'), cel);
+    // No perfil so os simbolos; um toque diz o que sao.
+    expect(find.text('ADM'), findsNothing);
+    await t.tap(find.byType(SimbolosDaPessoa));
+    await passar(t);
+    expect(find.text('ADM'), findsOneWidget);
     expect(find.text('Moderador'), findsNothing);
-    await t.tap(find.text('ADM'));
+    await t.tap(find.text('Ver todos os cargos'));
     await passar(t);
     expect(find.text('Cargos da Veyra'), findsOneWidget);
     expect(t.takeException(), isNull);
@@ -1038,7 +1043,7 @@ void main() {
       ..verificados = {'nia'};
     Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
     await tela(t, const PerfilTela('nia'), cel);
-    expect(find.byType(Selo), findsOneWidget);
+    expect(find.byType(SimbolosDaPessoa), findsOneWidget);
     expect(find.text('Verificado'), findsNothing); // no perfil e so o simbolo
     await t.pumpWidget(const SizedBox());
     await tela(t, const Config(parte: 2), cel);

@@ -2150,4 +2150,8 @@ const en = <String, String>{
   'Fica de {0} para sempre. Dar não se desfaz.': 'It belongs to {0} forever. Giving can\'t be undone.',
   'Dar de presente': 'Give as a gift',
   'Do editor, {0}': 'From the editor, {0}',
+  'Os seus símbolos': 'Your badges',
+  'Símbolos de {0}': '{0}\'s badges',
+  'Ver todos os cargos': 'See all roles',
+  'Desligue o que não quer mostrar. Quem é da equipe aparece sempre com o símbolo nas conversas.': 'Turn off what you don\'t want to show. Team members always show their badge in chats.',
 };

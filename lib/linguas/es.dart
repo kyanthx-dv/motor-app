@@ -2150,4 +2150,8 @@ const es = <String, String>{
   'Fica de {0} para sempre. Dar não se desfaz.': 'Será de {0} para siempre. Regalar no se puede deshacer.',
   'Dar de presente': 'Regalar',
   'Do editor, {0}': 'Del editor, {0}',
+  'Os seus símbolos': 'Tus símbolos',
+  'Símbolos de {0}': 'Símbolos de {0}',
+  'Ver todos os cargos': 'Ver todos los cargos',
+  'Desligue o que não quer mostrar. Quem é da equipe aparece sempre com o símbolo nas conversas.': 'Apaga lo que no quieras mostrar. Quien es del equipo siempre aparece con el símbolo en los chats.',
 };

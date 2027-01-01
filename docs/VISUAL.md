@@ -190,3 +190,5 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - Publicar do editor: `publicarProjeto` exporta a partir da primeira cena e abre `Publicar(projeto:)`. O que se escreve fica em `Projeto.ficha` e o jogo em `Projeto.jogo`: a segunda vez é uma versão nova.
 - Gastar plumas pergunta sempre com `folhaPagar` (item, para quem, custo, quanto sobra). O botão acorda ao fim de 0,7 s.
 - Telas vazias: só a silhueta pequena do Vey (`Vazio`). A cores e grande, só na abertura e no login.
+- Cargos: só o símbolo cheio, colado ao nome (`SimboloCheio`, `SimbolosDaPessoa`), nunca uma etiqueta com texto. Um toque diz o que é; nos seus, liga e desliga cada um (`mostrar_cargo`: o servidor só muda os que a pessoa tem).
+- Um nome que não cabe encolhe (`_Caber`), não se corta.

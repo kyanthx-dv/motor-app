@@ -366,7 +366,7 @@ class FichaPessoa extends StatelessWidget {
     final n = Nuvem.i, nivel = (p['nivel'] as num?)?.toInt() ?? 0, eu = _id == n.usuarioId, oficial = p['oficial'] == true;
     final desde = DateTime.tryParse('${p['criado_em']}')?.toLocal(), ate = DateTime.tryParse('${p['suspenso_ate']}')?.toLocal(), banido = p['banido'] == true;
     final a = (p['avisos'] as num?)?.toInt() ?? 0, s = (p['suspensoes'] as num?)?.toInt() ?? 0, pedido = p['pedido'] as Map?;
-    final cargos = EtiquetasCargos.de(p);
+    final cargos = cargosDe(p);
     String dia(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Toque(
@@ -454,7 +454,7 @@ class _MudarCargos extends StatefulWidget {
 }
 
 class _MudarCargosState extends State<_MudarCargos> {
-  late final _tem = {...EtiquetasCargos.de(widget.p)};
+  late final _tem = {...cargosDe(widget.p)};
   String? _ocupado;
 
   Future<void> _virar(String id) async {
@@ -534,7 +534,7 @@ class _CargosTelaState extends State<CargosTela> {
                       if (p != null && context.mounted) await mudarCargos(context, p, _ler);
                     }),
                   for (final e in Cargo.todos.entries)
-                    if ([for (final p in l) if (EtiquetasCargos.de(p).contains(e.key)) p] case final quem when quem.isNotEmpty) ...[
+                    if ([for (final p in l) if (cargosDe(p).contains(e.key)) p] case final quem when quem.isNotEmpty) ...[
                       TituloCaixa(tr(e.value.nome)),
                       CaixaLinhas([
                         for (final p in quem)

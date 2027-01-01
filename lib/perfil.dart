@@ -354,11 +354,11 @@ class _CorpoState extends State<_Corpo> {
         quadrado(const Pluma(tamanho: 26), tr('Doar'), () => doar(context, pessoaId: id, usuario: widget.usuario)),
       ],
     ]);
-    final cargos = EtiquetasCargos.de(p);
+    final cargos = [for (final x in cargosDe(p)) if (x != 'verificado' || widget.usuario != contaVeyra) x];
     final identidade = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Flexible(child: _visual.nome == null && _visual.fonte == null ? Text(nome.isEmpty ? '${widget.usuario}' : nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(largo ? 34 : 26)) : NomeDe(widget.usuario, texto: nome.isEmpty ? null : nome, linhas: 2, mexe: true, prova: true, efeito: _visual.nome, fonte: _visual.fonte, estilo: titulo(largo ? 34 : 26))),
-        if (cargos.contains('verificado') && widget.usuario != contaVeyra) const Padding(padding: EdgeInsets.only(left: 8), child: Selo()),
+        Flexible(child: _visual.nome == null && _visual.fonte == null ? Text(nome.isEmpty ? '${widget.usuario}' : nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(largo ? 34 : 26)) : NomeDe(widget.usuario, texto: nome.isEmpty ? null : nome, linhas: nome.contains(' ') ? 2 : 1, mexe: true, prova: true, efeito: _visual.nome, fonte: _visual.fonte, estilo: titulo(largo ? 34 : 26))),
+        if (cargos.isNotEmpty) Padding(padding: const EdgeInsets.only(left: 4), child: SimbolosDaPessoa(widget.usuario, cargos, tamanho: largo ? 26 : 22, meu: widget.usuario == Nuvem.i.usuario, aoMudar: widget.usuario == Nuvem.i.usuario ? _carregar : null)),
         if (widget.usuario == contaVeyra) Padding(padding: const EdgeInsets.only(left: 8), child: Tooltip(message: tr('Conta oficial'), child: SeloCheio(tamanho: 22, cor: Cores.menta, certo: Cores.sobreMenta))),
       ]),
       Wrap(spacing: 9, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -367,7 +367,6 @@ class _CorpoState extends State<_Corpo> {
       ]),
     ]);
     final apresentacao = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (cargos.any((x) => x != 'verificado')) Padding(padding: const EdgeInsets.only(bottom: 14), child: EtiquetasCargos(cargos)),
       if (bio.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(bio, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, height: 1.45))),
       if (asRedes.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 14), child: _redes(asRedes)),
       numeros,

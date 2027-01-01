@@ -166,7 +166,7 @@ class _ConversasTelaState extends State<ConversasTela> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Flexible(child: NomeDe(c.usuario, estilo: forte.copyWith(fontSize: 16))),
-                if (c.cargo != null) Padding(padding: const EdgeInsets.only(left: 6), child: Icone(Cargo.todos[c.cargo]?.icone ?? Ic.escudo, tamanho: 17, cor: Cargo.todos[c.cargo]?.cor)),
+                if (c.cargo != null) Padding(padding: const EdgeInsets.only(left: 6), child: SimboloCheio(c.cargo!, tamanho: 17)),
               ]),
               Text(c.resumo, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: nova ? FontWeight.w700 : FontWeight.w400, color: nova ? Cores.texto : Cores.texto2)),
             ]),
@@ -569,7 +569,7 @@ class _PainelConversaState extends State<PainelConversa> with WidgetsBindingObse
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
                         Flexible(child: NomeDe(widget.usuario, estilo: forte.copyWith(fontSize: 16), mexe: true)),
-                        if (_cargo != null) Padding(padding: const EdgeInsets.only(left: 8), child: EtiquetaCargo(_cargo!, toca: false)),
+                        if (_cargo != null) Padding(padding: const EdgeInsets.only(left: 6), child: SimboloCheio(_cargo!, tamanho: 18)),
                       ]),
                       if (_naApp) Text(tr('Na app agora'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Cores.menta)),
                     ]),

@@ -322,6 +322,7 @@ void main() {
     await foto(t, 'ninho_pagar', ItemTela(itens[7], outros: itens, uso: Visual.nenhum), tocar: 'Comprar por ${pontosBonitos(itens[7].preco)}');
     await foto(t, 'ninho_efeito', ItemTela(itens.firstWhere((x) => x.id == 'e_aurora'), outros: itens, uso: const Visual(moldura: 'm_plumas')));
     await foto(t, 'privacidade_cargos', const Config(parte: 2));
+    await foto(t, 'simbolos', const PerfilTela('nia'), tocar: 'Símbolos de nia');
     await foto(t, 'cuidar_ninho', const CuidarNinho());
     await foto(t, 'criar_efeito', CriarItem('efeito', itens: itens));
     await foto(t, 'criar_moldura', CriarItem('moldura', itens: itens));

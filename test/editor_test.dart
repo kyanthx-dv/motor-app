@@ -573,9 +573,24 @@ void main() {
     await passar(t, 10);
     expect(m.projeto.ficha['nome'], 'Prova 2');
     expect(m.projeto.ficha['capa'], isNull);
-    Projetos.i.porFicha(m.projeto, m.projeto.ficha, jogo: '${s.jogos.first['id']}');
+    // Publicar mesmo: envia o arquivo e a capa, e o projeto fica ligado ao jogo.
+    await t.tap(find.text('Publicar'));
+    await passar(t, 30);
+    expect(find.text('Prova 2'), findsWidgets);
+    await t.tap(find.text('Continuar'));
+    await passar(t);
+    await t.scrollUntilVisible(find.textContaining('Fui eu que fiz este jogo'), 200, scrollable: find.byType(Scrollable).hitTestable().first);
+    await t.tap(find.textContaining('Fui eu que fiz este jogo'));
+    await passar(t, 3);
+    await t.tap(find.widgetWithText(Botao, 'Publicar'));
+    for (var i = 0; i < 12 && m.projeto.jogo == null; i++) {
+      await passar(t);
+    }
+    final p = s.pedidos.singleWhere((x) => x.$2.endsWith('rpc/publicar_jogo')).$3! as Map;
+    expect((p['id_'], p['titulo_'], p['orientacao_']), (null, 'Prova 2', 'horizontal'));
+    expect(m.projeto.jogo, Servidor.eu); // o servidor dos testes responde sempre este id
     await t.runAsync(() => Projetos.i.carregar());
-    expect(Projetos.i.lista.single.jogo, '${s.jogos.first['id']}');
+    expect(Projetos.i.lista.single.jogo, Servidor.eu);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 1));
