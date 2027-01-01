@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'carregar_jogo.dart';
 import 'cartoes.dart';
+import 'etiquetas.dart';
 import 'icones.dart';
 import 'jogo.dart';
 import 'jogos.dart';
@@ -73,7 +74,7 @@ class Rascunho {
     return (a, j['capa'] is String && capa.existsSync() ? capa : null);
   }
 
-  static Future<void> guardar({required String nome, required String descricao, required bool publico, required bool modelo, ArquivoJogo? arquivo, File? capa}) async {
+  static Future<void> guardar({required String nome, required String descricao, required bool publico, required bool modelo, String? categoria, ArquivoJogo? arquivo, File? capa}) async {
     try {
       final d = (await _pasta()).path;
       Directory(d).createSync(recursive: true);
@@ -84,7 +85,7 @@ class Rascunho {
         c = capa.parent.path == d ? capa.uri.pathSegments.last : 'capa_${DateTime.now().millisecondsSinceEpoch}.${capa.path.split('.').last}';
         if (capa.parent.path != d) await capa.copy('$d/$c');
       }
-      await File('$d/dados.json').writeAsString(jsonEncode({'de': Nuvem.i.usuarioId, 'nome': nome, 'descricao': descricao, 'publico': publico, 'modelo': modelo, 'arquivo': arquivo?.nome, 'capa': c}));
+      await File('$d/dados.json').writeAsString(jsonEncode({'de': Nuvem.i.usuarioId, 'nome': nome, 'descricao': descricao, 'publico': publico, 'modelo': modelo, 'categoria': categoria, 'arquivo': arquivo?.nome, 'capa': c}));
     } catch (e) {
       Registro.erro('Rascunho não guardado: $e');
     }
@@ -289,6 +290,7 @@ class _PublicarState extends State<Publicar> {
     if (mounted) setState(() => _lendo = false);
   }
 
+  late String? _categoria = widget.jogo?.categoria ?? (categorias.containsKey(widget.rascunho?['categoria']) ? widget.rascunho!['categoria'] as String : null);
   bool _capaPequena = false;
 
   Future<void> _medirCapa(File f) async {
@@ -395,6 +397,7 @@ class _PublicarState extends State<Publicar> {
           modelo: _modelo,
           base: _arquivo?.base ?? _j?.base,
           novidades: _j == null ? null : _novas.text.trim(),
+          categoria: _categoria == _j?.categoria ? null : _categoria,
           rankings: _arquivo == null ? null : _conferido?.rankings,
         ));
     if (!mounted) return;
@@ -412,7 +415,7 @@ class _PublicarState extends State<Publicar> {
   void _guardarRascunho() {
     if (_publicado || _j != null) return;
     if (!_mexeu && _nome.text == (widget.rascunho?['nome'] ?? '') && _texto.text == (widget.rascunho?['descricao'] ?? '')) return;
-    unawaited(Rascunho.guardar(nome: _nome.text, descricao: _texto.text, publico: _publico, modelo: _modelo, arquivo: _arquivo, capa: _capa));
+    unawaited(Rascunho.guardar(nome: _nome.text, descricao: _texto.text, publico: _publico, modelo: _modelo, categoria: _categoria, arquivo: _arquivo, capa: _capa));
   }
 
   static String _mb(int n) => '${(n / 1048576).toStringAsFixed(1).decimal} MB';
@@ -495,8 +498,11 @@ class _PublicarState extends State<Publicar> {
   Widget _campos() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _rotulo(tr('Nome')),
         TextField(controller: _nome, maxLength: 60, enabled: !_enviando, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(counterText: '')),
+        _rotulo(tr('Categoria')),
+        Pilulas(categorias, _categoria, (c) => _enviando ? null : setState(() => (_categoria = c, _mexeu = true))),
         _rotulo(tr('Descrição')),
         TextField(controller: _texto, maxLength: 1000, enabled: !_enviando, minLines: 3, maxLines: 8, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(hintText: tr('O que se faz no jogo'), counterText: '')),
+        SugereEtiquetas(_texto),
         if (_j != null) ...[
           _rotulo(tr('O que há de novo (opcional)')),
           TextField(controller: _novas, maxLength: 500, enabled: !_enviando, minLines: 2, maxLines: 6, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(hintText: tr('O que mudou nesta versão'), counterText: '')),
@@ -543,6 +549,7 @@ class _PublicarState extends State<Publicar> {
       _item(!c.tapa, c.tapa ? tr('Os botões podem tapar algo') : tr('Canto livre para os botões'), c.tapa ? tr('Deixe livre um canto de cima para sair e compartilhar') : tr('Sair e compartilhar não tapam nada')),
       if (p != null) _item(false, tr('Uma imagem é grande demais'), tr('{0} tem {1} × {2}. Em celulares fracos pode ficar lento', ['${p['arquivo']}'.split('/').last, p['largura'], p['altura']])),
       if (c.rankings.isNotEmpty) _item(true, c.rankings.length == 1 ? tr('Tem um ranking') : tr('Tem {0} rankings', [c.rankings.length]), c.rankings.map((r) => r['nome']).join(', ')),
+      if (_categoria == null) _item(false, tr('Falta a categoria'), tr('Sem ela, menos gente encontra o jogo')),
       if (_capaPequena) _item(false, tr('A capa é pequena'), tr('Fica desfocada na página do jogo. Use uma imagem com 1280 de largura ou mais')),
       for (final x in c.avisos.take(3)) _item(false, tr('Falta corrigir'), x),
       if (a.base != null) _item(true, tr('Feito a partir de um modelo'), tr('O nome de quem o fez aparece na página do jogo')),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'cartoes.dart';
+import 'etiquetas.dart';
 import 'icones.dart';
 import 'jogo.dart';
 import 'jogos.dart';
@@ -97,6 +98,14 @@ class _BuscaState extends State<Busca> {
       _carregando = true;
     });
     try {
+      // Com # so o que tem essa hashtag.
+      if (reEtiqueta.firstMatch(t) case final m? when m.start == 0 && m.end == t.length) {
+        final f = 'etiquetas=cs.${Uri.encodeQueryComponent('{${m.group(1)!.toLowerCase()}}')}';
+        final j = await Jogos.i.buscar('publico=is.true&no_ar=is.true&retirado=is.false&$f'), p = await Posts.i.buscar(f);
+        if (!mounted || t != _texto) return;
+        setState(() => (_pessoas = [], _posts = p, _jogos = j, _carregando = false));
+        return;
+      }
       // Um codigo abre logo o jogo, mesmo os que so se jogam com ele.
       if (Nuvem.reCodigo.hasMatch(t.toUpperCase())) {
         final j = await Jogos.i.porCodigo(t);

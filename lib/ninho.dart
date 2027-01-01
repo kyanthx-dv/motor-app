@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
 import 'cartoes.dart';
+import 'conversas.dart';
+import 'icones.dart';
 import 'lingua.dart';
 import 'nuvem.dart';
 import 'pecas.dart';
 import 'plumas.dart';
 import 'posts.dart';
 import 'rankings.dart';
+import 'subabas.dart';
 import 'tema.dart';
 import 'topo.dart';
 import 'visual.dart';
@@ -249,7 +252,7 @@ class _NinhoState extends State<Ninho> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Abas([tr('Os meus'), for (final t in tiposDeItem.values) tr(t)], _aba, (n) => setState(() => _aba = n), junto: true),
         Expanded(
-          child: _erro != null
+          child: Deslizavel(total: tipos.length + 1, atual: _aba, mudar: (n) => setState(() => _aba = n), child: _erro != null
               ? Falhou(_erro!, deNovo: _ler)
               : l == null
                   ? const Center(child: Carregando())
@@ -269,7 +272,7 @@ class _NinhoState extends State<Ninho> {
                           }),
                         ]),
                       );
-                    }),
+                    })),
         ),
       ]),
     );
@@ -336,6 +339,35 @@ class _ItemTelaState extends State<ItemTela> {
     aviso(context, por ? tr('Pronto! Já está no seu perfil.') : tr('Tirado do perfil.'));
   }
 
+  /// Escolhe o amigo, ve quanto custa a ele e paga.
+  Future<void> _presentear() async {
+    if (Nuvem.i.amigos.value.isEmpty) await Nuvem.i.conversas().then<void>((_) {}, onError: (Object _) {});
+    if (!mounted) return;
+    final l = [for (final c in Nuvem.i.amigos.value) if (c.amigos) c];
+    if (l.isEmpty) return aviso(context, tr('Só dá para presentear amigos: pessoas que se seguem uma à outra.'));
+    final c = await folha<ResumoConversa>(
+      context,
+      tr('Dar {0} a quem?', [_i.nome]),
+      (d) => Column(children: [
+        for (final c in l)
+          Toque(
+            aoTocar: () => Navigator.pop(d, c),
+            nome: c.usuario,
+            child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Row(children: [Foto(c.usuario, c.avatar, tamanho: 44), const SizedBox(width: 13), Expanded(child: NomeDe(c.usuario, estilo: forte)), Icone(Ic.presente, cor: Cores.menta)])),
+          ),
+      ]),
+    );
+    if (c == null || !mounted) return;
+    Map? p;
+    if (!await tentar(context, () async => p = await Nuvem.i.precoDoPresente(_i.id, c.id)) || !mounted) return;
+    final custa = (p?['preco'] as num?)?.toInt() ?? 0, tenho = Nuvem.i.plumas.value ?? 0;
+    if (p == null) return aviso(context, tr('Este presente não pode ser dado agora.'));
+    if (p!['tem'] == true || custa == 0) return aviso(context, tr('{0} já tem isto.', [c.usuario]));
+    if (custa > tenho) return aviso(context, tr('Faltam {0} plumas.', [pontosBonitos(custa - tenho)]));
+    if (!await confirmar(context, tr('Dar {0} a {1}?', [_i.nome, c.usuario]), tr('Custa {0} plumas suas. Fica de {1} para sempre, e dar não se desfaz.', [pontosBonitos(custa), c.usuario]), tr('Dar#verbo'), perigo: false) || !mounted) return;
+    if (await tentar(context, () async => Nuvem.i.plumas.value = await Nuvem.i.presentear(_i.id, c.id, custa)) && mounted) aviso(context, tr('Presente entregue a {0}!', [c.usuario]));
+  }
+
   @override
   Widget build(BuildContext context) {
     final u = Nuvem.i.usuario ?? 'veyra', e = EfeitoPerfil.de(_i.tipo == 'efeito' ? _i.desenho : null);
@@ -381,6 +413,7 @@ class _ItemTelaState extends State<ItemTela> {
             ]);
           },
         ),
+        if (_i.vende && _i.restam != 0 && !Nuvem.i.oficial) Padding(padding: const EdgeInsets.only(top: 12), child: Botao(tr('Dar a um amigo'), icone: Ic.presente, principal: false, altura: 50, aoTocar: _ocupado ? null : _presentear)),
       ]),
     );
   }

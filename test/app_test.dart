@@ -183,6 +183,23 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('curtir um comentario, e o coracao do criador', (t) async {
+    s.posts = exemplos();
+    s.comentarios = [
+      {'id': 'c1', 'pai': null, 'autor': Servidor.zed, 'texto': 'Ficou ótimo!', 'criado_em': DateTime.now().toIso8601String(), 'perfis': {'usuario': 'zed'}},
+    ];
+    s.rpc['curtidas_dos_comentarios'] = {'c1': {'n': 4, 'eu': false, 'dono': true}};
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    await tela(t, PostTela(Post(s.posts[0])), cel);
+    expect(find.byTooltip('nia curtiu'), findsOneWidget);
+    await t.tap(find.bySemanticsLabel('Curtir o comentário de zed, 4'));
+    await passar(t);
+    expect(find.bySemanticsLabel('Descurtir o comentário de zed, 5'), findsOneWidget);
+    expect(s.pedidos.lastWhere((x) => x.$1 == 'POST' && x.$2.contains('/curtidas')).$3, {'usuario': Servidor.eu, 'alvo_tipo': 'comentario', 'alvo_id': 'c1', 'tipo': 'curtida'});
+    expect(t.takeException(), isNull);
+    s.rpc.clear();
+  });
+
   testWidgets('a barra do Android nao tapa o fundo das folhas', (t) async {
     t.view.padding = const FakeViewPadding(top: 30, bottom: 48);
     t.view.viewPadding = const FakeViewPadding(top: 30, bottom: 48);

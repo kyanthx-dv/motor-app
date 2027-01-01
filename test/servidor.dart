@@ -99,7 +99,8 @@ class Servidor {
       };
 
   /// Um jogo como a vista `jogos_feed` o da.
-  static Map<String, dynamic> jogo(String id, String autor, String usuario, String titulo, {String texto = '', String? m, String codigo = 'ABCD2345', bool publico = true, bool modelo = false, bool retirado = false, int curtidas = 0, int jogadas = 0, int usos = 0, int horas = 5, String? base, String? baseTitulo, String? baseAutor}) => {
+  static Map<String, dynamic> jogo(String id, String autor, String usuario, String titulo, {String texto = '', String? m, String codigo = 'ABCD2345', bool publico = true, bool modelo = false, bool retirado = false, int curtidas = 0, int jogadas = 0, int usos = 0, int horas = 5, String? base, String? baseTitulo, String? baseAutor, String? categoria}) => {
+        'categoria': categoria,
         ...post(id, autor, usuario, titulo, texto: texto, m: m, curtidas: curtidas, horas: horas),
         'tipo': 'jogo',
         'codigo': codigo,
@@ -120,6 +121,9 @@ class Servidor {
         'usos': usos,
         'atualizado_em': DateTime.now().subtract(Duration(hours: horas)).toIso8601String(),
       };
+
+  /// Respostas fixas para funcoes do servidor, pelo nome.
+  final rpc = <String, Object?>{};
 
   void ligar() {
     AoVivo.permitido = false;
@@ -195,6 +199,7 @@ class Servidor {
       final q = (jsonDecode(corpo!) as Map)['quanto_'] as int;
       return agradecimento == null ? (400, '{"code":"P0001","message":"Você não pode doar a esta pessoa."}') : (200, jsonEncode({'quanto': q, 'recebe': q - q ~/ 10, 'agradecimento': agradecimento}));
     }
+    if (caminho.startsWith('/rest/v1/rpc/') && rpc.containsKey(caminho.substring(13))) return (200, jsonEncode(rpc[caminho.substring(13)]));
     if (caminho == '/rest/v1/rpc/abrir_jogo') return (200, jsonEncode({'nuvem': nuvem, 'rankings': aoVivo[id]?['rankings'] ?? const <Object>[]}));
     if (caminho == '/rest/v1/rpc/do_jogo') return recusa ? (400, '{"code":"P0001","message":"não"}') : (200, jsonEncode(aoVivo[id]?['rankings'] ?? const <Object>[]));
     if (caminho == '/rest/v1/rpc/publicar_jogo') return (200, jsonEncode({'id': eu, 'codigo': 'NVNVNVNV', 'versao': 1}));

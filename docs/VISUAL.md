@@ -163,7 +163,7 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - `barra.dart`: cápsula solta, só com ícones (como o Instagram); encolhe ao rolar para baixo. Segurar ou puxar nela leva a marca atrás do dedo, com o nome num balão, e abre onde se larga. Cor sólida: nada de desfoque por trás, que pesa nos celulares fracos.
 - `casca.dart`: no celular desliza-se entre as seções; a marca da barra anda com a tela (`_passo`). Uma fila que já rola para o lado ganha o gesto. Tocar na seção aberta volta ao topo.
 - O corpo passa por trás da barra (`extendBody`): toda lista de uma seção soma `MediaQuery.paddingOf(context).bottom` no fim.
-- Início sem posts. `FilaAmigos` são cartões: quem está jogando vem primeiro, com "Jogar também" (`jogando`, em `ver_conversas`, `servidor/0.12.2.sql`; quem esconde a presença não aparece).
+- Início sem posts. `FilaAmigos` são cartões: quem está jogando vem primeiro, com "Jogar também" (`jogando`, em `ver_conversas`, `servidor/0.12.4.sql`; quem esconde a presença não aparece).
 - No PC: Criar é o botão principal, a marca desliza entre os itens e os amigos na app ficam sempre à vista.
 - Nome de quem fez: sempre `NomeDe` ou `AutorLinha`, nunca um `Text('@...')`, para o selo aparecer. Vídeos: dois toques curtem.
 
@@ -173,3 +173,11 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - Início: Para você, Em alta e Novos. Em "Para você": destaque, continuar, amigos, descobrir.
 - Nomes de pessoas sem "@". Só um comentário que responde a alguém o leva, para se ver que é uma pessoa.
 - Comentário: "Responder" à vista, o resto no "⋯".
+
+## 0.12.4: categorias, hashtags, corações e presentes
+
+- `etiquetas.dart`: `categorias` (uma por jogo, a mesma lista do servidor), `Pilulas`, `TextoComEtiquetas` (usar em todo texto escrito por alguém), `SugereEtiquetas`, `EtiquetaTela`. As hashtags saem do texto num gatilho do servidor, nunca do que a app manda.
+- Comentários: coração e contagem; a foto do dono com um coração quando foi ele. Só o dono avisa a pessoa (`coracao`).
+- Ninho: "Dar a um amigo" paga quem dá, pelo preço que o amigo pagaria.
+- `jogo_aqui`: o mesmo jogo noutro aparelho avisa antes de abrir. Sem resposta em 2,5 s, abre na mesma.
+- Servidor: `servidor/0.12.4.sql`.

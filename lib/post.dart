@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'cartoes.dart';
 import 'comentarios.dart';
+import 'etiquetas.dart';
 import 'icones.dart';
 import 'imagem.dart';
 import 'lingua.dart';
@@ -53,7 +54,7 @@ class PostTela extends StatelessWidget {
         Row(children: [Expanded(child: AutorPost(p)), BotaoSeguir(id: p.autorId, usuario: p.autor)]),
         const SizedBox(height: 14),
         Text(p.titulo, style: titulo(24)),
-        if (p.texto.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: SelectableText(p.texto, style: const TextStyle(fontSize: 16, height: 1.5))),
+        if (p.texto.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: TextoComEtiquetas(p.texto, estilo: const TextStyle(fontSize: 16, height: 1.5))),
         const SizedBox(height: 14),
         DecoratedBox(decoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: Cores.linha))), child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: AcoesPost(p, texto: true))),
       ]),

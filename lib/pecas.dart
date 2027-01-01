@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'etiquetas.dart';
 import 'icones.dart';
 import 'imagem.dart';
 import 'lingua.dart';
@@ -615,9 +616,9 @@ class _TextoQueAbreState extends State<TextoQueAbre> {
   @override
   Widget build(BuildContext context) {
     final grande = widget.texto.length > 220 || '\n'.allMatches(widget.texto).length > 4;
-    if (!grande) return SelectableText(widget.texto, style: widget.estilo);
+    if (!grande) return TextoComEtiquetas(widget.texto, estilo: widget.estilo);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (_aberto) SelectableText(widget.texto, style: widget.estilo) else Text(widget.texto, maxLines: 4, overflow: TextOverflow.ellipsis, style: widget.estilo),
+      TextoComEtiquetas(widget.texto, key: ValueKey(_aberto), estilo: widget.estilo, linhas: _aberto ? null : 4),
       Toque(
         aoTocar: () => setState(() => _aberto = !_aberto),
         child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(_aberto ? tr('Mostrar menos') : tr('Mostrar mais'), style: TextStyle(fontWeight: FontWeight.w800, color: Cores.menta))),

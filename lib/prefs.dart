@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show Random;
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/foundation.dart';
@@ -44,6 +45,17 @@ class Prefs extends ChangeNotifier {
 
   Hora? hora; // null = a do relogio
   List<String> buscas = []; // as ultimas, da mais nova para a mais antiga
+  String _aparelho = '';
+
+  /// Um nome ao acaso so para este aparelho: serve para saber se o mesmo jogo esta aberto em dois.
+  Future<String> esteAparelho() async {
+    if (_aparelho.isEmpty) {
+      final r = Random.secure();
+      await mudar(() => _aparelho = [for (var i = 0; i < 20; i++) r.nextInt(16).toRadixString(16)].join());
+    }
+    return _aparelho;
+  }
+
   String lingua = ''; // vazia = a do aparelho
 
   void _porLingua() => porLingua(lingua, PlatformDispatcher.instance.locale.languageCode);
@@ -74,6 +86,7 @@ class Prefs extends ChangeNotifier {
       letra = letras.containsKey(l) ? l! : 1;
       hora = Hora.values.asNameMap()[j['hora']];
       buscas = [for (final b in j['buscas'] as List? ?? const []) if (b is String) b];
+      _aparelho = j['aparelho'] as String? ?? '';
       Cores.tema = tema;
       lingua = linguas.containsKey(j['lingua']) ? j['lingua'] as String : '';
       _porLingua();
@@ -88,7 +101,7 @@ class Prefs extends ChangeNotifier {
     _porLingua();
     notifyListeners();
     try {
-      await (await _arq()).writeAsString(jsonEncode({'tema': tema.name, 'calmo': menosAnimacoes, 'blocos': blocosTodos, 'formato_blocos': formatoBlocos, 'cores_blocos': coresBlocos, 'cor_de_cada': corDeCada, 'sons_editor': sonsEditor, 'aviso_mensagens': avisoMensagens, 'aviso_plumas': avisoPlumas, 'paineis': paineis, 'letra': letra, 'hora': hora?.name, 'lingua': lingua, 'buscas': buscas}));
+      await (await _arq()).writeAsString(jsonEncode({'tema': tema.name, 'calmo': menosAnimacoes, 'blocos': blocosTodos, 'formato_blocos': formatoBlocos, 'cores_blocos': coresBlocos, 'cor_de_cada': corDeCada, 'sons_editor': sonsEditor, 'aviso_mensagens': avisoMensagens, 'aviso_plumas': avisoPlumas, 'paineis': paineis, 'letra': letra, 'hora': hora?.name, 'lingua': lingua, 'buscas': buscas, 'aparelho': _aparelho}));
     } catch (e) {
       Registro.erro('Preferências não guardadas: $e');
     }

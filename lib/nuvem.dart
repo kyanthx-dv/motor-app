@@ -14,6 +14,7 @@ import 'lingua.dart';
 import 'pacote.dart';
 import 'plumas.dart';
 import 'rankings.dart';
+import 'prefs.dart';
 import 'registro.dart';
 import 'visual.dart';
 
@@ -675,7 +676,7 @@ class Nuvem extends ChangeNotifier {
   }
 
   /// Envia o arquivo e publica (ou atualiza [id]). Devolve o id do jogo.
-  Future<String> publicarJogo({String? id, required ArquivoJogo? arquivo, String? arquivoAtual, required String nome, required String descricao, required File? capa, String? capaAtual, required String orientacao, required bool publico, required bool modelo, String? base, String? novidades, List<Map<String, dynamic>>? rankings}) async {
+  Future<String> publicarJogo({String? id, required ArquivoJogo? arquivo, String? arquivoAtual, required String nome, required String descricao, required File? capa, String? capaAtual, required String orientacao, required bool publico, required bool modelo, String? base, String? novidades, String? categoria, List<Map<String, dynamic>>? rankings}) async {
     if (!logado) throw ErroNuvem('Entre na sua conta para publicar.');
     if (nome.trim().isEmpty) throw ErroNuvem('Dê um nome ao jogo.');
     if (capa == null && capaAtual == null) throw ErroNuvem('Escolha uma capa para o jogo.');
@@ -692,6 +693,7 @@ class Nuvem extends ChangeNotifier {
     // A versao de antes ja nao serve a ninguem.
     if (arquivoAtual != null && caminho != arquivoAtual) await _apagarArquivo('jogos', arquivoAtual);
     if (novidades != null) await mudarJogo(r['id'] as String, novidades: novidades);
+    if (categoria != null) await _rpc('por_categoria', {'id_': r['id'], 'categoria_': categoria});
     if (rankings != null && (id != null || rankings.isNotEmpty)) await _rpc('por_rankings', {'id_': r['id'], 'lista_': rankings});
     return r['id'] as String;
   }
@@ -1134,6 +1136,31 @@ class Nuvem extends ChangeNotifier {
   }
 
   /// [preco]: o que se viu. O servidor recusa se ja for outro.
+  /// As hashtags que ja se usam, da mais comum para a menos.
+  Future<List<String>> etiquetasUsadas() async => [for (final e in await _rpc('etiquetas_usadas', const {}) as List? ?? const []) '$e'];
+
+  /// De cada comentario com curtidas: quantas, se a minha la esta e se a do dono esta.
+  Future<Map<String, dynamic>> curtidasDosComentarios(String tipo, String id) async {
+    final r = await _req('POST', '/rest/v1/rpc/curtidas_dos_comentarios', corpo: {'tipo_': tipo, 'id_': id}, auth: logado);
+    return r is Map ? Map<String, dynamic>.from(r) : const {};
+  }
+
+  /// O que custa dar isto a um amigo, e se ele ja tem. Nulo = nao da.
+  Future<Map?> precoDoPresente(String item, String para) async => await _rpc('preco_do_presente', {'item_': item, 'para_': para}) as Map?;
+
+  /// Devolve o saldo que fica.
+  Future<int> presentear(String item, String para, int preco) async => (await _rpc('presentear', {'item_': item, 'para_': para, 'preco_': preco}) as num).toInt();
+
+  /// Este jogo ja esta aberto na minha conta, noutro aparelho? Sem resposta depressa, joga-se na mesma.
+  Future<bool> jogoNoutroAparelho(String id, {bool forcar = false}) async {
+    if (!logado) return false;
+    try {
+      return await _rpc('jogo_aqui', {'id_': id, 'aparelho_': await Prefs.i.esteAparelho(), 'forcar_': forcar}).timeout(const Duration(milliseconds: 2500)) == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<Map> comprar(String item, int preco) async => await _rpc('comprar', {'item_': item, 'preco_': preco}) as Map;
 
   /// [item] nulo tira o que estiver. Devolve o que fica em uso.

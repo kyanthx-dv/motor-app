@@ -50,7 +50,7 @@ class _AvisosState extends State<Avisos> {
   }
 
   int _aba = 0;
-  static const _tipos = <Set<String>>[{}, {'curtida'}, {'comentario', 'resposta'}, {'seguir'}, {'doacao', 'plumas'}];
+  static const _tipos = <Set<String>>[{}, {'curtida', 'coracao'}, {'comentario', 'resposta'}, {'seguir'}, {'doacao', 'plumas'}];
 
   Future<void> _carregar() async {
     if (!Nuvem.i.logado) return;
@@ -82,6 +82,7 @@ class _AvisosState extends State<Avisos> {
   static String _oque(Map<String, dynamic> n) => switch (n['tipo']) {
         'curtida' => tr('curtiu o seu {0}', [n['alvo_tipo'] == 'jogo' ? tr('jogo') : tr('post')]),
         'comentario' => tr('comentou no seu {0}', [n['alvo_tipo'] == 'jogo' ? tr('jogo') : tr('post')]),
+        'coracao' => tr('curtiu o seu comentário'),
         'resposta' => tr('respondeu ao seu comentário'),
         'doacao' => n['alvo_tipo'] == 'jogo' ? tr('doou {0} plumas ao seu jogo', [pontosBonitos((n['quanto'] as num?) ?? 0)]) : tr('doou {0} plumas a você', [pontosBonitos((n['quanto'] as num?) ?? 0)]),
         'removido' => tr('removeu {0} por quebrar as regras. Toque para ver ou contestar', [_doque(n['alvo_tipo'])]),

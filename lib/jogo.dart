@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'carregar_jogo.dart';
 import 'cartoes.dart';
 import 'comentarios.dart';
+import 'etiquetas.dart';
 import 'icones.dart';
 import 'jogos.dart';
 import 'lingua.dart';
@@ -283,7 +284,7 @@ class _JogoTelaState extends State<JogoTela> {
           if (_j.texto.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: TextoQueAbre(_j.texto)),
           Padding(
             padding: const EdgeInsets.only(top: 14),
-            child: Wrap(spacing: 8, runSpacing: 8, children: [_dado(tr('PC e celular, {0}', [_j.vertical ? tr('em pé') : tr('deitado')])), _dado(_j.megas), _dado(tr('Versão {0}', [_j.versao]))]),
+            child: Wrap(spacing: 8, runSpacing: 8, children: [if (_j.categoria != null) _dado(tr(categorias[_j.categoria]!)), _dado(tr('PC e celular, {0}', [_j.vertical ? tr('em pé') : tr('deitado')])), _dado(_j.megas), _dado(tr('Versão {0}', [_j.versao]))]),
           ),
           if (_j.novidades.isNotEmpty)
             Container(

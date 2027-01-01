@@ -15,7 +15,13 @@ import 'pecas.dart';
 import 'tema.dart';
 
 /// Abre um jogo com a tela de carregamento a frente. Acaba quando se volta a app.
-Future<void> jogar(BuildContext c, Jogo j) {
+Future<void> jogar(BuildContext c, Jogo j) async {
+  // Dois aparelhos no mesmo jogo gravam um por cima do outro.
+  if (await Nuvem.i.jogoNoutroAparelho(j.id)) {
+    if (!c.mounted || !await confirmar(c, tr('Já está aberto noutro aparelho'), tr('{0} está aberto na sua conta noutro aparelho. Se jogar nos dois, o progresso de um pode apagar o do outro. Feche lá primeiro.', [j.titulo]), tr('Jogar aqui'))) return;
+    await Nuvem.i.jogoNoutroAparelho(j.id, forcar: true);
+  }
+  if (!c.mounted) return;
   // A nuvem do jogo vem ao mesmo tempo que o arquivo.
   final p = Partida.preparar(j.id);
   // Se o arquivo falhar antes, o erro daqui nao fica sem dono.

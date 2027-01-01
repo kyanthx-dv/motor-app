@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'cartoes.dart';
 import 'criar.dart';
 import 'desenhos.dart';
+import 'etiquetas.dart';
 import 'icones.dart';
 import 'lingua.dart';
 import 'nuvem.dart';
@@ -137,6 +138,7 @@ class _NovoPostState extends State<NovoPost> {
             Text(tr('Texto (opcional)'), style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 7),
             TextField(controller: _texto, maxLength: 2000, minLines: 5, maxLines: 12, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(hintText: tr('Conte como fez'))),
+            SugereEtiquetas(_texto),
             const SizedBox(height: 8),
             Text(tr('Todos podem ver o que você publica. Imagens e vídeos até 50 MB.'), style: TextStyle(fontSize: 14, color: Cores.texto2)),
           ]),

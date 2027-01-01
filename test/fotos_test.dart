@@ -95,7 +95,7 @@ void main() {
         Servidor.post('p1', Servidor.nia, 'nia', 'Os gatos agora miam quando você chega perto', texto: 'Usei o bloco de som com a distância até o jogador.', curtidas: 204, comentarios: 2),
         Servidor.post('p2', Servidor.zed, 'zed', 'Como fiz plataformas que se mexem usando só blocos', video: true, m: '${Nuvem.pastaPublica}z/v.mp4', curtidas: 1312, horas: 30),
         Servidor.post('p3', Servidor.eu, 'kyan', 'Guarda-Noturno: a primeira noite', curtidas: 3, horas: 60),
-        Servidor.post('p4', Servidor.nia, 'nia', 'O amanhecer novo do meu jogo', texto: 'Mudei a cor do céu com a hora do aparelho.', m: '${Nuvem.pastaPublica}z/amanhecer.jpg', curtidas: 41, horas: 5),
+        Servidor.post('p4', Servidor.nia, 'nia', 'O amanhecer novo do meu jogo', texto: 'Mudei a cor do céu com a hora do aparelho. #ceu #amanhecer', m: '${Nuvem.pastaPublica}z/amanhecer.jpg', curtidas: 41, horas: 5),
         Servidor.post('p5', Servidor.zed, 'zed', 'Testando a neve no topo', m: '${Nuvem.pastaPublica}z/dia.jpg', curtidas: 56, horas: 9),
         Servidor.post('p6', Servidor.eu, 'kyan', 'O vale fica vermelho às 18 h', m: '${Nuvem.pastaPublica}z/entardecer.jpg', curtidas: 77, horas: 20),
         Servidor.post('p7', Servidor.zed, 'zed', 'Alguém sabe fazer o inimigo desistir quando perde o jogador de vista?', curtidas: 18, horas: 26),
@@ -109,13 +109,14 @@ void main() {
           (Servidor.zed, 'zed', 'Labirinto', 'Mapa por peças e chaves.', 'amanhecer', true, 4),
           (Servidor.nia, 'nia', 'Primeira neve', 'Corra sem parar.', 'dia', true, 2),
         ].indexed)
-          Servidor.jogo('bbbbbbbb-0000-0000-0000-00000000000$i', autor, u, nome, texto: texto, m: '${Nuvem.pastaPublica}z/$capa.jpg', codigo: 'GRD2345${'ABCDE'[i]}', modelo: modelo, curtidas: curtidas, jogadas: curtidas * 3 ~/ 2, usos: 74 - i * 9, horas: 6 + i * 20, base: i == 0 ? 'bbbbbbbb-0000-0000-0000-000000000003' : null, baseTitulo: i == 0 ? 'Labirinto' : null, baseAutor: i == 0 ? 'zed' : null),
+          Servidor.jogo('bbbbbbbb-0000-0000-0000-00000000000$i', autor, u, nome, texto: texto, m: '${Nuvem.pastaPublica}z/$capa.jpg', codigo: 'GRD2345${'ABCDE'[i]}', modelo: modelo, curtidas: curtidas, jogadas: curtidas * 3 ~/ 2, usos: 74 - i * 9, horas: 6 + i * 20, base: i == 0 ? 'bbbbbbbb-0000-0000-0000-000000000003' : null, baseTitulo: i == 0 ? 'Labirinto' : null, baseAutor: i == 0 ? 'zed' : null, categoria: const ['terror', 'aventura', 'plataforma', 'puzzle', 'aventura'][i]),
         Servidor.jogo('bbbbbbbb-0000-0000-0000-000000000009', Servidor.eu, 'kyan', 'Gruta', m: '${Nuvem.pastaPublica}z/amanhecer.jpg', codigo: 'GRUT2345', publico: false),
       ]
       ..comentarios = [
         {'id': 'c1', 'pai': null, 'texto': 'Ficou ótimo!', 'criado_em': DateTime.now().toIso8601String(), 'perfis': {'usuario': 'zed'}},
         {'id': 'c2', 'pai': 'c1', 'texto': 'Obrigado! Já estou a fazer a fase 2.', 'criado_em': DateTime.now().toIso8601String(), 'perfis': {'usuario': 'nia'}},
       ];
+    s.rpc.addAll({'curtidas_dos_comentarios': {'c1': {'n': 12, 'eu': true, 'dono': true}, 'c2': {'n': 3, 'eu': false, 'dono': false}}, 'etiquetas_usadas': ['terror', 'plataforma', 'lanterna', 'pixelart']});
     Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
     Posts.i.limpar();
   });
@@ -189,6 +190,8 @@ void main() {
       }
     };
     await foto(t, 'jogo', JogoTela(Jogo(s.jogos.first)));
+    await foto(t, 'em_alta', const Casca(), tocar: 'Em alta');
+    await foto(t, 'novo_post', const NovoPost());
     s.aoVivo['${s.jogos[2]['id']}'] = {'jogando': 3, 'rankings': const <Object>[], 'doadores': Servidor.quemDoou([(Servidor.zed, 'zed', 340), ('l', 'luma', 50)])};
     s.doadores = Servidor.quemDoou([(Servidor.nia, 'nia', 150), (Servidor.zed, 'zed', 90), ('l', 'luma', 50), ('d', 'davi', 20), (Servidor.eu, 'kyan', 10)]);
     s.carteira = {

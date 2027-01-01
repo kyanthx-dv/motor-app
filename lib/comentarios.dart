@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'cartoes.dart';
+import 'etiquetas.dart';
 import 'icones.dart';
 import 'lingua.dart';
 import 'regras.dart';
@@ -17,6 +18,8 @@ class _Comentario {
   final bool meu;
   final DateTime quando;
   final respostas = <_Comentario>[];
+  int curtidas = 0;
+  bool curti = false, doDono = false;
 }
 
 /// Os comentarios de um post com o campo para escrever em baixo. [cabeca] rola junto com eles.
@@ -69,11 +72,40 @@ class _ComentariosState extends State<Comentarios> {
         pai == null ? _lista.add(c) : pai.respostas.add(c);
         raiz[c.id] = pai ?? c; // so um nivel: responder a uma resposta fica na mesma conversa
       }
+      await _lerCurtidas(raiz.keys);
       await Posts.i.buscarFotos({for (final r in l) ((r['perfis'] as Map?)?['usuario'] as String?) ?? ''});
     } on ErroNuvem catch (e) {
       _erro = e.msg;
     }
     if (mounted) setState(() => _carregando = false);
+  }
+
+  /// Sem isto os comentarios aparecem na mesma, so sem os coracoes.
+  Future<void> _lerCurtidas(Iterable<String> ids) async {
+    if (ids.isEmpty) return;
+    try {
+      final m = await Nuvem.i.curtidasDosComentarios(widget.p.tipo, widget.p.id);
+      for (final c in [for (final x in _lista) ...[x, ...x.respostas]]) {
+        if (m[c.id] case final Map x) {
+          c.curtidas = (x['n'] as num?)?.toInt() ?? 0;
+          c.curti = x['eu'] == true;
+          c.doDono = x['dono'] == true;
+        }
+      }
+    } on ErroNuvem {
+      // fica sem eles
+    }
+  }
+
+  Future<void> _curtir(_Comentario c) async {
+    if (!comConta(context, tr('curtir'))) return;
+    void virar() => setState(() {
+          c.curti = !c.curti;
+          c.curtidas = (c.curtidas + (c.curti ? 1 : -1)).clamp(0, 1 << 30);
+          if (widget.p.autorId == Nuvem.i.usuarioId) c.doDono = c.curti;
+        });
+    virar();
+    if (!await tentar(context, () => Nuvem.i.marcar('comentario', c.id, 'curtida', c.curti)) && mounted) virar();
   }
 
   Future<void> _enviar() async {
@@ -153,6 +185,17 @@ class _ComentariosState extends State<Comentarios> {
                   _foco.requestFocus();
                 }),
                 Toque(aoTocar: () => _opcoes(c), nome: tr('Mais opções do comentário de {0}', [c.autor]), child: Padding(padding: const EdgeInsets.fromLTRB(6, 5, 12, 5), child: Icone(Ic.pontos, tamanho: 20, cor: Cores.texto2))),
+                // O coracao de quem fez o post ou o jogo.
+                if (c.doDono && c.autor != widget.p.autor)
+                  Tooltip(
+                    message: tr('{0} curtiu', [widget.p.autor]),
+                    child: Stack(clipBehavior: Clip.none, children: [
+                      Foto(widget.p.autor, Posts.i.fotoDe(widget.p.autor), tamanho: 22, semMoldura: true),
+                      Positioned(right: -6, bottom: -3, child: Icone(Ic.coracao, tamanho: 13, cor: Cores.menta, cheio: true)),
+                    ]),
+                  ),
+                const Spacer(),
+                CurtirComentario(n: c.curtidas, eu: c.curti, autor: c.autor, aoTocar: () => _curtir(c)),
               ]),
             ]),
           ),

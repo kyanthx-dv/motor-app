@@ -10,6 +10,7 @@ import 'package:veyra/avisos.dart';
 import 'package:veyra/busca.dart';
 import 'package:veyra/carregar_jogo.dart';
 import 'package:veyra/casca.dart';
+import 'package:veyra/etiquetas.dart';
 import 'package:veyra/jogo.dart';
 import 'package:veyra/jogos.dart';
 import 'package:veyra/config.dart';
@@ -272,6 +273,44 @@ void main() {
     await passar(t);
     expect(find.byType(BarraAoRolar), findsOneWidget);
     expect(find.descendant(of: find.byType(AnimatedSwitcher), matching: find.text(nome)), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('o mesmo jogo noutro aparelho: avisa antes, e so abre se a pessoa quiser', (t) async {
+    baixado();
+    s.rpc['jogo_aqui'] = true;
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    await tela(t, JogoTela(Jogo(s.jogos.first)), cel);
+    await t.tap(find.text('Jogar'));
+    await passar(t);
+    expect(find.text('Já está aberto noutro aparelho'), findsOneWidget);
+    await t.tap(find.text('Cancelar'));
+    await passar(t);
+    expect(abertos, isEmpty);
+    await t.tap(find.text('Jogar'));
+    await passar(t);
+    await t.tap(find.text('Jogar aqui'));
+    await passar(t);
+    expect(abertos, hasLength(1));
+    expect((s.pedidos.lastWhere((x) => x.$2.endsWith('rpc/jogo_aqui')).$3! as Map)['forcar_'], isTrue);
+    expect(t.takeException(), isNull);
+    s.rpc.clear();
+  });
+
+  testWidgets('categorias no Inicio e hashtags na descricao', (t) async {
+    s.jogos[0] = {...s.jogos[0], 'categoria': 'terror', 'descricao': 'Cuidado com os #Lobos'};
+    Nuvem.i.entrarNoTeste(Servidor.eu, 'kyan');
+    await tela(t, const Casca(), cel);
+    await t.tap(find.text('Em alta'));
+    await passar(t);
+    expect(find.byType(LinhaJogo).hitTestable(), findsNWidgets(2));
+    await t.tap(find.text('Terror'));
+    await passar(t);
+    expect(find.byType(LinhaJogo).hitTestable(), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await tela(t, const EtiquetaTela('lobos'), cel);
+    expect(find.text('#lobos'), findsOneWidget);
+    expect(s.pedidos.where((x) => x.$2.contains('etiquetas=cs.')), hasLength(2));
     expect(t.takeException(), isNull);
   });
 

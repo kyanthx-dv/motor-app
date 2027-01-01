@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'etiquetas.dart';
 import 'lingua.dart';
 import 'nuvem.dart';
 import 'posts.dart';
@@ -29,6 +30,7 @@ class Jogo extends Post {
         noAr = linha['no_ar'] != false,
         novidades = '${linha['novidades'] ?? ''}',
         usos = _n(linha['usos']),
+        categoria = categorias.containsKey(linha['categoria']) ? linha['categoria'] as String : null,
         jogado = DateTime.tryParse('${linha['jogado_em']}'),
         atualizado = DateTime.tryParse('${linha['atualizado_em']}') ?? DateTime.now(),
         super(linha);
@@ -41,6 +43,9 @@ class Jogo extends Post {
   final bool publico, modelo, retirado, vertical, noAr;
   final String novidades;
   final String? base, baseTitulo, baseAutor;
+
+  /// Uma de [categorias]. Nula nos que ainda nao a escolheram.
+  final String? categoria;
   final int tamanho, versao, jogadas, visitas, usos;
   final DateTime atualizado;
 

@@ -108,7 +108,7 @@ class Movimento {
         'recebeu' => jogo == null ? tr('{0} doou a você', [_quem]) : tr('{0} doou ao seu jogo', [_quem]),
         'doou' => tr('Você doou a {0}', [jogo ?? _quem]),
         'deu' => tr('Você deu a {0}', [_quem]),
-        'comprou' => tr('Comprou no Ninho'),
+        'comprou' => nome == null ? tr('Comprou no Ninho') : tr('Presente para {0}', [_quem]),
         _ => tr('Presente da Veyra'),
       };
   String get detalhe => [if (motivo == 'recebeu' && jogo != null) jogo!, if (motivo != 'comprou' && texto.isNotEmpty) texto, haQuanto(em)].join(', ');
@@ -174,7 +174,7 @@ class _CarteiraTelaState extends State<CarteiraTela> {
   Widget _linha(Movimento m) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 9),
         child: Row(children: [
-          m.motivo == 'comprou' ? SizedBox.square(dimension: 46, child: Center(child: Icone(Ic.presente, tamanho: 26, cor: ouro))) : m.nome == null || m.motivo == 'presente' ? const Pluma(tamanho: 46) : Foto(m.nome!, m.avatar, tamanho: 46),
+          m.motivo == 'comprou' && m.nome == null ? SizedBox.square(dimension: 46, child: Center(child: Icone(Ic.presente, tamanho: 26, cor: ouro))) : m.nome == null || m.motivo == 'presente' ? const Pluma(tamanho: 46) : Foto(m.nome!, m.avatar, tamanho: 46),
           const SizedBox(width: 13),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

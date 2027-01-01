@@ -6,6 +6,7 @@ import 'busca.dart';
 import 'cartoes.dart';
 import 'conversas.dart';
 import 'casca.dart';
+import 'etiquetas.dart';
 import 'icones.dart';
 import 'jogo.dart';
 import 'jogos.dart';
@@ -13,6 +14,7 @@ import 'lingua.dart';
 import 'nuvem.dart';
 import 'paisagem.dart';
 import 'pecas.dart';
+import 'posts.dart';
 import 'prefs.dart';
 import 'publicar.dart';
 import 'subabas.dart';
@@ -31,6 +33,9 @@ class Inicio extends StatefulWidget {
 class _InicioState extends State<Inicio> {
   /// Para voce, Em alta, Novos.
   int _aba = 0;
+
+  /// A categoria escolhida em Em alta e Novos. Nula = todas.
+  String? _cat;
 
   static const _sombra = [Shadow(color: Color(0xCC060B18), blurRadius: 12, offset: Offset(0, 1))];
 
@@ -71,7 +76,16 @@ class _InicioState extends State<Inicio> {
         final g = Jogos.i;
         final destaque = g.novos.isEmpty ? null : g.novos.reduce((a, b) => _peso(b) > _peso(a) ? b : a);
         // O do topo nao se repete em baixo.
-        final novos = g.novos.where((x) => x != destaque && !g.continuar.any((c) => c.id == x.id)).take(largo ? 8 : 6).toList();
+        // O que mais joguei neste aparelho diz do que gosto; depois, quem eu sigo vem a frente.
+        final jogo = {for (final x in g.novos) x.id: x}, conta = <String, int>{};
+        for (final c in g.continuar) {
+          if ((jogo[c.id]?.categoria ?? c.categoria) case final k? when k != 'outro') conta[k] = (conta[k] ?? 0) + 1;
+        }
+        final gosto = conta.isEmpty ? null : conta.entries.reduce((a, b) => b.value > a.value ? b : a).key;
+        final resto = [for (final x in g.novos) if (x != destaque && !g.continuar.any((c) => c.id == x.id)) x];
+        final porque = gosto == null ? const <Jogo>[] : [for (final x in resto) if (x.categoria == gosto) x].take(10).toList();
+        final sigo = Posts.i.sigo;
+        final novos = ([for (final x in resto) if (!porque.contains(x) && sigo.contains(x.autorId)) x] + [for (final x in resto) if (!porque.contains(x) && !sigo.contains(x.autorId)) x]).take(largo ? 8 : 6).toList();
         final modelos = g.modelos.take(largo ? 3 : 4).toList();
         Widget tit(String t, {VoidCallback? tudo}) => Padding(
               padding: EdgeInsets.fromLTRB(m, 0, m - 8, 6),
@@ -123,6 +137,11 @@ class _InicioState extends State<Inicio> {
                   else if (g.novos.isEmpty)
                     Vazio(titulo_: tr('Ainda não há jogos por aqui'), texto: tr('O primeiro pode ser o seu. Crie no editor, no PC ou no celular, e publique aqui.'), acao: tr('Ir para a Comunidade'), aoTocar: () => Casca.irPara(context, Casca.comunidade))
                   else ...[
+                    if (porque.isNotEmpty) ...[
+                      tit(tr('Porque você joga {0}', [tr(categorias[gosto]!)])),
+                      fila(porque, (j) => j.jogadas == 1 ? tr('1 pessoa jogou') : tr('{0} jogaram', [curto(j.jogadas)])),
+                      const SizedBox(height: 18),
+                    ],
                     if (novos.isNotEmpty) ...[
                       tit(tr('Descubra'), tudo: () => setState(() => _aba = 2)),
                       Padding(
@@ -197,12 +216,14 @@ class _InicioState extends State<Inicio> {
 
   /// Em alta, com o lugar de cada um, ou os mais novos.
   Widget _ordem(BuildContext context, Jogos g, double m, bool largo) {
-    final l = [...g.novos];
+    final ha = {for (final j in g.novos) if (j.categoria != null) j.categoria!};
+    final l = [for (final j in g.novos) if (_cat == null || j.categoria == _cat) j];
     _aba == 1 ? l.sort((a, b) => _peso(b).compareTo(_peso(a))) : l.sort((a, b) => b.quando.compareTo(a.quando));
     final base = EdgeInsets.fromLTRB(m, 16, m, 28 + MediaQuery.paddingOf(context).bottom);
     return RefreshIndicator(
       onRefresh: g.carregar,
       child: ListView(key: PageStorageKey('inicio $_aba'), padding: base, children: [
+        if (ha.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: Pilulas({null: 'Todas#cat', for (final e in categorias.entries) if (ha.contains(e.key) || e.key == _cat) e.key: e.value}, _cat, (c) => setState(() => _cat = c))),
         if (g.carregando && !g.carregou)
           const MuralVazio()
         else if (g.erro != null && !g.carregou)
