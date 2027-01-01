@@ -168,6 +168,7 @@ void main() {
     expect(find.text('Apagar'), findsNothing);
     expect(find.text('Denunciar'), findsOneWidget);
     // O post e meu: apago os dois.
+    await t.pumpWidget(const SizedBox());
     await tela(t, PostTela(Post(s.posts[2]), key: UniqueKey()), cel);
     await t.tap(pontos.first);
     await passar(t);

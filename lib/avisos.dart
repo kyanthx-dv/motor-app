@@ -133,9 +133,8 @@ class _AvisosState extends State<Avisos> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Flexible(child: NomeDe(q, estilo: forte)),
+                Expanded(child: Align(alignment: Alignment.centerLeft, child: NomeDe(q, estilo: forte))),
                 const SizedBox(width: 10),
-                const Spacer(),
                 Text(haQuanto(DateTime.tryParse('${n['criado_em']}') ?? DateTime.now()), style: TextStyle(fontSize: 13, color: Cores.texto2)),
               ]),
               Text('$outros$oque'),
