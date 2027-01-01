@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'caixas.dart';
 import 'criar.dart';
 import 'desenhos.dart';
+import 'blocos_folhas.dart' show folhaTexto;
 import 'editor_blocos.dart';
 import 'icones.dart';
 import 'lingua.dart';
@@ -15,6 +16,7 @@ import 'mesa.dart';
 import 'nucleo/hitbox.dart';
 import 'pecas.dart';
 import 'registro.dart';
+import 'sons.dart';
 import 'sons_do_jogo.dart';
 import 'tema.dart';
 
@@ -64,6 +66,7 @@ const _prontos = [('jogador', 'Jogador'), ('inimigo', 'Inimigo'), ('chao', 'Chã
 /// true = nasceu um objeto.
 Future<bool> folhaJuntar(BuildContext context, Mesa m, Offset onde) async {
   final r = await folhaEd<Object>(context, tr('Juntar'), (d) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _MeusModelos(m),
         Secao(Ch.cubo, Cx.barro, tr('Prontos'), fixa: true, [
           Grelha(4, [for (final (t, n) in _prontos) Azulejo(tr(n), CustomPaint(size: Size.infinite, painter: _Pronto(t)), () => Navigator.pop(d, t))]),
         ]),
@@ -73,6 +76,10 @@ Future<bool> folhaJuntar(BuildContext context, Mesa m, Offset onde) async {
         ]),
       ]));
   if (r == null || !context.mounted) return false;
+  if (r is _UmModelo) {
+    m.porModelo(r.nome, onde);
+    return true;
+  }
   if (r is String) {
     m.juntar(r, onde);
     return true;
@@ -81,6 +88,83 @@ Future<bool> folhaJuntar(BuildContext context, Mesa m, Offset onde) async {
   if (img == null) return false;
   m.porImagem(img.png, onde: onde, nome: img.nome, lado: img.lado);
   return true;
+}
+
+class _UmModelo {
+  const _UmModelo(this.nome);
+  final String nome;
+}
+
+/// Os objetos que o Dev guardou, prontos a por outra vez.
+class _MeusModelos extends StatelessWidget {
+  const _MeusModelos(this.m);
+  final Mesa m;
+
+  Widget _desenho(String n) {
+    final r = m.raizDoModelo(n), s = r?['Sprite'], c = (r?['Retangulo'] as Map?)?['cor'];
+    final img = m.imagens[s is Map ? s['arquivo'] ?? s['imagem'] ?? s['nome'] : s];
+    return Container(
+      width: 40,
+      height: 40,
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(color: Cx.chao, borderRadius: BorderRadius.circular(7)),
+      child: img != null
+          ? RawImage(image: img, fit: BoxFit.contain, filterQuality: FilterQuality.none)
+          : DecoratedBox(decoration: BoxDecoration(color: c is List && c.length >= 3 ? Color.fromARGB(255, (c[0] as num).round(), (c[1] as num).round(), (c[2] as num).round()) : Cx.valor, borderRadius: BorderRadius.circular(4))),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: m,
+        builder: (context, _) {
+          final l = m.ed.modelos();
+          if (l.isEmpty) return const SizedBox.shrink();
+          return Secao(Ch.estrela, Cx.agua, tr('Meus modelos'), fixa: true, [
+            for (final n in l)
+              Linha(
+                n,
+                inicio: _desenho(n),
+                aoTocar: () => Navigator.pop(context, _UmModelo(n)),
+                fim: BotaoIcone(Ic.lixo, tr('Apagar {0}', [n]), cor: Cores.erro, aoTocar: () async {
+                  if (await confirmar(context, tr('Apagar o modelo {0}?', [n]), tr('Os objetos que já estão no mapa ficam. Os blocos que criam cópias dele deixam de funcionar. Não se desfaz.'), tr('Apagar'))) m.apagarModelo(n);
+                }),
+              ),
+          ]);
+        },
+      );
+}
+
+/// Guardar este objeto como modelo, ou mudar o modelo de onde ele veio.
+Future<void> folhaModelo(BuildContext context, Mesa m, int id) async {
+  final de = m.modeloDe(id), n = de == null ? 0 : m.copiasDoModelo(de, id);
+  var r = 'novo';
+  if (de != null) {
+    final x = await folhaEd<String>(context, tr('Modelo: {0}', [de]), (d) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          LinhaMenuSimples(Ic.mais, tr('Salvar como modelo novo'), tr('O modelo {0} fica como está', [de]), () => Navigator.pop(d, 'novo')),
+          LinhaMenuSimples(Ic.certo, tr('Atualizar só o modelo'), tr('Muda os próximos que você puser'), () => Navigator.pop(d, 'so')),
+          LinhaMenuSimples(Ic.desfazer, tr('Voltar a ser igual ao modelo'), tr('Perde o que mudou só neste objeto'), () => Navigator.pop(d, 'igual')),
+          if (n > 0) LinhaMenuSimples(Ic.camadas, n == 1 ? tr('Atualizar o modelo e mais 1 nesta cena') : tr('Atualizar o modelo e mais {0} nesta cena', [n]), tr('O nome, o lugar e o que ajustou à mão em cada um não mudam'), () => Navigator.pop(d, 'todos')),
+        ]));
+    if (x == null || !context.mounted) return;
+    r = x;
+  }
+  if (r == 'novo') {
+    final t = await folhaTexto(context, tr('Nome do modelo'), de == null ? m.nomeDe(id) : '');
+    final nome = t?.trim() ?? '';
+    if (nome.isEmpty || !context.mounted) return;
+    if (m.ed.modelos().any((x) => x.toLowerCase() == nome.toLowerCase())) return aviso(context, tr('Já há um modelo com esse nome.'));
+    if (!m.novoModelo(id, nome)) return;
+    Sons.tocar(Som.encaixar);
+    return aviso(context, tr('Modelo guardado. Está no botão +, em Meus modelos.'));
+  }
+  if (r == 'igual') {
+    if (m.comoOModelo(id, de!)) Sons.tocar(Som.encaixar);
+    return;
+  }
+  if (!m.atualizarModelo(id, de!, todos: r == 'todos') || !context.mounted) return;
+  Sons.tocar(Som.encaixar);
+  aviso(context, r == 'todos' ? tr('Modelo e cópias atualizados. Desfazer volta as cópias, não o modelo.') : tr('Modelo atualizado.'));
 }
 
 class LinhaMenuSimples extends StatelessWidget {
@@ -539,7 +623,19 @@ class _PainelAjustesState extends State<PainelAjustes> {
             Expanded(
               child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(12, 2, 12, 16 + MediaQuery.paddingOf(context).bottom),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_lugar(), _aparencia(), _faz(), _corpo()]),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  _lugar(),
+                  _aparencia(),
+                  _faz(),
+                  _corpo(),
+                  Linha(
+                    tr('Modelo'),
+                    texto: m.modeloDe(id) == null ? tr('Guardar para usar outra vez') : tr('Veio de {0}', [m.modeloDe(id)!]),
+                    inicio: const IconeCheio(Ch.estrela, cor: Cx.agua),
+                    fim: const Icone(Ic.seta, tamanho: 18, cor: Cx.fraco),
+                    aoTocar: () => folhaModelo(context, m, id),
+                  ),
+                ]),
               ),
             ),
           ]);

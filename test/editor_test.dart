@@ -636,6 +636,70 @@ void main() {
     m.dispose();
   }, skip: nucleo == null);
 
+  testWidgets('modelos: guardar, por outra vez, e atualizar sem estragar o que se ajustou', (t) async {
+    final m = await mesa(t, 'vazio');
+    m.juntar('inimigo', const Offset(200, 200));
+    final a = m.sel!;
+    expect(m.modeloDe(a), isNull);
+    expect(m.novoModelo(a, 'Lobo'), isTrue);
+    expect(m.modeloDe(a), 'Lobo');
+    m.porModelo('Lobo', const Offset(300, 200));
+    final b = m.sel!;
+    m.porModelo('Lobo', const Offset(400, 200));
+    final c = m.sel!;
+    // Um foi ajustado a mao: mais rapido e maior.
+    m.fazer(() {
+      m.ed.nome(b, 'chefe');
+      m.ed.tamanho(b, 90, 90);
+      m.definir(b, 'Brilho', {'cor': [255, 0, 0]});
+    });
+    final ondeB = m.caixa(b)!.center;
+    m.fazer(() {
+      m.ed.cor(a, 10, 20, 30);
+      m.ed.tamanho(a, 60, 60);
+    });
+    expect(m.copiasDoModelo('Lobo', a), 2);
+    // So o modelo: as copias nao mudam.
+    expect(m.atualizarModelo(a, 'Lobo'), isTrue);
+    expect(m.caixa(c)!.width, isNot(60));
+    m.fazer(() => m.ed.tamanho(a, 70, 70));
+    // A copia c ficou para tras, mas ninguem a ajustou: tem de acompanhar o modelo.
+    m.porModelo('Lobo', const Offset(500, 200));
+    final d = m.sel!;
+    expect(m.caixa(d)!.width, 60);
+    expect(m.atualizarModelo(a, 'Lobo', todos: true), isTrue);
+    expect(m.caixa(d)!.width, 70);
+    expect(m.caixa(c)!.width, 70);
+    expect(m.caixa(b)!.width, 90);
+    expect(m.caixa(b)!.center, ondeB);
+    expect(m.nomeDe(b), 'chefe');
+    expect(m.comp(b, 'Brilho'), isNotNull);
+    m.desfazer();
+    expect(m.caixa(d)!.width, 60);
+    expect(m.comoOModelo(b, 'Lobo'), isTrue);
+    expect(m.caixa(b)!.width, 70);
+    expect(m.nomeDe(b), 'chefe');
+    expect(m.comp(b, 'Brilho'), isNull);
+    expect(m.modeloDe(c), 'Lobo');
+    final d1 = Directory('${pasta.path}/saida_modelos');
+    m.atualizarModelo(a, 'Lobo'); // as copias levam a marca com a base: o motor tem de as aceitar
+    m.exportarJogo(d1);
+    if (Platform.environment['JOGOS'] case final String s) File('$s/modelos.motor').writeAsBytesSync(lerJogo(d1.path).bytes);
+    // Pela tela: esta no + e o painel diz de onde veio.
+    await tela(t, EditorJogo(m), cel);
+    await t.tap(find.byWidgetPredicate((w) => w is Toque && w.nome == 'Juntar').first);
+    await passar(t, 5);
+    expect(find.text('Meus modelos'), findsOneWidget);
+    final n = m.quadro.n;
+    await t.tap(find.text('Lobo'));
+    await passar(t, 5);
+    expect(m.quadro.n, n + 1);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+    m.dispose();
+  }, skip: nucleo == null);
+
   testWidgets('escolher varios: segurar, laco, mover juntos, duplicar e apagar', (t) async {
     final m = await mesa(t, 'vazio');
     for (final x in [160.0, 260.0, 360.0]) {

@@ -572,6 +572,91 @@ class Mesa extends ChangeNotifier {
     return a;
   }
 
+  // ------------------------------------------------------------ modelos do Dev
+  /// O modelo de onde este objeto veio, se ainda existe.
+  String? modeloDe(int id) {
+    final n = comp(id, 'CopiaDe')?['nome'];
+    return n is String && ed.modelos().contains(n) ? n : null;
+  }
+
+  /// O primeiro objeto de um modelo, como esta guardado: para o desenhar e para saber o que mudou.
+  Json? raizDoModelo(String n) {
+    try {
+      final j = jsonDecode(File('${projeto.raiz}/modelos/$n.json').readAsStringSync()), r = j is List ? j.first : j;
+      return r is Map ? Json.from(r) : null;
+    } catch (e) {
+      Registro.erro('Modelo $n: $e');
+      return null;
+    }
+  }
+
+  bool novoModelo(int id, String n) => fazer(() {
+        ed.modeloGravar(id, n);
+        definir(id, 'CopiaDe', {'nome': n});
+      });
+
+  /// Guarda o objeto por cima do modelo dele. Com [todos], as outras copias desta cena tambem mudam, menos no que
+  /// foi ajustado a mao em cada uma (o nome e o lugar nunca mudam).
+  bool atualizarModelo(int id, String n, {bool todos = false}) {
+    final modelo = raizDoModelo(n), antes = modelo == null ? null : ({...modelo}..remove('CopiaDe'));
+    return fazer(() {
+      Json raiz(int x) => Json.from((jsonDecode(ed.arvore(x)) as List).first as Map);
+      // As que ficam para tras lembram-se de como era: assim se sabe, mais tarde, o que foi mudado a mao nelas.
+      if (!todos && antes != null) {
+        for (final e in comps.entries) {
+          final c = e.value['CopiaDe'];
+          if (e.key != id && c is Map && c['nome'] == n && c['base'] == null) definir(e.key, 'CopiaDe', {'nome': n, 'base': antes});
+        }
+      }
+      definir(id, 'CopiaDe', {'nome': n});
+      final copias = {for (final e in comps.entries) if (todos && e.key != id && (e.value['CopiaDe'] as Map?)?['nome'] == n) e.key: raiz(e.key)};
+      ed.modeloGravar(id, n, trocar: true);
+      if (copias.isEmpty) return;
+      ed.modeloAtualizar(n);
+      copias.forEach((x, minha) {
+        final b0 = (minha['CopiaDe'] as Map)['base'], antes = b0 is Map ? b0 : modelo;
+        if (antes == null) return;
+        final nova = raiz(x);
+        for (final k in minha.keys) {
+          if (const {'id', 'nome', 'Pai', 'CopiaDe', 'Velocity', 'Sprite'}.contains(k)) continue;
+          final a = antes[k], b = minha[k];
+          if (jsonEncode(a) == jsonEncode(b)) continue;
+          // So os campos que esta copia tinha diferentes do modelo antigo.
+          final so = b is Map && a is Map ? {for (final c in b.entries) if (jsonEncode(a[c.key]) != jsonEncode(c.value)) c.key: c.value} : null;
+          if (k == 'Transform') {
+            if (so?['escala'] case final num e when nova['Sprite'] != null) ed.spriteEscala(x, e.toDouble());
+          } else if (k == 'Retangulo') {
+            final r = nova[k];
+            if (so == null || r is! Map) continue;
+            if (so.containsKey('w') || so.containsKey('h')) ed.tamanho(x, ((so['w'] ?? r['w']) as num).round(), ((so['h'] ?? r['h']) as num).round());
+            if (so['cor'] case final List c) ed.cor(x, (c[0] as num).round(), (c[1] as num).round(), (c[2] as num).round());
+          } else {
+            ed.definirComponente(x, k, jsonEncode(so == null || nova[k] is! Map ? b : {...nova[k] as Map, ...so}));
+          }
+        }
+      });
+    });
+  }
+
+  /// Esta copia volta a ser igual ao modelo, no mesmo lugar e com o mesmo nome.
+  bool comoOModelo(int id, String n) => fazer(() {
+        final outras = {for (final e in comps.entries) if (e.key != id && (e.value['CopiaDe'] as Map?)?['nome'] == n) e.key: Json.from(e.value['CopiaDe'] as Map)};
+        for (final x in outras.keys) {
+          definir(x, 'CopiaDe', null);
+        }
+        ed.modeloAtualizar(n);
+        outras.forEach((x, c) => definir(x, 'CopiaDe', c));
+      });
+
+  int copiasDoModelo(String n, int menos) => comps.entries.where((e) => e.key != menos && (e.value['CopiaDe'] as Map?)?['nome'] == n).length;
+
+  void porModelo(String n, Offset onde) => fazer(() {
+        final id = sel = ed.modeloPor(n, onde.dx.roundToDouble(), onde.dy.roundToDouble());
+        if ((jsonDecode(ed.componentesJson(id)) as Map).containsKey('Controller')) _comandos(id);
+      });
+
+  void apagarModelo(String n) => fazer(() => ed.modeloExcluir(n));
+
   bool get podeDesfazer => ed.podeDesfazer;
   bool get podeRefazer => ed.podeRefazer;
   void _historia(void Function() f) {

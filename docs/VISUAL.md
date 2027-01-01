@@ -200,3 +200,9 @@ O código está pronto e os botões aparecem sozinhos quando a conta é ligada n
 - `sons_do_jogo.dart` (Cena, ou no bloco de som): 16 sons prontos feitos por `ferramentas/sons_jogo.py` (nossos, livres) e WAV/OGG do aparelho. Ouvir passa pelo canal `veyra/som` (`ouvir`, `calar`).
 - Escolher vários (`Mesa.varios`): segurar um objeto começa, tocar junta ou tira, um dedo no vazio faz um laço. Quem tem o pai escolhido não se move duas vezes.
 - Cena passou para as fichas do mapa; a barra de baixo é Objetos, Tela, +, Blocos e Publicar.
+
+## 0.12.7: modelos próprios
+
+- No painel do objeto, "Modelo" guarda-o (`modelos/<nome>.json`, do núcleo); põe-se outra vez pelo +, em Meus modelos.
+- Cada cópia tem `CopiaDe: {nome, base?}`. `base` é o modelo como era quando a cópia ficou para trás: assim "Atualizar o modelo e mais N" (`Mesa.atualizarModelo`) só respeita o que foi mudado à mão. Nome e lugar nunca mudam.
+- Só mexe na cena aberta. O ficheiro do modelo não entra no Desfazer.
